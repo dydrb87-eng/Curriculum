@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.28_20:36)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.28_20:44)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -25287,11 +25287,18 @@ function createSangjiCourseSelectionForm() {
           keywords: ['한국사']
         },
         {
-          id: 'rule_pe_art',
-          label: '체육·예술',
-          matchCategoryKeywords: ['체육', '예술', '스포츠', '음악', '미술'],
+          id: 'rule_pe',
+          label: '체육',
+          matchCategoryKeywords: ['체육', '스포츠', '예술'],
           excludeCategoryKeywords: [],
-          keywords: ['스포츠과학', '체육', '운동', '건강', '스포츠', '육상', '실기', '미술', '창작', '음악', '감상', '비평', '연주', '무용', '디자인', '연극']
+          keywords: ['스포츠과학', '체육', '운동', '건강', '스포츠', '육상', '실기']
+        },
+        {
+          id: 'rule_art',
+          label: '예술',
+          matchCategoryKeywords: ['예술', '음악', '미술', '체육'],
+          excludeCategoryKeywords: [],
+          keywords: ['미술', '창작', '음악', '감상', '비평', '연주', '무용', '디자인', '연극']
         },
         {
           id: 'rule_science',
@@ -25352,6 +25359,38 @@ function createSangjiCourseSelectionForm() {
       const cfg = MultiState.autoRecommendSubjectRules;
       if (!Array.isArray(cfg.excludedKeywords)) cfg.excludedKeywords = [...DEFAULT_AUTO_RECOMMEND_RULES.excludedKeywords];
       if (!Array.isArray(cfg.rules)) cfg.rules = JSON.parse(JSON.stringify(DEFAULT_AUTO_RECOMMEND_RULES.rules));
+
+      // 기존 '체육·예술' 통합 규칙이 남아 있는 경우 '체육'과 '예술'로 자동 분리 마이그레이션
+      const peArtIdx = cfg.rules.findIndex(r => r && (r.id === 'rule_pe_art' || String(r.label || '').replace(/\s+/g, '') === '체육·예술'));
+      if (peArtIdx !== -1) {
+        const oldRule = cfg.rules[peArtIdx];
+        const oldKws = Array.isArray(oldRule.keywords) ? oldRule.keywords : [];
+        const artDefaultKws = ['미술', '창작', '음악', '감상', '비평', '연주', '무용', '디자인', '연극'];
+        const peKws = [];
+        const artKws = [];
+        oldKws.forEach(kw => {
+          if (artDefaultKws.includes(kw) || /미술|음악|연극|무용|디자인|창작|감상|비평|연주/.test(kw)) {
+            artKws.push(kw);
+          } else {
+            peKws.push(kw);
+          }
+        });
+        const peRule = {
+          id: 'rule_pe',
+          label: '체육',
+          matchCategoryKeywords: ['체육', '스포츠', '예술'],
+          excludeCategoryKeywords: [],
+          keywords: peKws.length > 0 ? peKws : [...DEFAULT_AUTO_RECOMMEND_RULES.rules[1].keywords]
+        };
+        const artRule = {
+          id: 'rule_art',
+          label: '예술',
+          matchCategoryKeywords: ['예술', '음악', '미술', '체육'],
+          excludeCategoryKeywords: [],
+          keywords: artKws.length > 0 ? artKws : [...DEFAULT_AUTO_RECOMMEND_RULES.rules[2].keywords]
+        };
+        cfg.rules.splice(peArtIdx, 1, peRule, artRule);
+      }
       return cfg;
     }
     window.getAutoRecommendSubjectRules = getAutoRecommendSubjectRules;
