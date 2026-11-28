@@ -5783,12 +5783,36 @@
     }
     window.resetCreditAuditDefaults = resetCreditAuditDefaults;
 
+    function openCreditAuditSettingsModal() {
+      const modal = document.getElementById('caCreditSettingsModal');
+      if (modal) modal.classList.remove('hidden');
+    }
+    window.openCreditAuditSettingsModal = openCreditAuditSettingsModal;
+
+    function closeCreditAuditSettingsModal() {
+      const modal = document.getElementById('caCreditSettingsModal');
+      if (modal) modal.classList.add('hidden');
+      recalculateCreditAudit();
+    }
+    window.closeCreditAuditSettingsModal = closeCreditAuditSettingsModal;
+
     function recalculateCreditAudit() {
       const req = getCreditAuditRequired();
       ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'].forEach(k => {
         const th = document.getElementById('caTh-' + k);
         if (th) th.textContent = `(기준 ${req[k]})`;
       });
+
+      const summaryEl = document.getElementById('caCreditAppliedSummary');
+      if (summaryEl) {
+        summaryEl.textContent = `적용 기준: 1-1(${req['1-1']}) · 1-2(${req['1-2']}) · 2-1(${req['2-1']}) · 2-2(${req['2-2']}) · 3-1(${req['3-1']}) · 3-2(${req['3-2']})`;
+      }
+      const badgeEl = document.getElementById('caCreditSummaryBadge');
+      if (badgeEl) {
+        const all29 = Object.values(req).every(v => v === 29);
+        badgeEl.textContent = all29 ? '기본 29학점 기준' : '사용자 맞춤 기준';
+      }
+
       renderCreditAuditTable();
     }
     window.recalculateCreditAudit = recalculateCreditAudit;
@@ -7418,6 +7442,16 @@
       const emptyState = document.getElementById('caTransferCategoryEmptyState');
       const countBadge = document.getElementById('caTransferCategoryCountBadge');
       const reqBadgesEl = document.getElementById('caTransferRequiredBadges');
+      const cardSummaryEl = document.getElementById('caTransferConfigSummary');
+
+      if (cardSummaryEl) {
+        if (cats.length === 0) {
+          cardSummaryEl.textContent = '등록된 교과군 없음 (클릭하여 교과군 및 필수 학점 설정)';
+        } else {
+          const parts = cats.map(c => `${c.name}(${Number(c.requiredCredits || 0)})`);
+          cardSummaryEl.textContent = `적용 교과군(${cats.length}개): ${parts.join(' · ')}`;
+        }
+      }
 
       if (reqBadgesEl) {
         if (cats.length === 0) {
