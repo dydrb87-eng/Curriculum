@@ -3370,6 +3370,7 @@
       if (filtered.length === 0) {
         tbody.innerHTML = '';
         if (emptyState) emptyState.classList.remove('hidden');
+        if (typeof renderTransferCategorySummaryTable === 'function') renderTransferCategorySummaryTable([]);
         return;
       }
 
@@ -5749,6 +5750,8 @@
         // 학기별 점검 탭 진입: 사용자 요청에 따라 업로드/탭 진입 시 자동 실행하지 않고, [점검] 버튼 클릭 시 수동 실행
         if (window._creditAuditStudents && window._creditAuditStudents.length > 0) {
           renderCreditAuditTable();
+        } else if (typeof renderTransferCategorySummaryTable === 'function') {
+          renderTransferCategorySummaryTable([]);
         }
       }
     }
@@ -6625,6 +6628,7 @@
       if (filtered.length === 0) {
         tbody.innerHTML = '';
         if (emptyState) emptyState.classList.remove('hidden');
+        if (typeof renderTransferCategorySummaryTable === 'function') renderTransferCategorySummaryTable([]);
         return;
       }
 
@@ -6682,6 +6686,10 @@
           </tr>
         `;
       }).join('');
+
+      if (typeof renderTransferCategorySummaryTable === 'function') {
+        renderTransferCategorySummaryTable(filtered);
+      }
     }
     window.renderCreditAuditTable = renderCreditAuditTable;
 
@@ -6732,6 +6740,14 @@
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(rows);
       XLSX.utils.book_append_sheet(wb, ws, '학기별_이수학점_점검표');
+
+      // 2번째 시트: 전입생 기준 교과군별 이수 학점 및 수강 과목 목록
+      if (typeof buildTransferCategoryExcelSheet === 'function') {
+        const wsCat = buildTransferCategoryExcelSheet(list);
+        if (wsCat) {
+          XLSX.utils.book_append_sheet(wb, wsCat, '교과군별_이수학점_과목목록');
+        }
+      }
 
       const fileName = `상지대관령고_학기별_이수학점_점검표_${new Date().toISOString().slice(0, 10)}.xlsx`;
       XLSX.writeFile(wb, fileName);
@@ -6791,6 +6807,741 @@
       XLSX.writeFile(wb, '상지대관령고_교과학습발달상황_이수학점_표준양식.xlsx');
     }
     window.downloadCreditAuditTemplate = downloadCreditAuditTemplate;
-  
 
-        // ==========================================
+    // =========================================================================
+    // [전입생 전용] 학기별 이수학점 점검 내 독립 교과군 설정 & 이수 학점/목록 정리
+    // (앞의 3단계 '교과군 선택 조건 검증' 설정과 완전히 분리되어 독립 동작함)
+    // =========================================================================
+
+    window._tcmActiveCategoryId = null;
+    window._tcmSubjectFilters = {
+      source: 'all',
+      catStatus: 'unmapped',
+      search: ''
+    };
+    window._tcmHighlightedSubject = null;
+
+    function getTransferAuditConfig() {
+      if (!MultiState.transferCreditAuditConfig || typeof MultiState.transferCreditAuditConfig !== 'object') {
+        MultiState.transferCreditAuditConfig = {
+          categories: [],
+          mappings: {},
+          explicitlyUnmapped: {}
+        };
+      }
+      const cfg = MultiState.transferCreditAuditConfig;
+      if (!Array.isArray(cfg.categories)) cfg.categories = [];
+      if (!cfg.mappings || typeof cfg.mappings !== 'object') cfg.mappings = {};
+      if (!cfg.explicitlyUnmapped || typeof cfg.explicitlyUnmapped !== 'object') cfg.explicitlyUnmapped = {};
+
+      // 최초 1회: 전입생용 교과군이 비어 있으면 앞의 '교과군 설정' 항목들을 그대로 복사해옴 (독립 복사본)
+      if (cfg.categories.length === 0 && !cfg._initializedFromMain) {
+        const mainData = (typeof getStep3Data === 'function') ? getStep3Data() : null;
+        const mainCats = (mainData && Array.isArray(mainData.categories)) ? mainData.categories : [];
+        if (mainCats.length > 0) {
+          cfg.categories = mainCats.map(c => ({
+            id: c.id,
+            name: c.name,
+            color: c.color || 'blue',
+            requiredCredits: 0
+          }));
+          cfg._initializedFromMain = true;
+        }
+      }
+      return cfg;
+    }
+    window.getTransferAuditConfig = getTransferAuditConfig;
+
+    function saveTransferAuditConfig(cfg) {
+      MultiState.transferCreditAuditConfig = cfg;
+      if (typeof saveAllState === 'function') saveAllState();
+    }
+
+    function syncTransferCategoriesFromMain(showAlert = false) {
+      const cfg = getTransferAuditConfig();
+      const mainData = (typeof getStep3Data === 'function') ? getStep3Data() : null;
+      const mainCats = (mainData && Array.isArray(mainData.categories)) ? mainData.categories : [];
+
+      if (mainCats.length === 0) {
+        if (showAlert) alert('앞의 [교과군 및 과목 배정 설정]에 등록된 교과군이 없습니다.');
+        return;
+      }
+
+      let addedCount = 0;
+      mainCats.forEach(mc => {
+        const existing = cfg.categories.find(c => c.id === mc.id || c.name === mc.name);
+        if (existing) {
+          existing.name = mc.name;
+          existing.color = mc.color || existing.color || 'blue';
+        } else {
+          cfg.categories.push({
+            id: mc.id,
+            name: mc.name,
+            color: mc.color || 'blue',
+            requiredCredits: 0
+          });
+          addedCount++;
+        }
+      });
+
+      cfg._initializedFromMain = true;
+      saveTransferAuditConfig(cfg);
+      if (!window._tcmActiveCategoryId && cfg.categories.length > 0) {
+        window._tcmActiveCategoryId = cfg.categories[0].id;
+      }
+      renderTcmModal();
+      renderTransferCategorySummaryTable();
+      if (showAlert) {
+        alert(`✅ 앞의 교과군 항목을 반영했습니다. (신규 추가 ${addedCount}개, 총 ${cfg.categories.length}개 교과군)`);
+      }
+    }
+    window.syncTransferCategoriesFromMain = syncTransferCategoriesFromMain;
+
+    function getTransferSubjectPool() {
+      const poolMap = new Map();
+      const addSubj = (subjName, fromUploaded, fromCurr) => {
+        const clean = String(subjName || '').trim();
+        if (!clean) return;
+        if (poolMap.has(clean)) {
+          const item = poolMap.get(clean);
+          if (fromUploaded) item.inUploaded = true;
+          if (fromCurr) item.inCurriculum = true;
+        } else {
+          poolMap.set(clean, {
+            subject: clean,
+            inUploaded: !!fromUploaded,
+            inCurriculum: !!fromCurr
+          });
+        }
+      };
+
+      // 1. 업로드된 학생 파일(window._creditAuditStudents)의 수강 과목 추출
+      const stList = window._creditAuditStudents || [];
+      stList.forEach(st => {
+        if (Array.isArray(st.subjects)) {
+          st.subjects.forEach(s => {
+            if (s && s.subject) addSubj(s.subject, true, false);
+          });
+        }
+      });
+
+      // 2. 본교 교육과정 과목 추출
+      if (typeof getAllCurriculumSubjectsForStep3 === 'function') {
+        const currList = getAllCurriculumSubjectsForStep3() || [];
+        currList.forEach(cs => {
+          if (cs && cs.subject) addSubj(cs.subject, false, true);
+        });
+      }
+
+      return Array.from(poolMap.values()).sort((a, b) => {
+        if (a.inUploaded !== b.inUploaded) return a.inUploaded ? -1 : 1;
+        return a.subject.localeCompare(b.subject, 'ko');
+      });
+    }
+
+    function getTransferSubjectCategory(subject) {
+      if (!subject) return null;
+      const cfg = getTransferAuditConfig();
+      const raw = String(subject).trim();
+      const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(raw) : raw.replace(/[\(\[].*?[\)\]]/g, '').trim();
+      const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+
+      const unmapped = cfg.explicitlyUnmapped || {};
+      if (unmapped[raw] || unmapped[clean] || unmapped[norm]) {
+        return null;
+      }
+
+      const mappings = cfg.mappings || {};
+      const validCatIds = new Set((cfg.categories || []).map(c => c.id));
+      const checkId = (id) => (id && validCatIds.has(id)) ? id : null;
+
+      return checkId(mappings[raw]) || checkId(mappings[clean]) || checkId(mappings[norm]) || null;
+    }
+    window.getTransferSubjectCategory = getTransferSubjectCategory;
+
+    function openTransferCategoryManagerModal() {
+      const modal = document.getElementById('transferCategoryManagerModal');
+      if (!modal) return;
+
+      const cfg = getTransferAuditConfig();
+      if (!window._tcmActiveCategoryId || !cfg.categories.some(c => c.id === window._tcmActiveCategoryId)) {
+        window._tcmActiveCategoryId = cfg.categories.length > 0 ? cfg.categories[0].id : null;
+      }
+
+      window._tcmHighlightedSubject = null;
+      renderTcmModal();
+      modal.classList.remove('hidden');
+    }
+    window.openTransferCategoryManagerModal = openTransferCategoryManagerModal;
+
+    function closeTransferCategoryManagerModal() {
+      const modal = document.getElementById('transferCategoryManagerModal');
+      if (modal) modal.classList.add('hidden');
+      renderTransferCategorySummaryTable();
+    }
+    window.closeTransferCategoryManagerModal = closeTransferCategoryManagerModal;
+
+    function selectTcmActiveCategory(catId) {
+      window._tcmActiveCategoryId = catId;
+      window._tcmHighlightedSubject = null;
+      renderTcmModal();
+    }
+    window.selectTcmActiveCategory = selectTcmActiveCategory;
+
+    function updateTransferCategoryRequiredCredits(catId, value) {
+      const cfg = getTransferAuditConfig();
+      const cat = cfg.categories.find(c => c.id === catId);
+      if (!cat) return;
+      const num = parseFloat(value);
+      cat.requiredCredits = (!isNaN(num) && num >= 0) ? num : 0;
+      saveTransferAuditConfig(cfg);
+      renderTcmModal();
+      renderTransferCategorySummaryTable();
+    }
+    window.updateTransferCategoryRequiredCredits = updateTransferCategoryRequiredCredits;
+
+    function addTransferCategoryPrompt() {
+      const name = prompt('추가할 전입생용 교과군 이름을 입력하세요 (예: 기초, 탐구, 한국사 등):');
+      if (!name || !name.trim()) return;
+      const cfg = getTransferAuditConfig();
+      const colors = ['blue', 'emerald', 'purple', 'amber', 'rose', 'cyan', 'indigo'];
+      const newCat = {
+        id: 'tcat_' + Date.now(),
+        name: name.trim(),
+        color: colors[cfg.categories.length % colors.length],
+        requiredCredits: 0
+      };
+      cfg.categories.push(newCat);
+      saveTransferAuditConfig(cfg);
+      window._tcmActiveCategoryId = newCat.id;
+      renderTcmModal();
+      renderTransferCategorySummaryTable();
+    }
+    window.addTransferCategoryPrompt = addTransferCategoryPrompt;
+
+    function deleteTransferCategory(catId) {
+      const cfg = getTransferAuditConfig();
+      const cat = cfg.categories.find(c => c.id === catId);
+      if (!cat) return;
+      if (!confirm(`[${cat.name}] 교과군을 전입생용 목록에서 삭제하시겠습니까?\n(앞의 3단계 교과군 설정에는 영향을 주지 않습니다)`)) return;
+
+      cfg.categories = cfg.categories.filter(c => c.id !== catId);
+      Object.keys(cfg.mappings).forEach(k => {
+        if (cfg.mappings[k] === catId) delete cfg.mappings[k];
+      });
+      if (window._tcmActiveCategoryId === catId) {
+        window._tcmActiveCategoryId = cfg.categories.length > 0 ? cfg.categories[0].id : null;
+      }
+      saveTransferAuditConfig(cfg);
+      renderTcmModal();
+      renderTransferCategorySummaryTable();
+    }
+    window.deleteTransferCategory = deleteTransferCategory;
+
+    function moveTransferSubjectToLeft(subject) {
+      try {
+        if (typeof subject === 'string' && subject.includes('%')) subject = decodeURIComponent(subject);
+      } catch (e) {}
+
+      const activeCatId = window._tcmActiveCategoryId;
+      if (!activeCatId) {
+        alert('먼저 왼쪽에서 배정할 교과군을 선택해주세요.');
+        return;
+      }
+      const cfg = getTransferAuditConfig();
+      const raw = String(subject).trim();
+      const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(raw) : raw.replace(/[\(\[].*?[\)\]]/g, '').trim();
+      const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+
+      delete cfg.explicitlyUnmapped[raw];
+      delete cfg.explicitlyUnmapped[clean];
+      delete cfg.explicitlyUnmapped[norm];
+
+      cfg.mappings[raw] = activeCatId;
+      cfg.mappings[clean] = activeCatId;
+      cfg.mappings[norm] = activeCatId;
+
+      window._tcmHighlightedSubject = raw;
+      saveTransferAuditConfig(cfg);
+      renderTcmModal();
+      renderTransferCategorySummaryTable();
+    }
+    window.moveTransferSubjectToLeft = moveTransferSubjectToLeft;
+
+    function moveTransferSubjectToRight(subject) {
+      try {
+        if (typeof subject === 'string' && subject.includes('%')) subject = decodeURIComponent(subject);
+      } catch (e) {}
+
+      const cfg = getTransferAuditConfig();
+      const raw = String(subject).trim();
+      const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(raw) : raw.replace(/[\(\[].*?[\)\]]/g, '').trim();
+      const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+
+      delete cfg.mappings[raw];
+      delete cfg.mappings[clean];
+      delete cfg.mappings[norm];
+
+      cfg.explicitlyUnmapped[raw] = true;
+      cfg.explicitlyUnmapped[clean] = true;
+      cfg.explicitlyUnmapped[norm] = true;
+
+      if (window._tcmSubjectFilters.catStatus === 'otherMapped') {
+        window._tcmSubjectFilters.catStatus = 'unmapped';
+        const sel = document.getElementById('tcmFilterCatStatus');
+        if (sel) sel.value = 'unmapped';
+      }
+
+      window._tcmHighlightedSubject = raw;
+      saveTransferAuditConfig(cfg);
+      renderTcmModal();
+      renderTransferCategorySummaryTable();
+    }
+    window.moveTransferSubjectToRight = moveTransferSubjectToRight;
+
+    function setTcmSubjectFilter(key, value) {
+      window._tcmSubjectFilters[key] = value;
+      renderTcmModal();
+    }
+    window.setTcmSubjectFilter = setTcmSubjectFilter;
+
+    function resetTcmSubjectFilters() {
+      window._tcmSubjectFilters = { source: 'all', catStatus: 'unmapped', search: '' };
+      const s = document.getElementById('tcmFilterSource');
+      const c = document.getElementById('tcmFilterCatStatus');
+      const q = document.getElementById('tcmFilterSearch');
+      if (s) s.value = 'all';
+      if (c) c.value = 'unmapped';
+      if (q) q.value = '';
+      renderTcmModal();
+    }
+    window.resetTcmSubjectFilters = resetTcmSubjectFilters;
+
+    function autoAssignTransferCategories() {
+      const cfg = getTransferAuditConfig();
+      const cats = cfg.categories || [];
+      if (cats.length === 0) {
+        alert('먼저 교과군을 등록하거나 [교과군 항목 가져오기]를 눌러주세요.');
+        return;
+      }
+
+      const rules = [
+        { key: '국어', regex: /공통국어|국어|화법|작문|독서|언어와매체|문학|매체/ },
+        { key: '수학', regex: /공통수학|수학|미적분|확률과통계|기하|경제수학/ },
+        { key: '영어', regex: /공통영어|영어|영미/ },
+        { key: '한국사', regex: /한국사/ },
+        { key: '사회', regex: /통합사회|한국지리|세계지리|세계사|동아시아사|경제|정치와법|사회|생활과윤리|윤리와사상|지리|역사|윤리/ },
+        { key: '과학', regex: /통합과학|과학탐구|물리학|물리|화학|생명과학|지구과학|과학/ },
+        { key: '체육', regex: /체육|운동|스포츠/ },
+        { key: '예술', regex: /음악|미술|연극|예술/ },
+        { key: '기술·가정', regex: /기술|가정|정보|인공지능|프로그래밍/ },
+        { key: '제2외국어', regex: /한문|중국어|일본어|독일어|프랑스어|스페인어|아랍어|러시아어|외국어/ },
+        { key: '생활·교양', regex: /진로|교양|심리|철학|논술|보건|환경|실용/ }
+      ];
+
+      const pool = getTransferSubjectPool();
+      let assigned = 0;
+
+      pool.forEach(item => {
+        const subj = item.subject;
+        const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(subj) : subj.replace(/[\(\[].*?[\)\]]/g, '').trim();
+        const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+
+        // 이미 매핑되었거나 명시적으로 제외한 과목은 건드리지 않음
+        if (getTransferSubjectCategory(subj)) return;
+        if (cfg.explicitlyUnmapped[subj] || cfg.explicitlyUnmapped[clean] || cfg.explicitlyUnmapped[norm]) return;
+
+        for (const r of rules) {
+          if (r.regex.test(clean)) {
+            const matchedCat = cats.find(c => {
+              const cn = String(c.name || '').trim();
+              return cn === r.key || cn.includes(r.key) || r.key.includes(cn)
+                || (r.key === '국어' && /기초/.test(cn))
+                || (r.key === '수학' && /기초/.test(cn))
+                || (r.key === '영어' && /기초/.test(cn))
+                || (r.key === '사회' && /탐구/.test(cn))
+                || (r.key === '과학' && /탐구/.test(cn))
+                || (r.key === '체육' && /예술|체육/.test(cn))
+                || (r.key === '예술' && /예술|체육/.test(cn))
+                || (r.key === '기술·가정' && /생활|교양|기술/.test(cn))
+                || (r.key === '제2외국어' && /생활|교양|외국어/.test(cn));
+            });
+            if (matchedCat) {
+              cfg.mappings[subj] = matchedCat.id;
+              cfg.mappings[clean] = matchedCat.id;
+              cfg.mappings[norm] = matchedCat.id;
+              assigned++;
+              break;
+            }
+          }
+        }
+      });
+
+      saveTransferAuditConfig(cfg);
+      renderTcmModal();
+      renderTransferCategorySummaryTable();
+      alert(`⚡ 과목명 분석을 통해 미지정 과목 중 ${assigned}개를 자동 배정했습니다.`);
+    }
+    window.autoAssignTransferCategories = autoAssignTransferCategories;
+
+    function renderTcmModal() {
+      const cfg = getTransferAuditConfig();
+      const cats = cfg.categories || [];
+      const pool = getTransferSubjectPool();
+
+      const catCountBadge = document.getElementById('tcmCategoryCountBadge');
+      if (catCountBadge) catCountBadge.textContent = `${cats.length}개`;
+
+      if (!window._tcmActiveCategoryId || !cats.some(c => c.id === window._tcmActiveCategoryId)) {
+        window._tcmActiveCategoryId = cats.length > 0 ? cats[0].id : null;
+      }
+      const activeCat = cats.find(c => c.id === window._tcmActiveCategoryId) || null;
+
+      // 1. Left Top: Categories & Required Credits
+      const catsContainer = document.getElementById('tcmCategoriesList');
+      if (catsContainer) {
+        if (cats.length === 0) {
+          catsContainer.innerHTML = '<div class="col-span-2 p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">등록된 교과군이 없습니다. 상단의 [교과군 항목 가져오기] 또는 [+ 교과군 추가]를 눌러주세요.</div>';
+        } else {
+          catsContainer.innerHTML = cats.map(c => {
+            const isActive = activeCat && c.id === activeCat.id;
+            const col = STEP3_COLOR_SCHEMES[c.color] || STEP3_COLOR_SCHEMES.blue;
+            const assignedCnt = pool.filter(item => getTransferSubjectCategory(item.subject) === c.id).length;
+            const reqCr = Number(c.requiredCredits || 0);
+
+            return `
+              <div onclick="window.selectTcmActiveCategory('${c.id}')"
+                   class="p-2.5 rounded-xl border transition cursor-pointer flex flex-col gap-1.5 ${isActive ? 'bg-amber-50/70 border-amber-400 ring-2 ring-amber-300 shadow-xs' : 'bg-white border-slate-200 hover:border-amber-300'}">
+                <div class="flex items-center justify-between gap-1.5">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0 ${col.dot}"></span>
+                    <span class="text-xs font-black text-slate-800 truncate">${escapeHtml(c.name)}</span>
+                  </div>
+                  <span class="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 shrink-0">${assignedCnt}과목</span>
+                </div>
+                <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-100" onclick="event.stopPropagation()">
+                  <label class="text-[10px] font-bold text-slate-500 shrink-0">필수 학점:</label>
+                  <div class="flex items-center gap-1">
+                    <input type="number" min="0" max="100" step="1" value="${reqCr}"
+                           onchange="window.updateTransferCategoryRequiredCredits('${c.id}', this.value)"
+                           class="w-14 px-1.5 py-0.5 text-xs font-black text-center border border-slate-300 rounded-lg bg-white text-amber-800 focus:ring-2 focus:ring-amber-400 outline-none" />
+                    <span class="text-[10px] font-bold text-slate-500">학점</span>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      // 2. Active Category Banner
+      const headerEl = document.getElementById('tcmActiveCategoryHeader');
+      if (headerEl) {
+        if (!activeCat) {
+          headerEl.innerHTML = '<div class="text-xs text-slate-400 font-medium">선택된 교과군이 없습니다.</div>';
+        } else {
+          const col = STEP3_COLOR_SCHEMES[activeCat.color] || STEP3_COLOR_SCHEMES.blue;
+          const reqCr = Number(activeCat.requiredCredits || 0);
+          headerEl.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-black border ${col.badge}">${escapeHtml(activeCat.name)}</span>
+                <span class="text-xs font-bold text-slate-600">필수 이수 기준: <b class="text-amber-700">${reqCr > 0 ? reqCr + '학점 이상' : '미설정 (단순 집계)'}</b></span>
+              </div>
+              <button type="button" onclick="window.deleteTransferCategory('${activeCat.id}')" class="px-2 py-0.5 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 cursor-pointer">삭제</button>
+            </div>
+          `;
+        }
+      }
+
+      // 3. Left List: Assigned Subjects
+      const leftContainer = document.getElementById('tcmLeftSubjectsContainer');
+      const leftBadge = document.getElementById('tcmLeftAssignedCountBadge');
+      const leftSubjs = activeCat ? pool.filter(item => getTransferSubjectCategory(item.subject) === activeCat.id) : [];
+
+      if (leftBadge) leftBadge.textContent = `${leftSubjs.length}과목 배정됨`;
+      if (leftContainer) {
+        if (!activeCat) {
+          leftContainer.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs">선택된 교과군이 없습니다.</div>';
+        } else if (leftSubjs.length === 0) {
+          leftContainer.innerHTML = `
+            <div class="p-6 text-center border-2 border-dashed border-slate-200 rounded-2xl bg-white space-y-1.5">
+              <span class="text-xl">📥</span>
+              <p class="text-xs font-bold text-slate-700">[${escapeHtml(activeCat.name)}]에 배정된 과목이 없습니다.</p>
+              <p class="text-[11px] text-slate-400">오른쪽 과목을 클릭하면 이쪽으로 배정됩니다.</p>
+            </div>
+          `;
+        } else {
+          leftContainer.innerHTML = leftSubjs.map(item => {
+            const isHighlighted = window._tcmHighlightedSubject === item.subject;
+            return `
+              <div data-tcm-subj="${escapeHtml(item.subject)}"
+                   onclick="window.moveTransferSubjectToRight('${encodeURIComponent(item.subject)}')"
+                   class="group p-2 rounded-xl border border-amber-200 bg-white hover:border-rose-300 hover:bg-rose-50/40 transition cursor-pointer flex items-center justify-between gap-2 shadow-3xs ${isHighlighted ? 'ring-2 ring-amber-400 bg-amber-50/50' : ''}">
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  ${item.inUploaded ? '<span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">📥 학생파일</span>' : ''}
+                  ${item.inCurriculum ? '<span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">📘 교육과정</span>' : ''}
+                  <span class="text-xs font-extrabold text-slate-800 truncate">${escapeHtml(item.subject)}</span>
+                </div>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 group-hover:bg-rose-100 shrink-0">➔ 제외</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      // 4. Right List: Available Subjects
+      const rightTargetName = document.getElementById('tcmRightTargetCategoryName');
+      if (rightTargetName) rightTargetName.textContent = activeCat ? activeCat.name : '교과군';
+
+      const f = window._tcmSubjectFilters;
+      const rightSubjs = pool.filter(item => {
+        const catId = getTransferSubjectCategory(item.subject);
+        if (activeCat && catId === activeCat.id) return false;
+        if (f.source === 'uploaded' && !item.inUploaded) return false;
+        if (f.source === 'curriculum' && !item.inCurriculum) return false;
+        if (f.catStatus === 'unmapped' && catId) return false;
+        if (f.catStatus === 'otherMapped' && !catId) return false;
+        if (f.search && f.search.trim()) {
+          if (!item.subject.toLowerCase().includes(f.search.trim().toLowerCase())) return false;
+        }
+        return true;
+      });
+
+      const rightBadge = document.getElementById('tcmRightAvailableCountBadge');
+      if (rightBadge) rightBadge.textContent = `${rightSubjs.length}과목 대기`;
+
+      const rightContainer = document.getElementById('tcmSubjectCardsContainer');
+      if (rightContainer) {
+        if (!activeCat) {
+          rightContainer.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs">왼쪽에서 교과군을 먼저 선택해주세요.</div>';
+        } else if (rightSubjs.length === 0) {
+          rightContainer.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs">조건에 해당하는 대기 과목이 없습니다. <button type="button" onclick="window.resetTcmSubjectFilters()" class="text-indigo-600 underline font-bold ml-1 cursor-pointer">전체 보기</button></div>';
+        } else {
+          rightContainer.innerHTML = rightSubjs.map(item => {
+            const catId = getTransferSubjectCategory(item.subject);
+            const otherCat = catId ? cats.find(c => c.id === catId) : null;
+            const otherCol = otherCat ? (STEP3_COLOR_SCHEMES[otherCat.color] || STEP3_COLOR_SCHEMES.blue) : null;
+            const isHighlighted = window._tcmHighlightedSubject === item.subject;
+
+            return `
+              <div data-tcm-subj="${escapeHtml(item.subject)}"
+                   onclick="window.moveTransferSubjectToLeft('${encodeURIComponent(item.subject)}')"
+                   class="group p-2 rounded-xl border border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/30 transition cursor-pointer flex items-center justify-between gap-2 shadow-3xs ${isHighlighted ? 'ring-2 ring-amber-400 bg-amber-50/50' : ''}">
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  ${item.inUploaded ? '<span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">📥 학생파일</span>' : ''}
+                  ${item.inCurriculum ? '<span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">📘 교육과정</span>' : ''}
+                  <span class="text-xs font-extrabold text-slate-800 truncate">${escapeHtml(item.subject)}</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${otherCat ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${otherCol ? otherCol.badge : 'bg-slate-100 text-slate-600'}">다른군: ${escapeHtml(otherCat.name)}</span>` : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-50 text-slate-400 border border-dashed border-slate-200">미지정</span>'}
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 group-hover:bg-indigo-600 group-hover:text-white transition">⬅️ 담기</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      // 5. Footer Stats
+      const footerEl = document.getElementById('tcmFooterSummaryText');
+      if (footerEl) {
+        const assignedCnt = pool.filter(item => !!getTransferSubjectCategory(item.subject)).length;
+        footerEl.textContent = `통계: 총 ${pool.length}개 과목 중 ${assignedCnt}과목 배정 완료 / ${pool.length - assignedCnt}과목 미지정`;
+      }
+    }
+    window.renderTcmModal = renderTcmModal;
+
+    function computeStudentTransferCategoryBreakdown(st) {
+      const cfg = getTransferAuditConfig();
+      const cats = cfg.categories || [];
+      const byCat = {};
+      cats.forEach(c => {
+        byCat[c.id] = {
+          category: c,
+          totalCredits: 0,
+          subjects: []
+        };
+      });
+      const unmapped = {
+        totalCredits: 0,
+        subjects: []
+      };
+
+      const subjList = Array.isArray(st.subjects) ? st.subjects : [];
+      subjList.forEach(item => {
+        if (!item || !item.subject) return;
+        const cr = Number(item.credit || 0);
+        const catId = getTransferSubjectCategory(item.subject);
+        const entry = {
+          subject: item.subject,
+          credit: cr,
+          sem: item.sem || ''
+        };
+        if (catId && byCat[catId]) {
+          byCat[catId].totalCredits += cr;
+          byCat[catId].subjects.push(entry);
+        } else {
+          unmapped.totalCredits += cr;
+          unmapped.subjects.push(entry);
+        }
+      });
+
+      const catSummaries = cats.map(c => {
+        const rec = byCat[c.id];
+        const reqCr = Number(c.requiredCredits || 0);
+        const isMet = reqCr <= 0 || rec.totalCredits >= reqCr;
+        const deficit = reqCr > 0 ? Math.max(0, reqCr - rec.totalCredits) : 0;
+        return {
+          category: c,
+          totalCredits: rec.totalCredits,
+          requiredCredits: reqCr,
+          subjects: rec.subjects,
+          isMet,
+          deficit
+        };
+      });
+
+      const failedCats = catSummaries.filter(s => !s.isMet);
+      return {
+        catSummaries,
+        unmapped,
+        failedCats,
+        isAllPass: failedCats.length === 0
+      };
+    }
+
+    function renderTransferCategorySummaryTable(overrideList = null) {
+      const cfg = getTransferAuditConfig();
+      const cats = cfg.categories || [];
+      const tbody = document.getElementById('caTransferCategoryTableBody');
+      const emptyState = document.getElementById('caTransferCategoryEmptyState');
+      const countBadge = document.getElementById('caTransferCategoryCountBadge');
+      const reqBadgesEl = document.getElementById('caTransferRequiredBadges');
+
+      if (reqBadgesEl) {
+        if (cats.length === 0) {
+          reqBadgesEl.innerHTML = '<span class="text-[11px] text-slate-400">등록된 교과군 없음</span>';
+        } else {
+          reqBadgesEl.innerHTML = cats.map(c => {
+            const col = STEP3_COLOR_SCHEMES[c.color] || STEP3_COLOR_SCHEMES.blue;
+            const reqCr = Number(c.requiredCredits || 0);
+            return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${col.badge}">${escapeHtml(c.name)}: ${reqCr > 0 ? reqCr + '학점 이상' : '기준 미설정'}</span>`;
+          }).join('');
+        }
+      }
+
+      const list = Array.isArray(overrideList) ? overrideList : (window._creditAuditStudents || []);
+      if (countBadge) countBadge.textContent = `${list.length}명`;
+
+      if (!tbody) return;
+      if (list.length === 0) {
+        tbody.innerHTML = '';
+        if (emptyState) emptyState.classList.remove('hidden');
+        return;
+      }
+
+      if (emptyState) emptyState.classList.add('hidden');
+
+      tbody.innerHTML = list.map(st => {
+        const bd = computeStudentTransferCategoryBreakdown(st);
+
+        const catsHtml = bd.catSummaries.length === 0
+          ? '<span class="text-slate-400 text-xs">교과군이 설정되지 않았습니다.</span>'
+          : `<div class="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+              ${bd.catSummaries.map(cs => {
+                const col = STEP3_COLOR_SCHEMES[cs.category.color] || STEP3_COLOR_SCHEMES.blue;
+                const subjText = cs.subjects.length > 0
+                  ? cs.subjects.map(s => `<span class="inline-block px-1.5 py-0.2 bg-white border border-slate-200 rounded text-[10px] font-semibold text-slate-700">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')
+                  : '<span class="text-[10px] text-slate-400 italic">수강 과목 없음</span>';
+
+                const reqText = cs.requiredCredits > 0 ? ` / ${cs.requiredCredits}학점` : '';
+                const statusBadge = cs.requiredCredits > 0
+                  ? (cs.isMet
+                    ? '<span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded">충족</span>'
+                    : `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">-${cs.deficit} 부족</span>`)
+                  : '';
+
+                return `
+                  <div class="p-2 rounded-lg border ${cs.isMet ? 'border-slate-200 bg-slate-50/70' : 'border-rose-300 bg-rose-50/40'} space-y-1">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="text-[10px] font-black px-1.5 py-0.2 rounded border ${col.badge}">${escapeHtml(cs.category.name)}</span>
+                      <div class="flex items-center gap-1">
+                        <span class="text-[11px] font-black text-slate-800">${cs.totalCredits}학점${reqText}</span>
+                        ${statusBadge}
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap gap-1">${subjText}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>`;
+
+        const unmappedHtml = bd.unmapped.subjects.length > 0
+          ? `<div class="space-y-1">
+               <div class="text-[10px] font-bold text-slate-500">총 ${bd.unmapped.totalCredits}학점 (${bd.unmapped.subjects.length}과목)</div>
+               <div class="flex flex-wrap gap-1">
+                 ${bd.unmapped.subjects.map(s => `<span class="inline-block px-1.5 py-0.2 bg-slate-100 border border-slate-200 rounded text-[10px] text-slate-600">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')}
+               </div>
+             </div>`
+          : '<span class="text-[10px] text-slate-400">-</span>';
+
+        const judgeHtml = bd.failedCats.length === 0
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">✅ 충족</span>'
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-200">🚨 ${bd.failedCats.length}개군 미달</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="p-2 text-center font-bold border-r border-slate-200 whitespace-nowrap align-top">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-black ${st.grade === '2학년' ? 'bg-sky-100 text-sky-800 border border-sky-300' : 'bg-purple-100 text-purple-800 border border-purple-300'}">
+                ${st.grade || '전입생'}
+              </span>
+            </td>
+            <td class="p-2 text-center font-bold text-slate-700 border-r border-slate-200 whitespace-nowrap align-top">${st.studentIdStr || '-'}</td>
+            <td class="p-2 text-center font-black text-slate-900 border-r border-slate-200 whitespace-nowrap align-top">${escapeHtml(st.name)}</td>
+            <td class="p-2 border-r border-slate-200 align-top">${catsHtml}</td>
+            <td class="p-2 border-r border-slate-200 align-top">${unmappedHtml}</td>
+            <td class="p-2 text-center whitespace-nowrap align-top">${judgeHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+    window.renderTransferCategorySummaryTable = renderTransferCategorySummaryTable;
+
+    function buildTransferCategoryExcelSheet(studentList) {
+      if (!Array.isArray(studentList) || studentList.length === 0) return null;
+      const cfg = getTransferAuditConfig();
+      const cats = cfg.categories || [];
+      if (cats.length === 0) return null;
+
+      const header = ['학년', '학번/번호', '학생명'];
+      cats.forEach(c => {
+        const reqStr = Number(c.requiredCredits || 0) > 0 ? `(필수 ${c.requiredCredits})` : '';
+        header.push(`${c.name} 학점${reqStr}`);
+        header.push(`${c.name} 수강과목`);
+      });
+      header.push('미지정 학점', '미지정 과목', '교과군 기준 판정');
+
+      const rows = [
+        ['[전입생 기준] 학생별 교과군 이수 학점 및 수강 과목 목록'],
+        [`출력일시: ${new Date().toLocaleString()}`],
+        [],
+        header
+      ];
+
+      studentList.forEach(st => {
+        const bd = computeStudentTransferCategoryBreakdown(st);
+        const row = [st.grade || '전입생', st.studentIdStr || '-', st.name];
+        bd.catSummaries.forEach(cs => {
+          row.push(cs.totalCredits);
+          row.push(cs.subjects.map(s => `${s.subject}(${s.credit})`).join(', ') || '-');
+        });
+        row.push(bd.unmapped.totalCredits);
+        row.push(bd.unmapped.subjects.map(s => `${s.subject}(${s.credit})`).join(', ') || '-');
+        row.push(bd.isAllPass ? '충족' : `미달(${bd.failedCats.map(f => f.category.name).join(', ')})`);
+        rows.push(row);
+      });
+
+      return XLSX.utils.aoa_to_sheet(rows);
+    }
+    window.buildTransferCategoryExcelSheet = buildTransferCategoryExcelSheet;
