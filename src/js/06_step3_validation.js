@@ -107,6 +107,7 @@
           MultiState.sharedSubjectGroups = {
             categories: [],
             mappings: {},
+            explicitlyUnmapped: {},
             excludedSubjects: {},
             studentCategoryExceptions: {}
           };
@@ -120,6 +121,7 @@
       const data = MultiState.sharedSubjectGroups;
       if (!Array.isArray(data.categories)) data.categories = [];
       if (!data.mappings || typeof data.mappings !== 'object') data.mappings = {};
+      if (!data.explicitlyUnmapped || typeof data.explicitlyUnmapped !== 'object') data.explicitlyUnmapped = {};
       if (!data.excludedSubjects || typeof data.excludedSubjects !== 'object') data.excludedSubjects = {};
       if (!data.studentCategoryExceptions || typeof data.studentCategoryExceptions !== 'object') data.studentCategoryExceptions = {};
       return data;
@@ -671,8 +673,21 @@
       if (!subject) return null;
       const sData = getStep3Data();
       const mappings = sData.mappings || {};
+      const explicitlyUnmapped = sData.explicitlyUnmapped || {};
       const rawSubjStr = String(subject).trim();
       const cleanSubj = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(rawSubjStr) : rawSubjStr.replace(/[\(\[].*?[\)\]]/g, '').trim();
+      const normCleanSubj = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanSubj) : cleanSubj.replace(/\s+/g, '');
+
+      // 0. 사용자가 명시적으로 '제외(미지정)' 처리한 과목이면 자동 매칭/타학년 폴백을 타지 않고 즉시 null 반환
+      if (grade) {
+        if (explicitlyUnmapped[`${grade}::${rawSubjStr}`] || explicitlyUnmapped[`${grade}::${cleanSubj}`] || explicitlyUnmapped[`${grade}::${normCleanSubj}`]) {
+          return null;
+        }
+      } else {
+        if (explicitlyUnmapped[rawSubjStr] || explicitlyUnmapped[cleanSubj] || explicitlyUnmapped[normCleanSubj]) {
+          return null;
+        }
+      }
 
       // 1. 요청된 학년 접두어 포함 정확 일치 (예: '2학년::문학', '3학년::문학', '1·2학년::국어')
       if (grade) {
@@ -2265,6 +2280,19 @@
         const activeName = activeCat ? activeCat.name : '선택 없음';
         footerEl.textContent = `통계: 현재 [${activeName}] 소속 ${leftAssignedSubjs.length}과목 | 전체 배정 완료 ${assignedCount}과목 / 미지정 ${subjects.length - assignedCount}과목 (총 ${subjects.length}과목)`;
       }
+
+      if (window._scmHighlightedSubject) {
+        setTimeout(() => {
+          const safeSel = (typeof CSS !== 'undefined' && CSS.escape)
+            ? CSS.escape(window._scmHighlightedSubject)
+            : String(window._scmHighlightedSubject).replace(/"/g, '\\"');
+          const el = document.querySelector(`#scmSubjectCardsContainer [data-scm-subj="${safeSel}"]`)
+            || document.querySelector(`#scmLeftSubjectsContainer [data-scm-subj="${safeSel}"]`);
+          if (el) {
+            el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          }
+        }, 30);
+      }
     }
     window.renderScmModal = renderScmModal;
 
@@ -2296,10 +2324,21 @@
       const sData = getStep3Data();
       if (!sData.mappings) sData.mappings = {};
       if (!sData.manualMappings) sData.manualMappings = {};
+      if (!sData.explicitlyUnmapped) sData.explicitlyUnmapped = {};
 
       const key = `${grade}::${subject}`;
-      const normSubject = (typeof normalizeSubject === 'function') ? normalizeSubject(subject) : subject.trim();
+      const cleanSubj = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(subject) : String(subject).replace(/[\(\[].*?[\)\]]/g, '').trim();
+      const normSubject = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanSubj) : cleanSubj.replace(/\s+/g, '');
+      const cleanKey = `${grade}::${cleanSubj}`;
       const normKey = `${grade}::${normSubject}`;
+
+      // 명시적 제외 기록 해제
+      delete sData.explicitlyUnmapped[key];
+      delete sData.explicitlyUnmapped[cleanKey];
+      delete sData.explicitlyUnmapped[normKey];
+      delete sData.explicitlyUnmapped[subject];
+      delete sData.explicitlyUnmapped[cleanSubj];
+      delete sData.explicitlyUnmapped[normSubject];
 
       sData.mappings[key] = activeCatId;
       sData.mappings[subject] = activeCatId;
@@ -2312,6 +2351,7 @@
       sData.manualMappings[normKey] = true;
       sData.manualMappings[normSubject] = true;
 
+      window._scmHighlightedSubject = subject;
       saveStep3Data(sData);
       renderScmModal();
       if (typeof renderStep3SubjectMappingTable === 'function') renderStep3SubjectMappingTable();
@@ -2327,23 +2367,49 @@
       } catch (e) {}
 
       const sData = getStep3Data();
-      if (!sData.mappings) return;
+      if (!sData.mappings) sData.mappings = {};
       if (!sData.manualMappings) sData.manualMappings = {};
+      if (!sData.explicitlyUnmapped) sData.explicitlyUnmapped = {};
 
       const key = `${grade}::${subject}`;
-      const normSubject = (typeof normalizeSubject === 'function') ? normalizeSubject(subject) : subject.trim();
+      const cleanSubj = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(subject) : String(subject).replace(/[\(\[].*?[\)\]]/g, '').trim();
+      const normSubject = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanSubj) : cleanSubj.replace(/\s+/g, '');
+      const cleanKey = `${grade}::${cleanSubj}`;
       const normKey = `${grade}::${normSubject}`;
 
       delete sData.mappings[key];
+      delete sData.mappings[cleanKey];
       delete sData.mappings[subject];
+      delete sData.mappings[cleanSubj];
       delete sData.mappings[normKey];
       delete sData.mappings[normSubject];
 
       delete sData.manualMappings[key];
+      delete sData.manualMappings[cleanKey];
       delete sData.manualMappings[subject];
+      delete sData.manualMappings[cleanSubj];
       delete sData.manualMappings[normKey];
       delete sData.manualMappings[normSubject];
 
+      // 다른 학년 폴백 및 자동 매칭(편제표/휴리스틱)에 의해 다시 배정되지 않도록 명시적 제외(미지정) 기록
+      if (grade) {
+        sData.explicitlyUnmapped[key] = true;
+        sData.explicitlyUnmapped[cleanKey] = true;
+        sData.explicitlyUnmapped[normKey] = true;
+      } else {
+        sData.explicitlyUnmapped[subject] = true;
+        sData.explicitlyUnmapped[cleanSubj] = true;
+        sData.explicitlyUnmapped[normSubject] = true;
+      }
+
+      // 오른쪽 필터가 '타 교과군 배정만 보기'였다면 방금 제외한 과목이 오른쪽에 보이도록 '미지정'으로 전환
+      if (window._scmSubjectFilters && window._scmSubjectFilters.catStatus === 'otherMapped') {
+        window._scmSubjectFilters.catStatus = 'unmapped';
+        const filterCatStatus = document.getElementById('scmFilterCatStatus');
+        if (filterCatStatus) filterCatStatus.value = 'unmapped';
+      }
+
+      window._scmHighlightedSubject = subject;
       saveStep3Data(sData);
       renderScmModal();
       if (typeof renderStep3SubjectMappingTable === 'function') renderStep3SubjectMappingTable();
@@ -4596,12 +4662,22 @@
       const sData = getStep3Data();
       if (!sData.mappings) sData.mappings = {};
       if (!sData.manualMappings) sData.manualMappings = {};
+      if (!sData.explicitlyUnmapped) sData.explicitlyUnmapped = {};
 
       const key = `${grade}::${subject}`;
-      const normSubject = (typeof normalizeSubject === 'function') ? normalizeSubject(subject) : subject.trim();
+      const cleanSubj = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(subject) : String(subject).replace(/[\(\[].*?[\)\]]/g, '').trim();
+      const normSubject = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanSubj) : cleanSubj.replace(/\s+/g, '');
+      const cleanKey = `${grade}::${cleanSubj}`;
       const normKey = `${grade}::${normSubject}`;
 
       if (categoryId) {
+        delete sData.explicitlyUnmapped[key];
+        delete sData.explicitlyUnmapped[cleanKey];
+        delete sData.explicitlyUnmapped[normKey];
+        delete sData.explicitlyUnmapped[subject];
+        delete sData.explicitlyUnmapped[cleanSubj];
+        delete sData.explicitlyUnmapped[normSubject];
+
         sData.mappings[key] = categoryId;
         sData.mappings[subject] = categoryId;
         sData.mappings[normKey] = categoryId;
@@ -4613,14 +4689,28 @@
         sData.manualMappings[normSubject] = true;
       } else {
         delete sData.mappings[key];
+        delete sData.mappings[cleanKey];
         delete sData.mappings[subject];
+        delete sData.mappings[cleanSubj];
         delete sData.mappings[normKey];
         delete sData.mappings[normSubject];
 
         delete sData.manualMappings[key];
+        delete sData.manualMappings[cleanKey];
         delete sData.manualMappings[subject];
+        delete sData.manualMappings[cleanSubj];
         delete sData.manualMappings[normKey];
         delete sData.manualMappings[normSubject];
+
+        if (grade) {
+          sData.explicitlyUnmapped[key] = true;
+          sData.explicitlyUnmapped[cleanKey] = true;
+          sData.explicitlyUnmapped[normKey] = true;
+        } else {
+          sData.explicitlyUnmapped[subject] = true;
+          sData.explicitlyUnmapped[cleanSubj] = true;
+          sData.explicitlyUnmapped[normSubject] = true;
+        }
       }
 
       saveStep3Data(sData);
@@ -4643,15 +4733,24 @@
 
       const sData = getStep3Data();
       if (!sData.mappings) sData.mappings = {};
+      if (!sData.explicitlyUnmapped) sData.explicitlyUnmapped = {};
 
       _step3SelectedSubjectIds.forEach(rowId => {
         const parts = rowId.split('::');
         const grade = parts[0];
         const subject = parts[1];
+        const cleanSubj = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(subject) : String(subject).replace(/[\(\[].*?[\)\]]/g, '').trim();
+        const normSubject = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanSubj) : cleanSubj.replace(/\s+/g, '');
         if (targetCatId === '__clear__') {
           delete sData.mappings[rowId];
           delete sData.mappings[subject];
+          sData.explicitlyUnmapped[rowId] = true;
+          sData.explicitlyUnmapped[`${grade}::${cleanSubj}`] = true;
+          sData.explicitlyUnmapped[`${grade}::${normSubject}`] = true;
         } else {
+          delete sData.explicitlyUnmapped[rowId];
+          delete sData.explicitlyUnmapped[`${grade}::${cleanSubj}`];
+          delete sData.explicitlyUnmapped[`${grade}::${normSubject}`];
           sData.mappings[rowId] = targetCatId;
           if (!sData.mappings[subject]) {
             sData.mappings[subject] = targetCatId;
