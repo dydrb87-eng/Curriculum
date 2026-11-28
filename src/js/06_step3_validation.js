@@ -4806,12 +4806,16 @@
       if (!sData.mappings) sData.mappings = {};
       let matchedCount = 0;
 
+      const rulesConfig = getAutoRecommendSubjectRules();
+      const excludedList = (rulesConfig.excludedKeywords || []).map(k => String(k || '').toLowerCase().replace(/\s+/g, '')).filter(Boolean);
+
       subjects.forEach(cs => {
         const key = `${cs.grade}::${cs.subject}`;
         const curCatId = getSubjectCategory(cs.subject, cs.grade);
+        const sLower = String(cs.subject || '').toLowerCase().replace(/\s+/g, '');
 
-        // 3. 회계원리: 미포함 (기존에 배정되어 있었더라도 해제)
-        if (cs.subject.includes('회계원리') || cs.subject.includes('회계')) {
+        // 3. 제외(미포함) 키워드 체크 (기본: 회계원리, 회계)
+        if (excludedList.some(kw => sLower.includes(kw))) {
           if (sData.mappings[key] || sData.mappings[cs.subject]) {
             delete sData.mappings[key];
             delete sData.mappings[cs.subject];
@@ -4840,120 +4844,243 @@
         renderStep3SubjectMappingTable();
         if (typeof renderScmModal === 'function') renderScmModal();
         if (typeof renderAllGradesCurriculumTable === 'function') renderAllGradesCurriculumTable();
-        if (!silent) alert(`⚡ 총 ${matchedCount}개 과목의 교과군이 최신 규칙(한국사, 생활교양기술정보, 스포츠과학 체육, 전자기양자 과학 등)에 따라 자동 추천/재배정되었습니다!`);
+        if (!silent) alert(`⚡ 총 ${matchedCount}개 과목의 교과군이 설정된 자동 추천 규칙에 따라 자동 추천/재배정되었습니다!`);
       } else {
         if (!silent) alert('추가로 자동 추천 매칭할 수 있는 과목이 없거나 이미 모두 올바르게 지정되어 있습니다.');
       }
     }
     window.autoAssignStep3CategoriesByName = autoAssignStep3CategoriesByName;
 
+    const DEFAULT_AUTO_RECOMMEND_RULES = {
+      excludedKeywords: ['회계원리', '회계'],
+      rules: [
+        {
+          id: 'rule_history',
+          label: '한국사',
+          matchCategoryKeywords: ['한국사'],
+          excludeCategoryKeywords: [],
+          keywords: ['한국사']
+        },
+        {
+          id: 'rule_pe_art',
+          label: '체육·예술',
+          matchCategoryKeywords: ['체육', '예술', '스포츠', '음악', '미술'],
+          excludeCategoryKeywords: [],
+          keywords: ['스포츠과학', '체육', '운동', '건강', '스포츠', '육상', '실기', '미술', '창작', '음악', '감상', '비평', '연주', '무용', '디자인', '연극']
+        },
+        {
+          id: 'rule_science',
+          label: '과학 (탐구)',
+          matchCategoryKeywords: ['과학', '탐구'],
+          excludeCategoryKeywords: ['체육', '사회'],
+          keywords: ['전자기와양자', '전자기', '양자', '물리', '역학', '화학', '물질', '생명과학', '생물', '지구과학', '융합과학', '과학', '세포', '유전', '행성', '우주']
+        },
+        {
+          id: 'rule_life',
+          label: '생활·교양·기술·가정·정보·제2외국어',
+          matchCategoryKeywords: ['생활', '교양', '기술', '가정', '정보', '외국어', '제2외국어'],
+          excludeCategoryKeywords: [],
+          keywords: [
+            '진로와직업', '진로', '직업', '생애설계와자립', '생애설계', '자립',
+            '중국어', '중국어회화', '중국', '일본어', '일본어회화', '일본',
+            '인간과심리', '심리학', '심리',
+            '기술', '가정', '기술가정', '기술·가정', '정보', '프로그래밍', '인공지능기초', 'ai기초',
+            '한문', '제2외국어', '외국어', '독일어', '프랑스어', '스페인어', '러시아어', '베트남어',
+            '보건', '철학', '논술', '환경', '교양'
+          ]
+        },
+        {
+          id: 'rule_kor',
+          label: '국어 (기초)',
+          matchCategoryKeywords: ['국어', '기초'],
+          excludeCategoryKeywords: [],
+          keywords: ['공통국어', '국어', '문학', '독서', '화법', '작문', '언어', '매체', '고전']
+        },
+        {
+          id: 'rule_math',
+          label: '수학 (기초)',
+          matchCategoryKeywords: ['수학', '기초'],
+          excludeCategoryKeywords: [],
+          keywords: ['공통수학', '수학', '미적분', '확률', '통계', '기하', '대수', '인공지능수학', '실용수학', '경제수학']
+        },
+        {
+          id: 'rule_eng',
+          label: '영어 (기초)',
+          matchCategoryKeywords: ['영어', '기초'],
+          excludeCategoryKeywords: [],
+          keywords: ['공통영어', '영어', '영어회화', '영어독해', '영어작문', '심화영어', '영어권', '영미']
+        },
+        {
+          id: 'rule_soc',
+          label: '사회 (탐구)',
+          matchCategoryKeywords: ['사회', '역사', '지리', '도덕', '탐구'],
+          excludeCategoryKeywords: ['과학', '한국사'],
+          keywords: ['세계사', '동아시아', '역사', '지리', '여행지리', '한국지리', '세계지리', '윤리', '사상', '생활과윤리', '현대사회', '정치', '법', '법과사회', '정치와법', '경제', '사회문화', '사회']
+        }
+      ]
+    };
+
+    function getAutoRecommendSubjectRules() {
+      if (!MultiState.autoRecommendSubjectRules || typeof MultiState.autoRecommendSubjectRules !== 'object') {
+        MultiState.autoRecommendSubjectRules = JSON.parse(JSON.stringify(DEFAULT_AUTO_RECOMMEND_RULES));
+      }
+      const cfg = MultiState.autoRecommendSubjectRules;
+      if (!Array.isArray(cfg.excludedKeywords)) cfg.excludedKeywords = [...DEFAULT_AUTO_RECOMMEND_RULES.excludedKeywords];
+      if (!Array.isArray(cfg.rules)) cfg.rules = JSON.parse(JSON.stringify(DEFAULT_AUTO_RECOMMEND_RULES.rules));
+      return cfg;
+    }
+    window.getAutoRecommendSubjectRules = getAutoRecommendSubjectRules;
+
+    function findMatchingCategoryByRule(rule, categories) {
+      if (!rule || !Array.isArray(categories) || categories.length === 0) return null;
+      const matchKws = (Array.isArray(rule.matchCategoryKeywords) && rule.matchCategoryKeywords.length > 0)
+        ? rule.matchCategoryKeywords
+        : String(rule.label || '').split(/[\s·,\/\(\)]+/).filter(Boolean);
+      const exclKws = Array.isArray(rule.excludeCategoryKeywords) ? rule.excludeCategoryKeywords : [];
+
+      // 구체적인 키워드(앞쪽)부터 순서대로 탐색하여 '국어'가 있을 때 '기초'보다 '국어'에 우선 매칭되도록 함
+      for (const kw of matchKws) {
+        const kwLower = String(kw || '').toLowerCase().trim();
+        if (!kwLower) continue;
+        const matched = categories.find(c => {
+          const n = String(c.name || '').toLowerCase();
+          if (exclKws.some(ek => n.includes(String(ek).toLowerCase()))) return false;
+          return n.includes(kwLower);
+        });
+        if (matched) return matched;
+      }
+      return null;
+    }
+
     function getSuggestedCategoryForSubjectName(subjectName, categories) {
       if (!subjectName || !categories || categories.length === 0) return null;
       const s = subjectName.toLowerCase().replace(/\s+/g, '');
+      const cfg = getAutoRecommendSubjectRules();
 
-      // 0. 회계원리 - 미포함 (절대 자동 배정하지 않음)
-      if (s.includes('회계원리') || s.includes('회계')) {
+      // 0. 제외(미포함) 키워드 체크
+      const excl = (cfg.excludedKeywords || []).map(k => String(k || '').toLowerCase().replace(/\s+/g, '')).filter(Boolean);
+      if (excl.some(kw => s.includes(kw))) {
         return null;
       }
 
-      // 1. 한국사 (한국사1, 한국사2, 한국사1-, 한국사2- 등)
-      if (s.includes('한국사')) {
-        const cat = categories.find(c => c.name.includes('한국사'));
-        if (cat) return cat.id;
-      }
-
-      // 2. 체육·예술 (스포츠 과학 포함!)
-      // '스포츠 과학'은 '과학'이 들어가 있지만 반드시 체육에 포함하도록 최우선 처리!
-      const isSportsSci = s.includes('스포츠과학') || (s.includes('스포츠') && s.includes('과학'));
-      const peArtKeywords = [
-        '체육', '운동', '건강', '스포츠', '육상', '실기',
-        '미술', '창작', '음악', '감상', '비평', '연주', '무용', '디자인', '연극'
-      ];
-      if (isSportsSci || peArtKeywords.some(kw => s.includes(kw))) {
-        const cat = categories.find(c => {
-          const n = c.name.toLowerCase();
-          return n.includes('체육') || n.includes('예술') || n.includes('스포츠') || n.includes('음악') || n.includes('미술');
-        });
-        if (cat) return cat.id;
-      }
-
-      // 3. 탐구 (과학) (전자기와 양자 포함!)
-      // 스포츠 관련 과목은 위에서 체육으로 처리되었으므로 과학에서 제외
-      const sciKeywords = [
-        '전자기와양자', '전자기', '양자', '물리', '역학', '화학', '물질',
-        '생명과학', '생물', '지구과학', '융합과학', '과학', '세포', '유전', '행성', '우주'
-      ];
-      if (sciKeywords.some(kw => s.includes(kw))) {
-        let cat = categories.find(c => {
-          const n = c.name.toLowerCase();
-          return n.includes('과학') && !n.includes('체육');
-        });
-        if (!cat) {
-          cat = categories.find(c => {
-            const n = c.name.toLowerCase();
-            return n.includes('탐구') && !n.includes('사회');
-          });
+      // 1. 공통 규칙 순서대로 매칭
+      for (const rule of (cfg.rules || [])) {
+        const kws = (rule.keywords || []).map(k => String(k || '').toLowerCase().replace(/\s+/g, '')).filter(Boolean);
+        if (kws.some(kw => s.includes(kw))) {
+          const cat = findMatchingCategoryByRule(rule, categories);
+          if (cat) return cat.id;
         }
-        if (cat) return cat.id;
-      }
-
-      // 4. 생활·교양·기술·가정·정보·제2외국어
-      // 진로와직업, 생애설계와자립, 중국어, 일본어, 중국어 회화, 일본어 회화, 인간과 심리 포함!
-      const lifeKeywords = [
-        '진로와직업', '진로', '직업',
-        '생애설계와자립', '생애설계', '자립',
-        '중국어', '중국어회화', '중국',
-        '일본어', '일본어회화', '일본',
-        '인간과심리', '인간과심리', '심리학', '심리',
-        '기술', '가정', '기술가정', '기술·가정', '정보', '프로그래밍', '인공지능기초', 'ai기초',
-        '한문', '제2외국어', '외국어', '독일어', '프랑스어', '스페인어', '러시아어', '베트남어',
-        '보건', '철학', '논술', '환경', '교양'
-      ];
-      if (lifeKeywords.some(kw => s.includes(kw))) {
-        const cat = categories.find(c => {
-          const n = c.name.toLowerCase();
-          return n.includes('생활') || n.includes('교양') || n.includes('기술') || n.includes('가정') || n.includes('정보') || n.includes('외국어') || n.includes('제2외국어');
-        });
-        if (cat) return cat.id;
-      }
-
-      // 5. 기초 (국어, 수학, 영어)
-      const basicKeywords = [
-        '국어', '문학', '독서', '화법', '작문', '언어', '매체', '고전',
-        '수학', '미적분', '확률', '통계', '기하', '대수', '인공지능수학', '실용수학', '경제수학',
-        '영어', '영어회화', '영어독해', '영어작문', '심화영어', '영어권'
-      ];
-      if (basicKeywords.some(kw => s.includes(kw))) {
-        const cat = categories.find(c => {
-          const n = c.name.toLowerCase();
-          return n.includes('기초') || n.includes('국어') || n.includes('수학') || n.includes('영어');
-        });
-        if (cat) return cat.id;
-      }
-
-      // 6. 탐구 (사회)
-      // 한국사는 별도 교과군으로 분리되었고, 인간과 심리는 생활교양에 포함되었으므로 제외
-      const socKeywords = [
-        '세계사', '동아시아', '역사', '지리', '여행지리', '한국지리', '세계지리',
-        '윤리', '사상', '생활과윤리', '현대사회', '정치', '법', '법과사회', '정치와법',
-        '경제', '사회문화', '사회'
-      ];
-      if (socKeywords.some(kw => s.includes(kw))) {
-        let cat = categories.find(c => {
-          const n = c.name.toLowerCase();
-          return (n.includes('사회') || n.includes('역사') || n.includes('지리') || n.includes('도덕')) && !n.includes('과학');
-        });
-        if (!cat) {
-          cat = categories.find(c => {
-            const n = c.name.toLowerCase();
-            return n.includes('탐구') && !n.includes('과학');
-          });
-        }
-        if (cat) return cat.id;
       }
 
       return null;
     }
+
+    // [웹앱 공통] 과목명 기반 자동 추천 규칙 설정 모달 제어
+    let _editingAutoRecommendRules = null;
+
+    function openAutoRecommendRulesModal() {
+      const modal = document.getElementById('autoRecommendRulesModal');
+      if (!modal) return;
+      _editingAutoRecommendRules = JSON.parse(JSON.stringify(getAutoRecommendSubjectRules()));
+      renderAutoRecommendRulesModal();
+      modal.classList.remove('hidden');
+    }
+    window.openAutoRecommendRulesModal = openAutoRecommendRulesModal;
+
+    function closeAutoRecommendRulesModal() {
+      const modal = document.getElementById('autoRecommendRulesModal');
+      if (modal) modal.classList.add('hidden');
+    }
+    window.closeAutoRecommendRulesModal = closeAutoRecommendRulesModal;
+
+    function syncAutoRecommendInputsToDraft() {
+      if (!_editingAutoRecommendRules) return;
+      const exclInp = document.getElementById('arrExcludedKeywordsInput');
+      if (exclInp) {
+        _editingAutoRecommendRules.excludedKeywords = exclInp.value.split(',').map(s => s.trim()).filter(Boolean);
+      }
+      (_editingAutoRecommendRules.rules || []).forEach((r, idx) => {
+        const lblEl = document.getElementById(`arrRuleLabel_${idx}`);
+        const kwEl = document.getElementById(`arrRuleKeywords_${idx}`);
+        if (lblEl) {
+          const newLabel = lblEl.value.trim();
+          if (newLabel && newLabel !== r.label) {
+            r.label = newLabel;
+            r.matchCategoryKeywords = newLabel.split(/[\s·,\/\(\)]+/).map(s => s.trim()).filter(Boolean);
+          }
+        }
+        if (kwEl) {
+          r.keywords = kwEl.value.split(',').map(s => s.trim()).filter(Boolean);
+        }
+      });
+    }
+
+    function renderAutoRecommendRulesModal() {
+      const cfg = _editingAutoRecommendRules || getAutoRecommendSubjectRules();
+      const exclInp = document.getElementById('arrExcludedKeywordsInput');
+      if (exclInp) {
+        exclInp.value = (cfg.excludedKeywords || []).join(', ');
+      }
+
+      const container = document.getElementById('arrRulesContainer');
+      if (!container) return;
+
+      container.innerHTML = (cfg.rules || []).map((r, idx) => `
+        <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-1">
+              <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 shrink-0">#${idx + 1}</span>
+              <input type="text" id="arrRuleLabel_${idx}" value="${escapeHtml(r.label)}" placeholder="대상 교과군명 (예: 국어, 과학)" class="px-2.5 py-1 text-xs font-black bg-white border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-400 text-slate-900 w-64 max-w-full" />
+              <span class="text-[11px] text-slate-400 font-medium hidden sm:inline">매칭 교과군 키워드: ${escapeHtml((r.matchCategoryKeywords || []).join(', '))}</span>
+            </div>
+            <button type="button" onclick="window.removeAutoRecommendRuleRow(${idx})" class="px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg border border-transparent hover:border-rose-200 transition cursor-pointer">삭제</button>
+          </div>
+          <div>
+            <textarea id="arrRuleKeywords_${idx}" rows="2" placeholder="포함할 과목명 키워드를 쉼표(,)로 구분하여 입력..." class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-sky-400 text-slate-700 leading-relaxed">${escapeHtml((r.keywords || []).join(', '))}</textarea>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addAutoRecommendRuleRow() {
+      syncAutoRecommendInputsToDraft();
+      if (!_editingAutoRecommendRules) _editingAutoRecommendRules = JSON.parse(JSON.stringify(getAutoRecommendSubjectRules()));
+      _editingAutoRecommendRules.rules.push({
+        id: 'rule_custom_' + Date.now(),
+        label: '새 교과군',
+        matchCategoryKeywords: ['새 교과군'],
+        excludeCategoryKeywords: [],
+        keywords: []
+      });
+      renderAutoRecommendRulesModal();
+    }
+    window.addAutoRecommendRuleRow = addAutoRecommendRuleRow;
+
+    function removeAutoRecommendRuleRow(idx) {
+      syncAutoRecommendInputsToDraft();
+      if (!_editingAutoRecommendRules || !_editingAutoRecommendRules.rules) return;
+      _editingAutoRecommendRules.rules.splice(idx, 1);
+      renderAutoRecommendRulesModal();
+    }
+    window.removeAutoRecommendRuleRow = removeAutoRecommendRuleRow;
+
+    function saveAutoRecommendRulesFromModal() {
+      syncAutoRecommendInputsToDraft();
+      MultiState.autoRecommendSubjectRules = JSON.parse(JSON.stringify(_editingAutoRecommendRules));
+      if (typeof saveAllState === 'function') saveAllState();
+      closeAutoRecommendRulesModal();
+      alert('✅ 과목명 기반 자동 추천 규칙이 저장되었습니다.\n(3단계 교과군 설정 및 전입생 전용 설정에 공통으로 적용됩니다)');
+    }
+    window.saveAutoRecommendRulesFromModal = saveAutoRecommendRulesFromModal;
+
+    function resetAutoRecommendSubjectRules() {
+      if (!confirm('과목명 기반 자동 추천 규칙을 시스템 기본값으로 복원하시겠습니까?')) return;
+      _editingAutoRecommendRules = JSON.parse(JSON.stringify(DEFAULT_AUTO_RECOMMEND_RULES));
+      MultiState.autoRecommendSubjectRules = JSON.parse(JSON.stringify(DEFAULT_AUTO_RECOMMEND_RULES));
+      if (typeof saveAllState === 'function') saveAllState();
+      renderAutoRecommendRulesModal();
+    }
+    window.resetAutoRecommendSubjectRules = resetAutoRecommendSubjectRules;
 
     // Modal Category Management
     window._step3ModalCurColor = 'blue';
@@ -7226,20 +7353,6 @@
         return;
       }
 
-      const rules = [
-        { key: '국어', regex: /공통국어|국어|화법|작문|독서|언어와매체|문학|매체/ },
-        { key: '수학', regex: /공통수학|수학|미적분|확률과통계|기하|경제수학/ },
-        { key: '영어', regex: /공통영어|영어|영미/ },
-        { key: '한국사', regex: /한국사/ },
-        { key: '사회', regex: /통합사회|한국지리|세계지리|세계사|동아시아사|경제|정치와법|사회|생활과윤리|윤리와사상|지리|역사|윤리/ },
-        { key: '과학', regex: /통합과학|과학탐구|물리학|물리|화학|생명과학|지구과학|과학/ },
-        { key: '체육', regex: /체육|운동|스포츠/ },
-        { key: '예술', regex: /음악|미술|연극|예술/ },
-        { key: '기술·가정', regex: /기술|가정|정보|인공지능|프로그래밍/ },
-        { key: '제2외국어', regex: /한문|중국어|일본어|독일어|프랑스어|스페인어|아랍어|러시아어|외국어/ },
-        { key: '생활·교양', regex: /진로|교양|심리|철학|논술|보건|환경|실용/ }
-      ];
-
       const pool = getTransferSubjectPool();
       let assigned = 0;
 
@@ -7252,36 +7365,19 @@
         if (getTransferSubjectCategory(subj)) return;
         if (cfg.explicitlyUnmapped[subj] || cfg.explicitlyUnmapped[clean] || cfg.explicitlyUnmapped[norm]) return;
 
-        for (const r of rules) {
-          if (r.regex.test(clean)) {
-            const matchedCat = cats.find(c => {
-              const cn = String(c.name || '').trim();
-              return cn === r.key || cn.includes(r.key) || r.key.includes(cn)
-                || (r.key === '국어' && /기초/.test(cn))
-                || (r.key === '수학' && /기초/.test(cn))
-                || (r.key === '영어' && /기초/.test(cn))
-                || (r.key === '사회' && /탐구/.test(cn))
-                || (r.key === '과학' && /탐구/.test(cn))
-                || (r.key === '체육' && /예술|체육/.test(cn))
-                || (r.key === '예술' && /예술|체육/.test(cn))
-                || (r.key === '기술·가정' && /생활|교양|기술/.test(cn))
-                || (r.key === '제2외국어' && /생활|교양|외국어/.test(cn));
-            });
-            if (matchedCat) {
-              cfg.mappings[subj] = matchedCat.id;
-              cfg.mappings[clean] = matchedCat.id;
-              cfg.mappings[norm] = matchedCat.id;
-              assigned++;
-              break;
-            }
-          }
+        const matchedCatId = getSuggestedCategoryForSubjectName(clean, cats);
+        if (matchedCatId) {
+          cfg.mappings[subj] = matchedCatId;
+          cfg.mappings[clean] = matchedCatId;
+          cfg.mappings[norm] = matchedCatId;
+          assigned++;
         }
       });
 
       saveTransferAuditConfig(cfg);
       renderTcmModal();
       renderTransferCategorySummaryTable();
-      alert(`⚡ 과목명 분석을 통해 미지정 과목 중 ${assigned}개를 자동 배정했습니다.`);
+      alert(`⚡ 설정된 자동 추천 규칙에 따라 미지정 과목 중 ${assigned}개를 자동 배정했습니다.`);
     }
     window.autoAssignTransferCategories = autoAssignTransferCategories;
 
