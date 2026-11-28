@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.28_20:27)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.28_20:32)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -27195,6 +27195,80 @@ function createSangjiCourseSelectionForm() {
     };
     window._tcmHighlightedSubject = null;
 
+    function isCombinedKorEngMathCategory(name) {
+      const n = String(name || '').replace(/\s+/g, '');
+      if (!n) return false;
+      const hasKor = /국/.test(n);
+      const hasEng = /영/.test(n);
+      const hasMath = /수/.test(n);
+      if ((hasKor && hasEng) || (hasKor && hasMath) || (hasEng && hasMath) || n === '기초') {
+        return true;
+      }
+      return false;
+    }
+
+    function expandCategoryForTransfer(c) {
+      if (isCombinedKorEngMathCategory(c.name)) {
+        const baseId = c.id || ('tcat_' + Date.now());
+        return [
+          { id: `${baseId}_kor`, name: '국어', color: 'blue', requiredCredits: 0 },
+          { id: `${baseId}_eng`, name: '영어', color: 'indigo', requiredCredits: 0 },
+          { id: `${baseId}_math`, name: '수학', color: 'cyan', requiredCredits: 0 }
+        ];
+      }
+      return [{
+        id: c.id,
+        name: c.name,
+        color: c.color || 'blue',
+        requiredCredits: Number(c.requiredCredits || 0)
+      }];
+    }
+
+    function splitCombinedKorEngMathInTransferConfig(cfg) {
+      if (!cfg || !Array.isArray(cfg.categories)) return false;
+      let changed = false;
+      const newCats = [];
+
+      cfg.categories.forEach(c => {
+        if (isCombinedKorEngMathCategory(c.name)) {
+          changed = true;
+          const expanded = expandCategoryForTransfer(c);
+          const korCat = expanded[0];
+          const engCat = expanded[1];
+          const mathCat = expanded[2];
+
+          [korCat, engCat, mathCat].forEach(ec => {
+            if (!newCats.some(nc => nc.name === ec.name)) {
+              newCats.push(ec);
+            }
+          });
+
+          // 기존에 합쳐진 ID로 배정되어 있던 과목들을 국/영/수 키워드로 자동 분배
+          const mappings = cfg.mappings || {};
+          Object.keys(mappings).forEach(subjKey => {
+            if (mappings[subjKey] === c.id) {
+              if (/영어|영미/.test(subjKey)) mappings[subjKey] = engCat.id;
+              else if (/수학|미적분|확률과통계|기하/.test(subjKey)) mappings[subjKey] = mathCat.id;
+              else if (/국어|화법|작문|독서|언어와매체|문학|매체/.test(subjKey)) mappings[subjKey] = korCat.id;
+              else delete mappings[subjKey];
+            }
+          });
+        } else {
+          if (!newCats.some(nc => nc.id === c.id)) {
+            newCats.push(c);
+          }
+        }
+      });
+
+      if (changed) {
+        cfg.categories = newCats;
+        if (window._tcmActiveCategoryId && !newCats.some(c => c.id === window._tcmActiveCategoryId)) {
+          window._tcmActiveCategoryId = newCats.length > 0 ? newCats[0].id : null;
+        }
+      }
+      return changed;
+    }
+
     function getTransferAuditConfig() {
       if (!MultiState.transferCreditAuditConfig || typeof MultiState.transferCreditAuditConfig !== 'object') {
         MultiState.transferCreditAuditConfig = {
@@ -27208,19 +27282,25 @@ function createSangjiCourseSelectionForm() {
       if (!cfg.mappings || typeof cfg.mappings !== 'object') cfg.mappings = {};
       if (!cfg.explicitlyUnmapped || typeof cfg.explicitlyUnmapped !== 'object') cfg.explicitlyUnmapped = {};
 
-      // 최초 1회: 전입생용 교과군이 비어 있으면 앞의 '교과군 설정' 항목들을 그대로 복사해옴 (독립 복사본)
+      // 최초 1회: 전입생용 교과군이 비어 있으면 앞의 '교과군 설정' 항목들을 복사하되 국·영·수는 분리
       if (cfg.categories.length === 0 && !cfg._initializedFromMain) {
         const mainData = (typeof getStep3Data === 'function') ? getStep3Data() : null;
         const mainCats = (mainData && Array.isArray(mainData.categories)) ? mainData.categories : [];
         if (mainCats.length > 0) {
-          cfg.categories = mainCats.map(c => ({
-            id: c.id,
-            name: c.name,
-            color: c.color || 'blue',
-            requiredCredits: 0
-          }));
+          const expandedList = [];
+          mainCats.forEach(c => {
+            expandCategoryForTransfer(c).forEach(ec => {
+              if (!expandedList.some(x => x.name === ec.name)) {
+                expandedList.push(ec);
+              }
+            });
+          });
+          cfg.categories = expandedList;
           cfg._initializedFromMain = true;
         }
+      } else {
+        // 기존에 합쳐진 국·영·수 교과군이 남아 있는 경우에도 국어/영어/수학으로 분리 마이그레이션
+        splitCombinedKorEngMathInTransferConfig(cfg);
       }
       return cfg;
     }
@@ -27242,20 +27322,17 @@ function createSangjiCourseSelectionForm() {
       }
 
       let addedCount = 0;
-      mainCats.forEach(mc => {
-        const existing = cfg.categories.find(c => c.id === mc.id || c.name === mc.name);
-        if (existing) {
-          existing.name = mc.name;
-          existing.color = mc.color || existing.color || 'blue';
-        } else {
-          cfg.categories.push({
-            id: mc.id,
-            name: mc.name,
-            color: mc.color || 'blue',
-            requiredCredits: 0
-          });
-          addedCount++;
-        }
+      mainCats.forEach(rawMc => {
+        expandCategoryForTransfer(rawMc).forEach(mc => {
+          const existing = cfg.categories.find(c => c.id === mc.id || c.name === mc.name);
+          if (existing) {
+            existing.name = mc.name;
+            existing.color = mc.color || existing.color || 'blue';
+          } else {
+            cfg.categories.push(mc);
+            addedCount++;
+          }
+        });
       });
 
       cfg._initializedFromMain = true;
@@ -27266,7 +27343,7 @@ function createSangjiCourseSelectionForm() {
       renderTcmModal();
       renderTransferCategorySummaryTable();
       if (showAlert) {
-        alert(`✅ 앞의 교과군 항목을 반영했습니다. (신규 추가 ${addedCount}개, 총 ${cfg.categories.length}개 교과군)`);
+        alert(`✅ 앞의 교과군 항목을 반영했습니다. (국어·영어·수학 분리 적용 / 신규 추가 ${addedCount}개, 총 ${cfg.categories.length}개 교과군)`);
       }
     }
     window.syncTransferCategoriesFromMain = syncTransferCategoriesFromMain;
