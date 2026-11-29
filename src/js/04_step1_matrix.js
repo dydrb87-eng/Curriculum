@@ -2910,8 +2910,10 @@
           continue;
         }
 
-        // 1. 페이지 머리글, 문서 제목, 학교명, 서브헤더(1학기/2학기) 및 소계/합계 필터링
+        // 1. 페이지 머리글, 문서 제목, 학교명, 날짜, 페이지 번호, 서브헤더(1학기/2학기) 및 소계/합계 필터링
         if (rowStr.includes('교육과정 편성표') || rowStr.includes('상지대관령고등학교')) continue;
+        if (/^\d{4}\.\d{1,2}\.\d{1,2}\.?$/.test(rowStr.trim())) continue;
+        if (/^\d+\s*\/\s*\d+/.test(rowStr.replace(/\s+/g, ''))) continue;
         if (/소계|합계|총이수학점|필수이수학점|선택이수학점/.test(rowStr.replace(/\s+/g, ''))) continue;
         if (/^(1학기|2학기|\d학년|\s)+$/.test(rowStr)) continue;
 
