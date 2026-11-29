@@ -7890,9 +7890,18 @@
       if (listDescEl) listDescEl.textContent = formatStep3RuleDesc(cat);
 
       const listNameEl = document.getElementById(`scsListName_${cat.id}`);
-      if (listNameEl) listNameEl.textContent = cat.name;
+      if (listNameEl) listNameEl.textContent = formatScsShortCategoryName(cat.name);
     }
     window.updateScsDetailPreview = updateScsDetailPreview;
+
+    function formatScsShortCategoryName(name) {
+      const s = String(name || '').trim();
+      const norm = s.replace(/[\s·]/g, '');
+      if (norm.includes('생활교양기술가정') || norm.includes('생활·교양·기술·가정'.replace(/·/g, ''))) {
+        return '생활교양 등';
+      }
+      return s;
+    }
 
     function renderStep3ConditionSettingsModal() {
       const sData = getStep3Data();
@@ -7918,22 +7927,23 @@
         return;
       }
 
-      // 1. Top Panel: 교과군 목록
+      // 1. Top Panel: 교과군 목록 (1행 5열 컴팩트 카드)
       listContainer.innerHTML = cats.map(cat => {
         const col = STEP3_COLOR_SCHEMES[cat.color] || STEP3_COLOR_SCHEMES.blue;
         const isActive = cat.id === _scsActiveCategoryId;
         const cardStyle = isActive
           ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-200 shadow-xs'
           : 'bg-white border-slate-200 hover:border-purple-300 hover:bg-slate-50';
+        const displayName = formatScsShortCategoryName(cat.name);
 
         return `
-          <button type="button" onclick="window.selectScsCategory('${cat.id}')" class="w-full text-left p-3 rounded-2xl border transition cursor-pointer flex items-center gap-2.5 ${cardStyle}">
-            <span class="w-3 h-3 rounded-full shrink-0 ${col.dot}"></span>
+          <button type="button" onclick="window.selectScsCategory('${cat.id}')" title="${escapeHtml(cat.name)}" class="w-full text-left px-2 py-1.5 rounded-xl border transition cursor-pointer flex items-center gap-1.5 ${cardStyle}">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0 ${col.dot}"></span>
             <div class="min-w-0 flex-1">
-              <div id="scsListName_${cat.id}" class="text-xs sm:text-sm font-black text-slate-900 truncate">${escapeHtml(cat.name)}</div>
-              <div id="scsListRuleDesc_${cat.id}" class="text-[11px] text-slate-500 font-medium truncate">${escapeHtml(formatStep3RuleDesc(cat))}</div>
+              <div id="scsListName_${cat.id}" class="text-[11px] font-black text-slate-900 truncate leading-tight">${escapeHtml(displayName)}</div>
+              <div id="scsListRuleDesc_${cat.id}" class="text-[9.5px] text-slate-500 font-medium truncate leading-tight mt-0.5">${escapeHtml(formatStep3RuleDesc(cat))}</div>
             </div>
-            ${isActive ? '<span class="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-purple-600 text-white shrink-0">선택됨</span>' : ''}
+            ${isActive ? '<span class="text-[9px] font-black px-1 py-0.5 rounded bg-purple-600 text-white shrink-0 leading-none">선택</span>' : ''}
           </button>
         `;
       }).join('');
