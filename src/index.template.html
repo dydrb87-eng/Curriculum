@@ -3018,22 +3018,22 @@
         </div>
       </div>
 
-      <!-- Body: Top-Bottom Split Layout -->
-      <div class="flex-1 overflow-hidden flex flex-col bg-slate-50/50 divide-y divide-slate-200">
-        <!-- Top Panel: 교과군 목록 -->
-        <div class="p-4 bg-white flex flex-col gap-2.5 max-h-[34vh] shrink-0">
-          <div class="flex items-center justify-between">
+      <!-- Body: Left-Right Split Layout -->
+      <div class="flex-1 overflow-hidden flex flex-col md:flex-row bg-slate-50/50 divide-y md:divide-y-0 md:divide-x divide-slate-200">
+        <!-- Left Panel: 교과군 목록 -->
+        <div class="w-full md:w-[330px] lg:w-[370px] shrink-0 p-4 bg-white flex flex-col gap-2.5 max-h-[34vh] md:max-h-none overflow-hidden">
+          <div class="flex items-center justify-between shrink-0">
             <span class="text-xs font-black text-slate-700 flex items-center gap-1.5">
               <span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px]">1</span>
               <span>교과군 목록</span>
-              <span class="text-[11px] font-medium text-slate-400">(항목을 클릭하면 아래에서 상세 설정을 편집합니다)</span>
+              <span class="text-[11px] font-medium text-slate-400">(클릭하여 선택)</span>
             </span>
           </div>
-          <div id="scsCategoryListContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-1.5 overflow-y-auto custom-scrollbar pr-1">
+          <div id="scsCategoryListContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 gap-1.5 overflow-y-auto custom-scrollbar pr-1">
           </div>
         </div>
 
-        <!-- Bottom Panel: 상세 설정 -->
+        <!-- Right Panel: 상세 설정 -->
         <div class="flex-1 overflow-y-auto p-5 custom-scrollbar bg-slate-50/70">
           <div class="flex items-center justify-between mb-3">
             <span class="text-xs font-black text-slate-700 flex items-center gap-1.5">
