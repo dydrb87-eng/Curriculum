@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_20:26)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_20:35)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -241,10 +241,8 @@
       <!-- 3-Column Upload Zone: 1. NEIS 입학생교육과정 편성표 | 2. 사전데이터 등록 | 3. 수강신청 조사 엑셀 파일 -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
 
-        <!-- COLUMN 1 WRAPPER: 입학생 교육과정 편성표 + 바로 아래 교과군/이수조건 설정 -->
-        <div class="flex flex-col gap-3">
         <!-- CARD 1: NEIS 입학생교육과정 편성표 등록 -->
-        <div id="neisCurriculumCard" class="bg-white rounded-2xl border-2 border-emerald-200 hover:border-emerald-400 p-6 shadow-sm transition-all flex-1 flex flex-col justify-between">
+        <div id="neisCurriculumCard" class="bg-white rounded-2xl border-2 border-emerald-200 hover:border-emerald-400 p-6 shadow-sm transition-all flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between pb-3 border-b border-emerald-100">
               <div class="flex items-center space-x-2.5">
@@ -276,8 +274,20 @@
               </div>
             </div>
 
+            <!-- 헤더와 드롭존 사이: 왼쪽(교과군 설정) / 오른쪽(이수조건 설정) -->
+            <div class="mt-3 grid grid-cols-2 gap-2">
+              <button id="btnOpenCategoryFromStep1" type="button" onclick="window.openSubjectCategoryManagerModal()" class="px-2.5 py-2 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 hover:border-indigo-400 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer select-none" title="각 과목이 속할 교과군(국어, 수학, 영어 등)을 설정합니다">
+                <span>🏷️</span>
+                <span class="text-xs font-black">교과군 설정</span>
+              </button>
+              <button id="btnOpenConditionFromStep1" type="button" onclick="window.openStep3ConditionSettingsModal()" class="px-2.5 py-2 bg-purple-50/80 hover:bg-purple-100 text-purple-900 border border-purple-200 hover:border-purple-400 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer select-none" title="교과군별 상세 이수조건(최소·최대 선택 과목 수, 학년/학기 제한 등)을 설정합니다">
+                <span>⚙️</span>
+                <span class="text-xs font-black">이수조건 설정</span>
+              </button>
+            </div>
+
             <!-- Card 1 Dropzone -->
-            <div class="mt-4">
+            <div class="mt-3">
               <div id="neisCurriculumDropZone" class="relative group border-2 border-dashed border-emerald-200 hover:border-emerald-500 rounded-xl p-5 bg-emerald-50/30 hover:bg-emerald-50/70 transition-all text-center overflow-hidden cursor-pointer">
                 <input type="file" id="neisCurriculumFileInput" accept=".xlsx, .xls, .csv" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" onchange="if(this.files && this.files[0]) window.handleNeisCurriculumUpload(this.files[0]); this.value='';" title="NEIS 입학생 3개년 교육과정 편성표 엑셀(.xlsx) 또는 CSV 파일을 클릭하거나 드래그하세요" />
                 <div class="pointer-events-none flex flex-col items-center justify-center space-y-2">
@@ -320,21 +330,6 @@
             <span class="text-[11px] text-emerald-700 font-medium">NEIS 공식 연동</span>
           </div>
         </div>
-
-        <!-- 입학생 교육과정 편성표 바로 아래: 왼쪽(교과군 설정) / 오른쪽(이수조건 설정) -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <button id="btnOpenCategoryFromStep1" type="button" onclick="window.openSubjectCategoryManagerModal()" class="p-3 bg-white hover:bg-indigo-50/70 text-indigo-900 border-2 border-indigo-200 hover:border-indigo-400 rounded-2xl transition flex flex-col items-center justify-center gap-1 shadow-sm cursor-pointer select-none text-center group" title="각 과목이 속할 교과군(국어, 수학, 영어 등)을 설정합니다">
-            <span class="text-base group-hover:scale-110 transition-transform">🏷️</span>
-            <span class="text-xs font-black text-indigo-900">교과군 설정</span>
-            <span class="text-[10px] text-slate-500 font-medium">과목별 교과군 배정</span>
-          </button>
-          <button id="btnOpenConditionFromStep1" type="button" onclick="window.openStep3ConditionSettingsModal()" class="p-3 bg-white hover:bg-purple-50/70 text-purple-900 border-2 border-purple-200 hover:border-purple-400 rounded-2xl transition flex flex-col items-center justify-center gap-1 shadow-sm cursor-pointer select-none text-center group" title="교과군별 상세 이수조건(최소·최대 선택 과목 수, 학년/학기 제한 등)을 설정합니다">
-            <span class="text-base group-hover:scale-110 transition-transform">⚙️</span>
-            <span class="text-xs font-black text-purple-900">이수조건 설정</span>
-            <span class="text-[10px] text-slate-500 font-medium">교과군별 선택 수 제한</span>
-          </button>
-        </div>
-        </div><!-- END COLUMN 1 WRAPPER -->
 
               <!-- CARD 2: Prior Data (나이스 학생 명부 & 기이수 과목) -->
         <div class="bg-white rounded-2xl border-2 border-indigo-200 hover:border-indigo-400 p-6 shadow-sm transition-all flex flex-col justify-between">
@@ -2097,12 +2092,6 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="window.autoAssignStep3CategoriesByName()" class="px-3.5 py-1.5 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 shadow-sm">
-            <span>⚡ 과목명 기반 자동 추천</span>
-          </button>
-          <button type="button" onclick="window.openAutoRecommendRulesModal()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1 shadow-2xs" title="자동 추천에 사용되는 교과군별 과목명 규칙을 확인하고 직접 편집합니다 (웹앱 공통)">
-            <span>⚙️ 추천 과목명 설정</span>
-          </button>
           <button type="button" onclick="window.closeStep3MappingModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
         </div>
       </div>
@@ -2125,12 +2114,6 @@
                 </p>
               </div>
               <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <button type="button" onclick="window.autoAssignStep3CategoriesByName()" class="px-3.5 py-2 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 shadow-sm">
-                  <span>⚡ 과목명 기반 교과군 자동 추천</span>
-                </button>
-                <button type="button" onclick="window.openAutoRecommendRulesModal()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1 shadow-2xs" title="자동 추천에 사용되는 교과군별 과목명 규칙을 확인하고 직접 편집합니다 (웹앱 공통)">
-                  <span>⚙️ 추천 과목명 설정</span>
-                </button>
               </div>
             </div>
 
@@ -2740,12 +2723,6 @@
             </div>
 
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="window.autoAssignStep3CategoriesByName()" class="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer flex items-center gap-1" title="표준 교과명을 분석하여 자동 배정">
-                <span>⚡ 과목명 기반 자동 추천</span>
-              </button>
-              <button type="button" onclick="window.openAutoRecommendRulesModal()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer flex items-center gap-1" title="자동 추천 과목명 규칙 조회 및 편집 (웹앱 공통 적용)">
-                <span>⚙️ 추천 과목명 설정</span>
-              </button>
             </div>
           </div>
 
@@ -2966,12 +2943,6 @@
             </div>
 
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="window.autoAssignTransferCategories()" class="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer flex items-center gap-1" title="표준 교과명을 분석하여 전입생용 교과군에 자동 배정">
-                <span>⚡ 과목명 기반 자동 추천</span>
-              </button>
-              <button type="button" onclick="window.openAutoRecommendRulesModal()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer flex items-center gap-1" title="자동 추천 과목명 규칙 조회 및 편집 (웹앱 공통 적용)">
-                <span>⚙️ 추천 과목명 설정</span>
-              </button>
             </div>
           </div>
 
@@ -3019,68 +2990,6 @@
         </div>
       </div>
 
-    </div>
-  </div>
-
-  <!-- ================= [웹앱 공통] 과목명 기반 자동 추천 규칙 설정 모달 ================= -->
-  <div id="autoRecommendRulesModal" onclick="if(event.target.id === 'autoRecommendRulesModal') window.closeAutoRecommendRulesModal();" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-xs z-[60] flex items-center justify-center p-2 sm:p-5">
-    <div class="bg-white rounded-3xl w-full max-w-4xl max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
-      <!-- Header -->
-      <div class="px-6 py-4 bg-gradient-to-r from-sky-50 via-white to-indigo-50 border-b border-slate-200 flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center text-lg shadow-xs">⚙️</div>
-          <div>
-            <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2 flex-wrap">
-              <span>과목명 기반 자동 추천 규칙 설정</span>
-              <span class="text-xs px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 font-bold">웹앱 전체 공통 적용</span>
-            </h3>
-            <p class="text-xs text-slate-500 mt-0.5">
-              ‘⚡ 과목명 기반 자동 추천’ 실행 시 과목명을 분석해 교과군을 추천하는 기준 데이터입니다. 쉼표(<code>,</code>)로 구분해 포함할 과목명(또는 키워드)을 자유롭게 추가/수정하세요.
-            </p>
-          </div>
-        </div>
-        <button type="button" onclick="window.closeAutoRecommendRulesModal()" class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition text-lg font-bold">✕</button>
-      </div>
-
-      <!-- Body -->
-      <div class="flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
-        <!-- 제외 키워드 -->
-        <div class="p-3.5 rounded-2xl border border-rose-200 bg-rose-50/50 space-y-1.5">
-          <div class="flex items-center justify-between">
-            <label class="text-xs font-black text-rose-900 flex items-center gap-1.5">
-              <span>🚫 자동 추천 제외 과목명 (미포함 키워드)</span>
-            </label>
-            <span class="text-[11px] text-rose-700 font-medium">여기에 포함된 키워드가 들어간 과목은 자동 추천되지 않습니다.</span>
-          </div>
-          <input type="text" id="arrExcludedKeywordsInput" placeholder="예: 회계원리, 회계" class="w-full px-3 py-2 text-xs font-bold bg-white border border-rose-200 rounded-xl outline-none focus:ring-2 focus:ring-rose-400 text-slate-800" />
-        </div>
-
-        <!-- 교과군별 규칙 목록 헤더 -->
-        <div class="flex items-center justify-between pt-1">
-          <h4 class="text-xs font-black text-slate-700 uppercase tracking-wider">교과군별 포함 과목명 규칙 (위에서부터 우선 매칭)</h4>
-          <button type="button" onclick="window.addAutoRecommendRuleRow()" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-black transition cursor-pointer">
-            + 새 교과군 규칙 추가
-          </button>
-        </div>
-
-        <div id="arrRulesContainer" class="space-y-3">
-        </div>
-      </div>
-
-      <!-- Footer -->
-      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <button type="button" onclick="window.resetAutoRecommendSubjectRules()" class="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition cursor-pointer shadow-2xs">
-          🔄 기본 규칙 복원
-        </button>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="window.closeAutoRecommendRulesModal()" class="px-4 py-2 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-xl text-xs font-bold transition cursor-pointer">
-            취소
-          </button>
-          <button type="button" onclick="window.saveAutoRecommendRulesFromModal()" class="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-black transition shadow-sm cursor-pointer">
-            💾 규칙 저장 및 적용
-          </button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -11649,6 +11558,10 @@
 
         if (!cleanSubj) continue;
 
+        const pdfGroup = (typeof window.getDefault2022GroupForSubject === 'function')
+          ? window.getDefault2022GroupForSubject(cleanSubj)
+          : null;
+
         const isCommon = (currentSubjType === '공통') || /^공통국어|^공통수학|^공통영어|^한국사|^통합사회|^통합과학|^과학탐구실험/.test(cleanSubj);
 
         if (currentType === '학교지정') {
@@ -11675,7 +11588,7 @@
                     semester: p.sem,
                     type: '학교지정',
                     domain: currentDomain || '기초',
-                    category: currentCategory || '교과',
+                    category: pdfGroup || '',
                     subjectType: currentSubjType || (isCommon ? '공통' : '일반 선택'),
                     subject: cleanSubj,
                     hours: val,
@@ -11701,7 +11614,7 @@
               semester: targetSem,
               type: '학생선택',
               domain: currentDomain || '탐구',
-              category: currentCategory || '교과',
+              category: pdfGroup || '',
               subjectType: currentSubjType || '일반 선택',
               subject: cleanSubj,
               hours: credit,
@@ -21440,6 +21353,22 @@ function createSangjiCourseSelectionForm() {
       { group: '교양', subject: '논술', subjectType: '융합 선택' }
     ];
 
+    // 2022 개정 교육과정 192개 선택과목 PDF 마스터에서 과목의 교과군(국어, 수학, 영어, 사회, 과학 등) 조회
+    function getDefault2022GroupForSubject(subjectName) {
+      if (!subjectName || typeof DEFAULT_2022_ELECTIVE_MASTER === 'undefined') return null;
+      const raw = String(subjectName).trim();
+      const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(raw) : raw.replace(/[\(\[].*?[\)\]]/g, '').trim();
+      const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+
+      for (const item of DEFAULT_2022_ELECTIVE_MASTER) {
+        if (item.subject === raw || item.subject === clean) return item.group;
+        const itemNorm = (typeof normalizeSubject === 'function') ? normalizeSubject(item.subject) : item.subject.replace(/\s+/g, '');
+        if (itemNorm === norm) return item.group;
+      }
+      return null;
+    }
+    window.getDefault2022GroupForSubject = getDefault2022GroupForSubject;
+
     function applyDefault2022ElectiveMappings(data) {
       if (!data || !Array.isArray(data.categories) || data.categories.length === 0) return;
       if (!data.mappings) data.mappings = {};
@@ -21651,40 +21580,34 @@ function createSangjiCourseSelectionForm() {
         }
       }
 
-      // 6. [신규] 교육과정 편제표(NEIS) 교과(군) 정보 탐색 ('통합과학1'의 편제표 교과: '과학' 탐색)
+      // 6. 교육과정 편제표(NEIS) 교과(군) 정보 탐색 (단, PDF 192개 마스터 값이 우선)
       const categories = sData.categories || [];
+      const pdfGroup = getDefault2022GroupForSubject(cleanSubj) || getDefault2022GroupForSubject(rawSubjStr);
+      if (pdfGroup) {
+        const matchedCat = categories.find(c => {
+          const cName = String(c.name || '').trim();
+          if (pdfGroup === '국어') return cName === '국어' || cName.includes('국어');
+          if (pdfGroup === '수학') return cName === '수학' || cName.includes('수학');
+          if (pdfGroup === '영어') return cName === '영어' || cName.includes('영어');
+          if (pdfGroup === '사회') return cName.includes('사회');
+          if (pdfGroup === '과학') return cName.includes('과학');
+          if (pdfGroup === '체육') return cName.includes('체육');
+          if (pdfGroup === '예술') return cName.includes('예술');
+          return cName.includes(pdfGroup) || cName.includes('생활') || cName.includes('교양') || cName.includes('기술') || cName.includes('정보') || cName.includes('제2외국어');
+        });
+        if (matchedCat) return matchedCat.id;
+      }
+
       const neisInfo = (typeof getSubjectNeisInfo === 'function') 
         ? (getSubjectNeisInfo(cleanSubj, grade) || getSubjectNeisInfo(baseClean, grade)) 
         : null;
-      if (neisInfo && neisInfo.category) {
+      if (neisInfo && neisInfo.category && neisInfo.category !== '미지정' && neisInfo.category !== '교과') {
         const neisCatName = String(neisInfo.category).trim();
         const matchedCat = categories.find(c => {
           const cName = String(c.name || '').trim();
           return cName === neisCatName || cName.replace(/\s+/g, '') === `${neisCatName}교과군` || cName.includes(neisCatName);
         });
         if (matchedCat) return matchedCat.id;
-      }
-
-      // 7. [신규] 고등학교 국가 교육과정 기본 교과군 휴리스틱 자동 매칭
-      const standardCategoryNames = [
-        { key: '과학', regex: /통합과학|과학탐구|물리학|화학|생명과학|지구과학|과학/ },
-        { key: '사회', regex: /통합사회|한국사|한국지리|세계지리|세계사|동아시아사|경제|정치와법|사회문화|생활과윤리|윤리와사상|사회/ },
-        { key: '국어', regex: /공통국어|국어|화법과작문|독서|언어와매체|문학/ },
-        { key: '수학', regex: /공통수학|수학|미적분|확률과통계|기하/ },
-        { key: '영어', regex: /공통영어|영어|영어회화|영어독해/ },
-        { key: '체육', regex: /체육|운동과건강|스포츠/ },
-        { key: '예술', regex: /음악|미술|연극/ },
-        { key: '기술·가정', regex: /기술가정|기술·가정|정보|인공지능/ },
-        { key: '제2외국어', regex: /한문|중국어|일본어|독일어|프랑스어/ },
-      ];
-      for (const sc of standardCategoryNames) {
-        if (sc.regex.test(cleanSubj) || (baseClean && sc.regex.test(baseClean))) {
-          const matchedCat = categories.find(c => {
-            const cName = String(c.name || '').trim();
-            return cName === sc.key || cName.includes(sc.key) || sc.key.includes(cName);
-          });
-          if (matchedCat) return matchedCat.id;
-        }
       }
 
       return null;
@@ -25742,359 +25665,6 @@ function createSangjiCourseSelectionForm() {
     }
     window.batchAssignStep3Categories = batchAssignStep3Categories;
 
-    function autoAssignStep3CategoriesByName(silent = false) {
-      const sData = getStep3Data();
-      if (!Array.isArray(sData.categories)) sData.categories = [];
-      const categories = sData.categories;
-
-      // 1. 기존 '생활·교양' 명칭을 신규 '생활·교양·기술·가정·정보·제2외국어'로 자동 명칭 마이그레이션
-      categories.forEach(c => {
-        if (c.name === '생활·교양' || c.name === '생활 교양') {
-          c.name = '생활·교양·기술·가정·정보·제2외국어';
-        }
-      });
-
-      const subjects = getAllCurriculumSubjectsForStep3();
-
-      // 2. 한국사 과목이 존재하는데 한국사 교과군이 없으면 자동으로 한국사 교과군 생성
-      let historyCat = categories.find(c => c.name.includes('한국사'));
-      if (!historyCat && subjects.some(cs => cs.subject.includes('한국사'))) {
-        historyCat = {
-          id: 'cat_history_' + Date.now(),
-          name: '한국사',
-          color: 'rose',
-          targetGrade: '전체',
-          targetSemester: 'all',
-          ruleType: 'min',
-          minCount: 1,
-          maxCount: 0,
-          exactCount: 0
-        };
-        categories.push(historyCat);
-      }
-
-      if (categories.length === 0) {
-        if (!silent) alert('교과군이 아직 등록되지 않았습니다. [⚡ 표준 교과군 자동 생성]을 먼저 실행해주세요.');
-        return;
-      }
-
-      if (!sData.mappings) sData.mappings = {};
-      let matchedCount = 0;
-
-      const rulesConfig = getAutoRecommendSubjectRules();
-      const excludedList = (rulesConfig.excludedKeywords || []).map(k => String(k || '').toLowerCase().replace(/\s+/g, '')).filter(Boolean);
-
-      subjects.forEach(cs => {
-        const key = `${cs.grade}::${cs.subject}`;
-        const curCatId = getSubjectCategory(cs.subject, cs.grade);
-        const sLower = String(cs.subject || '').toLowerCase().replace(/\s+/g, '');
-
-        // 3. 제외(미포함) 키워드 체크 (기본: 회계원리, 회계)
-        if (excludedList.some(kw => sLower.includes(kw))) {
-          if (sData.mappings[key] || sData.mappings[cs.subject]) {
-            delete sData.mappings[key];
-            delete sData.mappings[cs.subject];
-            matchedCount++;
-          }
-          return;
-        }
-
-        const suggestedCatId = getSuggestedCategoryForSubjectName(cs.subject, categories);
-
-        // 미배정 과목 배정 또는 오분류된 과목 재배정 (예: 스포츠 과학 -> 체육, 전자기와 양자 -> 과학, 한국사 -> 한국사, 인간과 심리 -> 생활교양)
-        if (!curCatId && suggestedCatId) {
-          sData.mappings[key] = suggestedCatId;
-          sData.mappings[cs.subject] = suggestedCatId;
-          matchedCount++;
-        } else if (curCatId && suggestedCatId && curCatId !== suggestedCatId) {
-          sData.mappings[key] = suggestedCatId;
-          sData.mappings[cs.subject] = suggestedCatId;
-          matchedCount++;
-        }
-      });
-
-      if (matchedCount > 0) {
-        saveStep3Data(sData);
-        // window._step3LastValidationResult = null;
-        renderStep3SubjectMappingTable();
-        if (typeof renderScmModal === 'function') renderScmModal();
-        if (typeof renderAllGradesCurriculumTable === 'function') renderAllGradesCurriculumTable();
-        if (!silent) alert(`⚡ 총 ${matchedCount}개 과목의 교과군이 설정된 자동 추천 규칙에 따라 자동 추천/재배정되었습니다!`);
-      } else {
-        if (!silent) alert('추가로 자동 추천 매칭할 수 있는 과목이 없거나 이미 모두 올바르게 지정되어 있습니다.');
-      }
-    }
-    window.autoAssignStep3CategoriesByName = autoAssignStep3CategoriesByName;
-
-    const DEFAULT_AUTO_RECOMMEND_RULES = {
-      excludedKeywords: ['회계원리', '회계'],
-      rules: [
-        {
-          id: 'rule_history',
-          label: '한국사',
-          matchCategoryKeywords: ['한국사'],
-          excludeCategoryKeywords: [],
-          keywords: ['한국사']
-        },
-        {
-          id: 'rule_pe',
-          label: '체육',
-          matchCategoryKeywords: ['체육', '스포츠', '예술'],
-          excludeCategoryKeywords: [],
-          keywords: ['스포츠과학', '체육', '운동', '건강', '스포츠', '육상', '실기']
-        },
-        {
-          id: 'rule_art',
-          label: '예술',
-          matchCategoryKeywords: ['예술', '음악', '미술', '체육'],
-          excludeCategoryKeywords: [],
-          keywords: ['미술', '창작', '음악', '감상', '비평', '연주', '무용', '디자인', '연극']
-        },
-        {
-          id: 'rule_science',
-          label: '과학 (탐구)',
-          matchCategoryKeywords: ['과학', '탐구'],
-          excludeCategoryKeywords: ['체육', '사회'],
-          keywords: ['전자기와양자', '전자기', '양자', '물리', '역학', '화학', '물질', '생명과학', '생물', '지구과학', '융합과학', '과학', '세포', '유전', '행성', '우주']
-        },
-        {
-          id: 'rule_life',
-          label: '생활·교양·기술·가정·정보·제2외국어',
-          matchCategoryKeywords: ['생활', '교양', '기술', '가정', '정보', '외국어', '제2외국어'],
-          excludeCategoryKeywords: [],
-          keywords: [
-            '진로와직업', '진로', '직업', '생애설계와자립', '생애설계', '자립',
-            '중국어', '중국어회화', '중국', '일본어', '일본어회화', '일본',
-            '인간과심리', '심리학', '심리',
-            '기술', '가정', '기술가정', '기술·가정', '정보', '프로그래밍', '인공지능기초', 'ai기초',
-            '한문', '제2외국어', '외국어', '독일어', '프랑스어', '스페인어', '러시아어', '베트남어',
-            '보건', '철학', '논술', '환경', '교양'
-          ]
-        },
-        {
-          id: 'rule_kor',
-          label: '국어 (기초)',
-          matchCategoryKeywords: ['국어', '기초'],
-          excludeCategoryKeywords: [],
-          keywords: ['공통국어', '국어', '문학', '독서', '화법', '작문', '언어', '매체', '고전']
-        },
-        {
-          id: 'rule_math',
-          label: '수학 (기초)',
-          matchCategoryKeywords: ['수학', '기초'],
-          excludeCategoryKeywords: [],
-          keywords: ['공통수학', '수학', '미적분', '확률', '통계', '기하', '대수', '인공지능수학', '실용수학', '경제수학']
-        },
-        {
-          id: 'rule_eng',
-          label: '영어 (기초)',
-          matchCategoryKeywords: ['영어', '기초'],
-          excludeCategoryKeywords: [],
-          keywords: ['공통영어', '영어', '영어회화', '영어독해', '영어작문', '심화영어', '영어권', '영미']
-        },
-        {
-          id: 'rule_soc',
-          label: '사회 (탐구)',
-          matchCategoryKeywords: ['사회', '역사', '지리', '도덕', '탐구'],
-          excludeCategoryKeywords: ['과학', '한국사'],
-          keywords: ['세계사', '동아시아', '역사', '지리', '여행지리', '한국지리', '세계지리', '윤리', '사상', '생활과윤리', '현대사회', '정치', '법', '법과사회', '정치와법', '경제', '사회문화', '사회']
-        }
-      ]
-    };
-
-    function getAutoRecommendSubjectRules() {
-      if (!MultiState.autoRecommendSubjectRules || typeof MultiState.autoRecommendSubjectRules !== 'object') {
-        MultiState.autoRecommendSubjectRules = JSON.parse(JSON.stringify(DEFAULT_AUTO_RECOMMEND_RULES));
-      }
-      const cfg = MultiState.autoRecommendSubjectRules;
-      if (!Array.isArray(cfg.excludedKeywords)) cfg.excludedKeywords = [...DEFAULT_AUTO_RECOMMEND_RULES.excludedKeywords];
-      if (!Array.isArray(cfg.rules)) cfg.rules = JSON.parse(JSON.stringify(DEFAULT_AUTO_RECOMMEND_RULES.rules));
-
-      // 기존 '체육·예술' 통합 규칙이 남아 있는 경우 '체육'과 '예술'로 자동 분리 마이그레이션
-      const peArtIdx = cfg.rules.findIndex(r => r && (r.id === 'rule_pe_art' || String(r.label || '').replace(/\s+/g, '') === '체육·예술'));
-      if (peArtIdx !== -1) {
-        const oldRule = cfg.rules[peArtIdx];
-        const oldKws = Array.isArray(oldRule.keywords) ? oldRule.keywords : [];
-        const artDefaultKws = ['미술', '창작', '음악', '감상', '비평', '연주', '무용', '디자인', '연극'];
-        const peKws = [];
-        const artKws = [];
-        oldKws.forEach(kw => {
-          if (artDefaultKws.includes(kw) || /미술|음악|연극|무용|디자인|창작|감상|비평|연주/.test(kw)) {
-            artKws.push(kw);
-          } else {
-            peKws.push(kw);
-          }
-        });
-        const peRule = {
-          id: 'rule_pe',
-          label: '체육',
-          matchCategoryKeywords: ['체육', '스포츠', '예술'],
-          excludeCategoryKeywords: [],
-          keywords: peKws.length > 0 ? peKws : [...DEFAULT_AUTO_RECOMMEND_RULES.rules[1].keywords]
-        };
-        const artRule = {
-          id: 'rule_art',
-          label: '예술',
-          matchCategoryKeywords: ['예술', '음악', '미술', '체육'],
-          excludeCategoryKeywords: [],
-          keywords: artKws.length > 0 ? artKws : [...DEFAULT_AUTO_RECOMMEND_RULES.rules[2].keywords]
-        };
-        cfg.rules.splice(peArtIdx, 1, peRule, artRule);
-      }
-      return cfg;
-    }
-    window.getAutoRecommendSubjectRules = getAutoRecommendSubjectRules;
-
-    function findMatchingCategoryByRule(rule, categories) {
-      if (!rule || !Array.isArray(categories) || categories.length === 0) return null;
-      const matchKws = (Array.isArray(rule.matchCategoryKeywords) && rule.matchCategoryKeywords.length > 0)
-        ? rule.matchCategoryKeywords
-        : String(rule.label || '').split(/[\s·,\/\(\)]+/).filter(Boolean);
-      const exclKws = Array.isArray(rule.excludeCategoryKeywords) ? rule.excludeCategoryKeywords : [];
-
-      // 구체적인 키워드(앞쪽)부터 순서대로 탐색하여 '국어'가 있을 때 '기초'보다 '국어'에 우선 매칭되도록 함
-      for (const kw of matchKws) {
-        const kwLower = String(kw || '').toLowerCase().trim();
-        if (!kwLower) continue;
-        const matched = categories.find(c => {
-          const n = String(c.name || '').toLowerCase();
-          if (exclKws.some(ek => n.includes(String(ek).toLowerCase()))) return false;
-          return n.includes(kwLower);
-        });
-        if (matched) return matched;
-      }
-      return null;
-    }
-
-    function getSuggestedCategoryForSubjectName(subjectName, categories) {
-      if (!subjectName || !categories || categories.length === 0) return null;
-      const s = subjectName.toLowerCase().replace(/\s+/g, '');
-      const cfg = getAutoRecommendSubjectRules();
-
-      // 0. 제외(미포함) 키워드 체크
-      const excl = (cfg.excludedKeywords || []).map(k => String(k || '').toLowerCase().replace(/\s+/g, '')).filter(Boolean);
-      if (excl.some(kw => s.includes(kw))) {
-        return null;
-      }
-
-      // 1. 공통 규칙 순서대로 매칭
-      for (const rule of (cfg.rules || [])) {
-        const kws = (rule.keywords || []).map(k => String(k || '').toLowerCase().replace(/\s+/g, '')).filter(Boolean);
-        if (kws.some(kw => s.includes(kw))) {
-          const cat = findMatchingCategoryByRule(rule, categories);
-          if (cat) return cat.id;
-        }
-      }
-
-      return null;
-    }
-
-    // [웹앱 공통] 과목명 기반 자동 추천 규칙 설정 모달 제어
-    let _editingAutoRecommendRules = null;
-
-    function openAutoRecommendRulesModal() {
-      const modal = document.getElementById('autoRecommendRulesModal');
-      if (!modal) return;
-      _editingAutoRecommendRules = JSON.parse(JSON.stringify(getAutoRecommendSubjectRules()));
-      renderAutoRecommendRulesModal();
-      modal.classList.remove('hidden');
-    }
-    window.openAutoRecommendRulesModal = openAutoRecommendRulesModal;
-
-    function closeAutoRecommendRulesModal() {
-      const modal = document.getElementById('autoRecommendRulesModal');
-      if (modal) modal.classList.add('hidden');
-    }
-    window.closeAutoRecommendRulesModal = closeAutoRecommendRulesModal;
-
-    function syncAutoRecommendInputsToDraft() {
-      if (!_editingAutoRecommendRules) return;
-      const exclInp = document.getElementById('arrExcludedKeywordsInput');
-      if (exclInp) {
-        _editingAutoRecommendRules.excludedKeywords = exclInp.value.split(',').map(s => s.trim()).filter(Boolean);
-      }
-      (_editingAutoRecommendRules.rules || []).forEach((r, idx) => {
-        const lblEl = document.getElementById(`arrRuleLabel_${idx}`);
-        const kwEl = document.getElementById(`arrRuleKeywords_${idx}`);
-        if (lblEl) {
-          const newLabel = lblEl.value.trim();
-          if (newLabel && newLabel !== r.label) {
-            r.label = newLabel;
-            r.matchCategoryKeywords = newLabel.split(/[\s·,\/\(\)]+/).map(s => s.trim()).filter(Boolean);
-          }
-        }
-        if (kwEl) {
-          r.keywords = kwEl.value.split(',').map(s => s.trim()).filter(Boolean);
-        }
-      });
-    }
-
-    function renderAutoRecommendRulesModal() {
-      const cfg = _editingAutoRecommendRules || getAutoRecommendSubjectRules();
-      const exclInp = document.getElementById('arrExcludedKeywordsInput');
-      if (exclInp) {
-        exclInp.value = (cfg.excludedKeywords || []).join(', ');
-      }
-
-      const container = document.getElementById('arrRulesContainer');
-      if (!container) return;
-
-      container.innerHTML = (cfg.rules || []).map((r, idx) => `
-        <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 flex-1">
-              <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 shrink-0">#${idx + 1}</span>
-              <input type="text" id="arrRuleLabel_${idx}" value="${escapeHtml(r.label)}" placeholder="대상 교과군명 (예: 국어, 과학)" class="px-2.5 py-1 text-xs font-black bg-white border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-400 text-slate-900 w-64 max-w-full" />
-              <span class="text-[11px] text-slate-400 font-medium hidden sm:inline">매칭 교과군 키워드: ${escapeHtml((r.matchCategoryKeywords || []).join(', '))}</span>
-            </div>
-            <button type="button" onclick="window.removeAutoRecommendRuleRow(${idx})" class="px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg border border-transparent hover:border-rose-200 transition cursor-pointer">삭제</button>
-          </div>
-          <div>
-            <textarea id="arrRuleKeywords_${idx}" rows="2" placeholder="포함할 과목명 키워드를 쉼표(,)로 구분하여 입력..." class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-sky-400 text-slate-700 leading-relaxed">${escapeHtml((r.keywords || []).join(', '))}</textarea>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function addAutoRecommendRuleRow() {
-      syncAutoRecommendInputsToDraft();
-      if (!_editingAutoRecommendRules) _editingAutoRecommendRules = JSON.parse(JSON.stringify(getAutoRecommendSubjectRules()));
-      _editingAutoRecommendRules.rules.push({
-        id: 'rule_custom_' + Date.now(),
-        label: '새 교과군',
-        matchCategoryKeywords: ['새 교과군'],
-        excludeCategoryKeywords: [],
-        keywords: []
-      });
-      renderAutoRecommendRulesModal();
-    }
-    window.addAutoRecommendRuleRow = addAutoRecommendRuleRow;
-
-    function removeAutoRecommendRuleRow(idx) {
-      syncAutoRecommendInputsToDraft();
-      if (!_editingAutoRecommendRules || !_editingAutoRecommendRules.rules) return;
-      _editingAutoRecommendRules.rules.splice(idx, 1);
-      renderAutoRecommendRulesModal();
-    }
-    window.removeAutoRecommendRuleRow = removeAutoRecommendRuleRow;
-
-    function saveAutoRecommendRulesFromModal() {
-      syncAutoRecommendInputsToDraft();
-      MultiState.autoRecommendSubjectRules = JSON.parse(JSON.stringify(_editingAutoRecommendRules));
-      if (typeof saveAllState === 'function') saveAllState();
-      closeAutoRecommendRulesModal();
-      alert('✅ 과목명 기반 자동 추천 규칙이 저장되었습니다.\n(3단계 교과군 설정 및 전입생 전용 설정에 공통으로 적용됩니다)');
-    }
-    window.saveAutoRecommendRulesFromModal = saveAutoRecommendRulesFromModal;
-
-    function resetAutoRecommendSubjectRules() {
-      if (!confirm('과목명 기반 자동 추천 규칙을 시스템 기본값으로 복원하시겠습니까?')) return;
-      _editingAutoRecommendRules = JSON.parse(JSON.stringify(DEFAULT_AUTO_RECOMMEND_RULES));
-      MultiState.autoRecommendSubjectRules = JSON.parse(JSON.stringify(DEFAULT_AUTO_RECOMMEND_RULES));
-      if (typeof saveAllState === 'function') saveAllState();
-      renderAutoRecommendRulesModal();
-    }
-    window.resetAutoRecommendSubjectRules = resetAutoRecommendSubjectRules;
 
     // Modal Category Management
     window._step3ModalCurColor = 'blue';
@@ -26328,13 +25898,13 @@ function createSangjiCourseSelectionForm() {
       }
 
       saveStep3Data(sData);
-      autoAssignStep3CategoriesByName(true); // silent = true
+      applyDefault2022ElectiveMappings(sData);
       // window._step3LastValidationResult = null;
       renderStep3CategoryList();
       renderStep3SubjectMappingTable();
       if (typeof renderScmModal === 'function') renderScmModal();
       if (typeof renderAllGradesCurriculumTable === 'function') renderAllGradesCurriculumTable();
-      alert('✅ 표준 교과군(기초, 탐구(사회), 탐구(과학), 체육·예술, 생활·교양·기술·가정·정보·제2외국어, 한국사)이 즉시 생성 및 배정되었습니다!');
+      alert('✅ 표준 교과군(국어, 수학, 영어, 탐구(사회), 탐구(과학), 체육·예술, 생활·교양·기술·가정·정보·제2외국어, 한국사)이 즉시 생성 및 배정되었습니다!');
     }
     window.generateDefaultStep3Categories = generateDefaultStep3Categories;
 
@@ -28359,41 +27929,7 @@ function createSangjiCourseSelectionForm() {
     }
     window.resetTcmSubjectFilters = resetTcmSubjectFilters;
 
-    function autoAssignTransferCategories() {
-      const cfg = getTransferAuditConfig();
-      const cats = cfg.categories || [];
-      if (cats.length === 0) {
-        alert('먼저 교과군을 등록하거나 [교과군 항목 가져오기]를 눌러주세요.');
-        return;
-      }
-
-      const pool = getTransferSubjectPool();
-      let assigned = 0;
-
-      pool.forEach(item => {
-        const subj = item.subject;
-        const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(subj) : subj.replace(/[\(\[].*?[\)\]]/g, '').trim();
-        const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
-
-        // 이미 매핑되었거나 명시적으로 제외한 과목은 건드리지 않음
-        if (getTransferSubjectCategory(subj)) return;
-        if (cfg.explicitlyUnmapped[subj] || cfg.explicitlyUnmapped[clean] || cfg.explicitlyUnmapped[norm]) return;
-
-        const matchedCatId = getSuggestedCategoryForSubjectName(clean, cats);
-        if (matchedCatId) {
-          cfg.mappings[subj] = matchedCatId;
-          cfg.mappings[clean] = matchedCatId;
-          cfg.mappings[norm] = matchedCatId;
-          assigned++;
-        }
-      });
-
-      saveTransferAuditConfig(cfg);
-      renderTcmModal();
-      renderTransferCategorySummaryTable();
-      alert(`⚡ 설정된 자동 추천 규칙에 따라 미지정 과목 중 ${assigned}개를 자동 배정했습니다.`);
-    }
-    window.autoAssignTransferCategories = autoAssignTransferCategories;
+    // Auto-recommend transfer categories removed (use 2022 master PDF groups)
 
     function renderTcmModal() {
       const cfg = getTransferAuditConfig();

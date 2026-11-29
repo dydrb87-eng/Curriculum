@@ -241,10 +241,8 @@
       <!-- 3-Column Upload Zone: 1. NEIS 입학생교육과정 편성표 | 2. 사전데이터 등록 | 3. 수강신청 조사 엑셀 파일 -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
 
-        <!-- COLUMN 1 WRAPPER: 입학생 교육과정 편성표 + 바로 아래 교과군/이수조건 설정 -->
-        <div class="flex flex-col gap-3">
         <!-- CARD 1: NEIS 입학생교육과정 편성표 등록 -->
-        <div id="neisCurriculumCard" class="bg-white rounded-2xl border-2 border-emerald-200 hover:border-emerald-400 p-6 shadow-sm transition-all flex-1 flex flex-col justify-between">
+        <div id="neisCurriculumCard" class="bg-white rounded-2xl border-2 border-emerald-200 hover:border-emerald-400 p-6 shadow-sm transition-all flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between pb-3 border-b border-emerald-100">
               <div class="flex items-center space-x-2.5">
@@ -276,8 +274,20 @@
               </div>
             </div>
 
+            <!-- 헤더와 드롭존 사이: 왼쪽(교과군 설정) / 오른쪽(이수조건 설정) -->
+            <div class="mt-3 grid grid-cols-2 gap-2">
+              <button id="btnOpenCategoryFromStep1" type="button" onclick="window.openSubjectCategoryManagerModal()" class="px-2.5 py-2 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 hover:border-indigo-400 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer select-none" title="각 과목이 속할 교과군(국어, 수학, 영어 등)을 설정합니다">
+                <span>🏷️</span>
+                <span class="text-xs font-black">교과군 설정</span>
+              </button>
+              <button id="btnOpenConditionFromStep1" type="button" onclick="window.openStep3ConditionSettingsModal()" class="px-2.5 py-2 bg-purple-50/80 hover:bg-purple-100 text-purple-900 border border-purple-200 hover:border-purple-400 rounded-xl transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer select-none" title="교과군별 상세 이수조건(최소·최대 선택 과목 수, 학년/학기 제한 등)을 설정합니다">
+                <span>⚙️</span>
+                <span class="text-xs font-black">이수조건 설정</span>
+              </button>
+            </div>
+
             <!-- Card 1 Dropzone -->
-            <div class="mt-4">
+            <div class="mt-3">
               <div id="neisCurriculumDropZone" class="relative group border-2 border-dashed border-emerald-200 hover:border-emerald-500 rounded-xl p-5 bg-emerald-50/30 hover:bg-emerald-50/70 transition-all text-center overflow-hidden cursor-pointer">
                 <input type="file" id="neisCurriculumFileInput" accept=".xlsx, .xls, .csv" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" onchange="if(this.files && this.files[0]) window.handleNeisCurriculumUpload(this.files[0]); this.value='';" title="NEIS 입학생 3개년 교육과정 편성표 엑셀(.xlsx) 또는 CSV 파일을 클릭하거나 드래그하세요" />
                 <div class="pointer-events-none flex flex-col items-center justify-center space-y-2">
@@ -320,21 +330,6 @@
             <span class="text-[11px] text-emerald-700 font-medium">NEIS 공식 연동</span>
           </div>
         </div>
-
-        <!-- 입학생 교육과정 편성표 바로 아래: 왼쪽(교과군 설정) / 오른쪽(이수조건 설정) -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <button id="btnOpenCategoryFromStep1" type="button" onclick="window.openSubjectCategoryManagerModal()" class="p-3 bg-white hover:bg-indigo-50/70 text-indigo-900 border-2 border-indigo-200 hover:border-indigo-400 rounded-2xl transition flex flex-col items-center justify-center gap-1 shadow-sm cursor-pointer select-none text-center group" title="각 과목이 속할 교과군(국어, 수학, 영어 등)을 설정합니다">
-            <span class="text-base group-hover:scale-110 transition-transform">🏷️</span>
-            <span class="text-xs font-black text-indigo-900">교과군 설정</span>
-            <span class="text-[10px] text-slate-500 font-medium">과목별 교과군 배정</span>
-          </button>
-          <button id="btnOpenConditionFromStep1" type="button" onclick="window.openStep3ConditionSettingsModal()" class="p-3 bg-white hover:bg-purple-50/70 text-purple-900 border-2 border-purple-200 hover:border-purple-400 rounded-2xl transition flex flex-col items-center justify-center gap-1 shadow-sm cursor-pointer select-none text-center group" title="교과군별 상세 이수조건(최소·최대 선택 과목 수, 학년/학기 제한 등)을 설정합니다">
-            <span class="text-base group-hover:scale-110 transition-transform">⚙️</span>
-            <span class="text-xs font-black text-purple-900">이수조건 설정</span>
-            <span class="text-[10px] text-slate-500 font-medium">교과군별 선택 수 제한</span>
-          </button>
-        </div>
-        </div><!-- END COLUMN 1 WRAPPER -->
 
               <!-- CARD 2: Prior Data (나이스 학생 명부 & 기이수 과목) -->
         <div class="bg-white rounded-2xl border-2 border-indigo-200 hover:border-indigo-400 p-6 shadow-sm transition-all flex flex-col justify-between">
@@ -2097,12 +2092,6 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="window.autoAssignStep3CategoriesByName()" class="px-3.5 py-1.5 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 shadow-sm">
-            <span>⚡ 과목명 기반 자동 추천</span>
-          </button>
-          <button type="button" onclick="window.openAutoRecommendRulesModal()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1 shadow-2xs" title="자동 추천에 사용되는 교과군별 과목명 규칙을 확인하고 직접 편집합니다 (웹앱 공통)">
-            <span>⚙️ 추천 과목명 설정</span>
-          </button>
           <button type="button" onclick="window.closeStep3MappingModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
         </div>
       </div>
@@ -2125,12 +2114,6 @@
                 </p>
               </div>
               <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <button type="button" onclick="window.autoAssignStep3CategoriesByName()" class="px-3.5 py-2 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 shadow-sm">
-                  <span>⚡ 과목명 기반 교과군 자동 추천</span>
-                </button>
-                <button type="button" onclick="window.openAutoRecommendRulesModal()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1 shadow-2xs" title="자동 추천에 사용되는 교과군별 과목명 규칙을 확인하고 직접 편집합니다 (웹앱 공통)">
-                  <span>⚙️ 추천 과목명 설정</span>
-                </button>
               </div>
             </div>
 
@@ -2740,12 +2723,6 @@
             </div>
 
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="window.autoAssignStep3CategoriesByName()" class="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer flex items-center gap-1" title="표준 교과명을 분석하여 자동 배정">
-                <span>⚡ 과목명 기반 자동 추천</span>
-              </button>
-              <button type="button" onclick="window.openAutoRecommendRulesModal()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer flex items-center gap-1" title="자동 추천 과목명 규칙 조회 및 편집 (웹앱 공통 적용)">
-                <span>⚙️ 추천 과목명 설정</span>
-              </button>
             </div>
           </div>
 
@@ -2966,12 +2943,6 @@
             </div>
 
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="window.autoAssignTransferCategories()" class="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer flex items-center gap-1" title="표준 교과명을 분석하여 전입생용 교과군에 자동 배정">
-                <span>⚡ 과목명 기반 자동 추천</span>
-              </button>
-              <button type="button" onclick="window.openAutoRecommendRulesModal()" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer flex items-center gap-1" title="자동 추천 과목명 규칙 조회 및 편집 (웹앱 공통 적용)">
-                <span>⚙️ 추천 과목명 설정</span>
-              </button>
             </div>
           </div>
 
@@ -3019,68 +2990,6 @@
         </div>
       </div>
 
-    </div>
-  </div>
-
-  <!-- ================= [웹앱 공통] 과목명 기반 자동 추천 규칙 설정 모달 ================= -->
-  <div id="autoRecommendRulesModal" onclick="if(event.target.id === 'autoRecommendRulesModal') window.closeAutoRecommendRulesModal();" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-xs z-[60] flex items-center justify-center p-2 sm:p-5">
-    <div class="bg-white rounded-3xl w-full max-w-4xl max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
-      <!-- Header -->
-      <div class="px-6 py-4 bg-gradient-to-r from-sky-50 via-white to-indigo-50 border-b border-slate-200 flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center text-lg shadow-xs">⚙️</div>
-          <div>
-            <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2 flex-wrap">
-              <span>과목명 기반 자동 추천 규칙 설정</span>
-              <span class="text-xs px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 font-bold">웹앱 전체 공통 적용</span>
-            </h3>
-            <p class="text-xs text-slate-500 mt-0.5">
-              ‘⚡ 과목명 기반 자동 추천’ 실행 시 과목명을 분석해 교과군을 추천하는 기준 데이터입니다. 쉼표(<code>,</code>)로 구분해 포함할 과목명(또는 키워드)을 자유롭게 추가/수정하세요.
-            </p>
-          </div>
-        </div>
-        <button type="button" onclick="window.closeAutoRecommendRulesModal()" class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition text-lg font-bold">✕</button>
-      </div>
-
-      <!-- Body -->
-      <div class="flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
-        <!-- 제외 키워드 -->
-        <div class="p-3.5 rounded-2xl border border-rose-200 bg-rose-50/50 space-y-1.5">
-          <div class="flex items-center justify-between">
-            <label class="text-xs font-black text-rose-900 flex items-center gap-1.5">
-              <span>🚫 자동 추천 제외 과목명 (미포함 키워드)</span>
-            </label>
-            <span class="text-[11px] text-rose-700 font-medium">여기에 포함된 키워드가 들어간 과목은 자동 추천되지 않습니다.</span>
-          </div>
-          <input type="text" id="arrExcludedKeywordsInput" placeholder="예: 회계원리, 회계" class="w-full px-3 py-2 text-xs font-bold bg-white border border-rose-200 rounded-xl outline-none focus:ring-2 focus:ring-rose-400 text-slate-800" />
-        </div>
-
-        <!-- 교과군별 규칙 목록 헤더 -->
-        <div class="flex items-center justify-between pt-1">
-          <h4 class="text-xs font-black text-slate-700 uppercase tracking-wider">교과군별 포함 과목명 규칙 (위에서부터 우선 매칭)</h4>
-          <button type="button" onclick="window.addAutoRecommendRuleRow()" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-black transition cursor-pointer">
-            + 새 교과군 규칙 추가
-          </button>
-        </div>
-
-        <div id="arrRulesContainer" class="space-y-3">
-        </div>
-      </div>
-
-      <!-- Footer -->
-      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <button type="button" onclick="window.resetAutoRecommendSubjectRules()" class="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition cursor-pointer shadow-2xs">
-          🔄 기본 규칙 복원
-        </button>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="window.closeAutoRecommendRulesModal()" class="px-4 py-2 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-xl text-xs font-bold transition cursor-pointer">
-            취소
-          </button>
-          <button type="button" onclick="window.saveAutoRecommendRulesFromModal()" class="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-black transition shadow-sm cursor-pointer">
-            💾 규칙 저장 및 적용
-          </button>
-        </div>
-      </div>
     </div>
   </div>
 

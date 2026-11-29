@@ -2995,6 +2995,10 @@
 
         if (!cleanSubj) continue;
 
+        const pdfGroup = (typeof window.getDefault2022GroupForSubject === 'function')
+          ? window.getDefault2022GroupForSubject(cleanSubj)
+          : null;
+
         const isCommon = (currentSubjType === '공통') || /^공통국어|^공통수학|^공통영어|^한국사|^통합사회|^통합과학|^과학탐구실험/.test(cleanSubj);
 
         if (currentType === '학교지정') {
@@ -3021,7 +3025,7 @@
                     semester: p.sem,
                     type: '학교지정',
                     domain: currentDomain || '기초',
-                    category: currentCategory || '교과',
+                    category: pdfGroup || '',
                     subjectType: currentSubjType || (isCommon ? '공통' : '일반 선택'),
                     subject: cleanSubj,
                     hours: val,
@@ -3047,7 +3051,7 @@
               semester: targetSem,
               type: '학생선택',
               domain: currentDomain || '탐구',
-              category: currentCategory || '교과',
+              category: pdfGroup || '',
               subjectType: currentSubjType || '일반 선택',
               subject: cleanSubj,
               hours: credit,
