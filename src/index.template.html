@@ -2421,24 +2421,36 @@
               <div id="caTransferRequiredBadges" class="flex flex-wrap items-center gap-1.5"></div>
             </div>
 
-            <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl bg-white shadow-2xs max-h-[560px]">
+            <!-- 요약 테이블 (학년, 학생명, 충족, 부족 - 과목 목록 제외) -->
+            <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl bg-white shadow-2xs max-h-[320px]">
               <table class="w-full text-xs text-left border-collapse">
                 <thead class="bg-amber-50/80 text-slate-700 font-bold border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
                   <tr>
-                    <th class="p-2.5 text-center w-16 border-r border-slate-200">학년</th>
-                    <th class="p-2.5 text-center w-24 border-r border-slate-200">학번/번호</th>
-                    <th class="p-2.5 text-center w-24 border-r border-slate-200">학생명</th>
-                    <th class="p-2.5 text-left min-w-[420px] border-r border-slate-200">교과군별 이수 학점 및 수강 과목 목록</th>
-                    <th class="p-2.5 text-left min-w-[180px] border-r border-slate-200">미지정 과목</th>
-                    <th class="p-2.5 text-center w-28 font-black">교과군 기준 판정</th>
+                    <th class="p-2.5 text-center w-20 border-r border-slate-200">학년</th>
+                    <th class="p-2.5 text-center w-36 border-r border-slate-200">학생명</th>
+                    <th class="p-2.5 text-left border-r border-slate-200">충족</th>
+                    <th class="p-2.5 text-left">부족</th>
                   </tr>
                 </thead>
                 <tbody id="caTransferCategoryTableBody" class="divide-y divide-slate-100 text-slate-700">
                 </tbody>
               </table>
-              <div id="caTransferCategoryEmptyState" class="p-10 text-center text-slate-400 font-medium">
-                교과학습발달상황(전입생) 엑셀 파일을 업로드하거나 상단 점검을 실행하면 학생별 교과군 이수 학점과 과목 목록이 정리되어 표시됩니다.
+              <div id="caTransferCategoryEmptyState" class="p-8 text-center text-slate-400 font-medium">
+                상단의 <strong>[👤 전입생 이름 등록]</strong>에서 이름을 조회·등록한 후 <strong>[적용]</strong>을 누르면 요약 및 학생별 상세 정보가 표시됩니다.
               </div>
+            </div>
+
+            <!-- 학생별 상세 보기 (학생명·학년 탭 선택) -->
+            <div id="caTransferDetailSection" class="hidden pt-2 space-y-3 border-t border-slate-200">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <span class="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                  <span>🔎</span>
+                  <span>학생별 상세 이수 학점 및 수강 과목 목록</span>
+                  <span class="text-[11px] font-medium text-slate-400">(학생 탭을 선택하여 확인하세요)</span>
+                </span>
+              </div>
+              <div id="caTransferDetailStudentTabs" class="flex flex-wrap items-center gap-1.5"></div>
+              <div id="caTransferDetailStudentPanel" class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60"></div>
             </div>
           </div>
 

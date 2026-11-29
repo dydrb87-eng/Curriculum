@@ -7960,6 +7960,9 @@
             studentNum: sNum,
             studentIdStr: `${cNum}-${sNum.padStart(2, '0')}`,
             name: sName,
+            sem1: Array.isArray(st.sem1) ? [...st.sem1] : [],
+            sem2: Array.isArray(st.sem2) ? [...st.sem2] : [],
+            credits: { '1-1': 0, '1-2': 0, '2-1': 0, '2-2': 0, '3-1': 0, '3-2': 0 },
             subjects: [],
             _seen: new Set()
           });
@@ -7983,6 +7986,7 @@
               rec._seen.add(dedupeKey);
               const cr = parseFloat(cd.credit) || (typeof getStep3SubjectCredit === 'function' ? getStep3SubjectCredit(cleanS, cd.grade || gradeLabel) : 4);
               rec.subjects.push({ subject: cleanS, credit: cr, sem: semStr });
+              if (rec.credits[semStr] !== undefined) rec.credits[semStr] += cr;
             }
           });
         }
@@ -7998,6 +8002,7 @@
               rec._seen.add(dedupeKey);
               const cr = (typeof getStep3SubjectCredit === 'function') ? getStep3SubjectCredit(cleanS, gradeLabel) : 4;
               rec.subjects.push({ subject: cleanS, credit: cr, sem: semTag });
+              if (rec.credits[semTag] !== undefined) rec.credits[semTag] += cr;
             }
           });
         };
@@ -8156,8 +8161,10 @@
       // 등록된 전입생의 학년·반·번호·이름만 타깃팅하여 분석 작업 실시
       const candMap = new Map(getStep1StudentCandidatesForTransfer({ keysSet: new Set(regKeys) }).map(c => [c.key, c]));
       window._appliedTransferAnalysisList = regKeys.map(k => candMap.get(k)).filter(Boolean);
+      window._creditAuditStudents = window._appliedTransferAnalysisList;
       MultiState.transferAnalysisApplied = true;
       if (typeof saveAllState === 'function') saveAllState();
+      if (typeof renderCreditAuditTable === 'function') renderCreditAuditTable();
       renderTransferCategorySummaryTable(window._appliedTransferAnalysisList);
     }
     window.applyTransferStudentAnalysis = applyTransferStudentAnalysis;
@@ -8186,7 +8193,9 @@
       MultiState.registeredTransferStudents = [];
       MultiState.transferAnalysisApplied = false;
       window._appliedTransferAnalysisList = [];
+      window._creditAuditStudents = [];
       if (typeof saveAllState === 'function') saveAllState();
+      if (typeof renderCreditAuditTable === 'function') renderCreditAuditTable();
       renderTransferCategorySummaryTable([]);
     }
     window.clearRegisteredTransferStudents = clearRegisteredTransferStudents;
@@ -8258,85 +8267,177 @@
       }
       if (countBadge) countBadge.textContent = `${list.length}명`;
 
+      const detailSection = document.getElementById('caTransferDetailSection');
       if (!tbody) return;
       if (list.length === 0) {
         tbody.innerHTML = '';
         if (emptyState) emptyState.classList.remove('hidden');
+        if (detailSection) detailSection.classList.add('hidden');
+        window._transferSummaryRowsCache = [];
         return;
       }
 
       if (emptyState) emptyState.classList.add('hidden');
+      if (detailSection) detailSection.classList.remove('hidden');
 
-      tbody.innerHTML = list.map(st => {
-        const bd = computeStudentTransferCategoryBreakdown(st);
+      window._transferSummaryRowsCache = list.map(st => ({
+        st,
+        bd: computeStudentTransferCategoryBreakdown(st)
+      }));
 
-        const catsHtml = bd.catSummaries.length === 0
-          ? '<span class="text-slate-400 text-xs">교과군이 설정되지 않았습니다.</span>'
-          : `<div class="grid grid-cols-1 md:grid-cols-2 gap-1.5">
-              ${bd.catSummaries.map(cs => {
-                const col = STEP3_COLOR_SCHEMES[cs.category.color] || STEP3_COLOR_SCHEMES.blue;
-                const subjText = cs.subjects.length > 0
-                  ? cs.subjects.map(s => s.isFutureDesignated
-                    ? `<span class="inline-block px-1.5 py-0.2 bg-sky-50 border border-sky-300 rounded text-[10px] font-bold text-sky-900" title="향후 이수 예정 학교지정 과목 (${escapeHtml(s.sem)})">${escapeHtml(s.subject)}(${s.credit}·예정)</span>`
-                    : `<span class="inline-block px-1.5 py-0.2 bg-white border border-slate-200 rounded text-[10px] font-semibold text-slate-700">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')
-                  : '<span class="text-[10px] text-slate-400 italic">수강 과목 없음</span>';
+      if (typeof window._transferDetailActiveIdx !== 'number' || window._transferDetailActiveIdx >= list.length || window._transferDetailActiveIdx < 0) {
+        window._transferDetailActiveIdx = 0;
+      }
 
-                const reqText = cs.requiredCredits > 0 ? ` / ${cs.requiredCredits}학점` : '';
-                const statusBadge = cs.requiredCredits > 0
-                  ? (cs.isMet
-                    ? '<span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded">충족</span>'
-                    : (cs.isMaxRule
-                      ? `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">+${cs.excess} 초과</span>`
-                      : `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">-${cs.deficit} 부족</span>`))
-                  : '';
+      // 1) 요약 테이블 (학년, 학생명, 충족, 부족 - 과목 목록 제외)
+      tbody.innerHTML = window._transferSummaryRowsCache.map((row, idx) => {
+        const { st, bd } = row;
+        const metCats = bd.catSummaries.filter(cs => cs.requiredCredits > 0 && cs.isMet);
+        const failCats = bd.catSummaries.filter(cs => cs.requiredCredits > 0 && !cs.isMet);
 
-                return `
-                  <div class="p-2 rounded-lg border ${cs.isMet ? 'border-slate-200 bg-slate-50/70' : 'border-rose-300 bg-rose-50/40'} space-y-1">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="text-[10px] font-black px-1.5 py-0.2 rounded border ${col.badge}">${escapeHtml(cs.category.name)}</span>
-                      <div class="flex items-center gap-1">
-                        <span class="text-[11px] font-black text-slate-800">${cs.totalCredits}학점${reqText}</span>
-                        ${statusBadge}
-                      </div>
-                    </div>
-                    <div class="flex flex-wrap gap-1">${subjText}</div>
-                  </div>
-                `;
-              }).join('')}
-            </div>`;
+        const metHtml = metCats.length > 0
+          ? metCats.map(cs => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(cs.category.name)}(${cs.totalCredits}/${cs.requiredCredits})</span>`).join(' ')
+          : '<span class="text-[11px] text-slate-400">-</span>';
 
-        const unmappedHtml = bd.unmapped.subjects.length > 0
-          ? `<div class="space-y-1">
-               <div class="text-[10px] font-bold text-slate-500">총 ${bd.unmapped.totalCredits}학점 (${bd.unmapped.subjects.length}과목)</div>
-               <div class="flex flex-wrap gap-1">
-                 ${bd.unmapped.subjects.map(s => s.isFutureDesignated
-                   ? `<span class="inline-block px-1.5 py-0.2 bg-sky-50 border border-sky-300 rounded text-[10px] font-bold text-sky-900" title="향후 이수 예정 학교지정 과목 (${escapeHtml(s.sem)})">${escapeHtml(s.subject)}(${s.credit}·예정)</span>`
-                   : `<span class="inline-block px-1.5 py-0.2 bg-slate-100 border border-slate-200 rounded text-[10px] text-slate-600">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')}
-               </div>
-             </div>`
-          : '<span class="text-[10px] text-slate-400">-</span>';
+        const failHtml = failCats.length > 0
+          ? failCats.map(cs => {
+              const diffTxt = cs.isMaxRule ? `+${cs.excess} 초과` : `-${cs.deficit} 부족`;
+              return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-800 border border-rose-200">${escapeHtml(cs.category.name)}(${cs.totalCredits}/${cs.requiredCredits} · ${diffTxt})</span>`;
+            }).join(' ')
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">✅ 전체 충족</span>';
 
-        const judgeHtml = bd.failedCats.length === 0
-          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">✅ 충족</span>'
-          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-200">🚨 ${bd.failedCats.length}개군 미달</span>`;
-
+        const isSel = idx === window._transferDetailActiveIdx;
         return `
-          <tr class="hover:bg-slate-50/80 transition-colors">
-            <td class="p-2 text-center font-bold border-r border-slate-200 whitespace-nowrap align-top">
+          <tr onclick="window.selectTransferDetailStudent(${idx})" class="cursor-pointer transition-colors ${isSel ? 'bg-amber-50/70' : 'hover:bg-slate-50/80'}">
+            <td class="p-2.5 text-center font-bold border-r border-slate-200 whitespace-nowrap align-top">
               <span class="px-1.5 py-0.5 rounded text-[10px] font-black ${st.grade === '2학년' ? 'bg-sky-100 text-sky-800 border border-sky-300' : 'bg-purple-100 text-purple-800 border border-purple-300'}">
-                ${st.grade || '전입생'}
+                ${escapeHtml(st.grade || '전입생')}
               </span>
             </td>
-            <td class="p-2 text-center font-bold text-slate-700 border-r border-slate-200 whitespace-nowrap align-top">${st.studentIdStr || '-'}</td>
-            <td class="p-2 text-center font-black text-slate-900 border-r border-slate-200 whitespace-nowrap align-top">${escapeHtml(st.name)}</td>
-            <td class="p-2 border-r border-slate-200 align-top">${catsHtml}</td>
-            <td class="p-2 border-r border-slate-200 align-top">${unmappedHtml}</td>
-            <td class="p-2 text-center whitespace-nowrap align-top">${judgeHtml}</td>
+            <td class="p-2.5 text-center font-black text-slate-900 border-r border-slate-200 whitespace-nowrap align-top">
+              <span>${escapeHtml(st.name)}</span>
+              ${st.studentIdStr ? `<span class="text-[10px] font-bold text-slate-400 ml-1">(${escapeHtml(st.studentIdStr)})</span>` : ''}
+            </td>
+            <td class="p-2.5 border-r border-slate-200 align-top">
+              <div class="flex flex-wrap gap-1">${metHtml}</div>
+            </td>
+            <td class="p-2.5 align-top">
+              <div class="flex flex-wrap gap-1">${failHtml}</div>
+            </td>
           </tr>
         `;
       }).join('');
+
+      renderTransferDetailStudentSection();
     }
     window.renderTransferCategorySummaryTable = renderTransferCategorySummaryTable;
+
+    function selectTransferDetailStudent(idx) {
+      window._transferDetailActiveIdx = idx;
+      renderTransferDetailStudentSection();
+      // 요약 테이블 선택 행 하이라이트 갱신
+      const tbody = document.getElementById('caTransferCategoryTableBody');
+      if (tbody) {
+        Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => {
+          tr.classList.toggle('bg-amber-50/70', i === idx);
+        });
+      }
+    }
+    window.selectTransferDetailStudent = selectTransferDetailStudent;
+
+    function renderTransferDetailStudentSection() {
+      const tabsEl = document.getElementById('caTransferDetailStudentTabs');
+      const panelEl = document.getElementById('caTransferDetailStudentPanel');
+      const cache = window._transferSummaryRowsCache || [];
+      if (!tabsEl || !panelEl || cache.length === 0) return;
+
+      const activeIdx = Math.min(Math.max(0, window._transferDetailActiveIdx || 0), cache.length - 1);
+
+      // 2) 학생명(학년 포함) 탭
+      tabsEl.innerHTML = cache.map((row, idx) => {
+        const { st, bd } = row;
+        const isActive = idx === activeIdx;
+        const btnStyle = isActive
+          ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
+          : 'bg-white text-slate-700 border-slate-300 hover:border-amber-400 hover:bg-amber-50';
+        const statusDot = bd.failedCats.length === 0
+          ? '<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>'
+          : '<span class="w-2 h-2 rounded-full bg-rose-400 shrink-0"></span>';
+
+        return `
+          <button type="button" onclick="window.selectTransferDetailStudent(${idx})" class="px-3 py-1.5 rounded-xl border text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${btnStyle}">
+            ${statusDot}
+            <span>${escapeHtml(st.grade || '전입생')} ${escapeHtml(st.name)}</span>
+          </button>
+        `;
+      }).join('');
+
+      // 3) 선택된 학생 상세 정보 패널 (과목 목록 포함)
+      const { st, bd } = cache[activeIdx];
+      const catsHtml = bd.catSummaries.length === 0
+        ? '<span class="text-slate-400 text-xs">교과군이 설정되지 않았습니다.</span>'
+        : `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+            ${bd.catSummaries.map(cs => {
+              const col = STEP3_COLOR_SCHEMES[cs.category.color] || STEP3_COLOR_SCHEMES.blue;
+              const subjText = cs.subjects.length > 0
+                ? cs.subjects.map(s => s.isFutureDesignated
+                  ? `<span class="inline-block px-1.5 py-0.2 bg-sky-50 border border-sky-300 rounded text-[10px] font-bold text-sky-900" title="향후 이수 예정 학교지정 과목 (${escapeHtml(s.sem)})">${escapeHtml(s.subject)}(${s.credit}·예정)</span>`
+                  : `<span class="inline-block px-1.5 py-0.2 bg-white border border-slate-200 rounded text-[10px] font-semibold text-slate-700">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')
+                : '<span class="text-[10px] text-slate-400 italic">수강 과목 없음</span>';
+
+              const reqText = cs.requiredCredits > 0 ? ` / ${cs.requiredCredits}학점` : '';
+              const statusBadge = cs.requiredCredits > 0
+                ? (cs.isMet
+                  ? '<span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded">충족</span>'
+                  : (cs.isMaxRule
+                    ? `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">+${cs.excess} 초과</span>`
+                    : `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">-${cs.deficit} 부족</span>`))
+                : '';
+
+              return `
+                <div class="p-2.5 rounded-xl border ${cs.isMet ? 'border-slate-200 bg-white' : 'border-rose-300 bg-rose-50/40'} space-y-1.5 shadow-2xs">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-[10px] font-black px-1.5 py-0.2 rounded border ${col.badge}">${escapeHtml(cs.category.name)}</span>
+                    <div class="flex items-center gap-1">
+                      <span class="text-[11px] font-black text-slate-800">${cs.totalCredits}학점${reqText}</span>
+                      ${statusBadge}
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-1">${subjText}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>`;
+
+      const unmappedHtml = bd.unmapped.subjects.length > 0
+        ? `<div class="mt-3 p-3 rounded-xl bg-white border border-slate-200 space-y-1.5">
+             <div class="text-[11px] font-black text-slate-700">미지정 과목 (총 ${bd.unmapped.totalCredits}학점 / ${bd.unmapped.subjects.length}과목)</div>
+             <div class="flex flex-wrap gap-1">
+               ${bd.unmapped.subjects.map(s => s.isFutureDesignated
+                 ? `<span class="inline-block px-1.5 py-0.2 bg-sky-50 border border-sky-300 rounded text-[10px] font-bold text-sky-900" title="향후 이수 예정 학교지정 과목 (${escapeHtml(s.sem)})">${escapeHtml(s.subject)}(${s.credit}·예정)</span>`
+                 : `<span class="inline-block px-1.5 py-0.2 bg-slate-100 border border-slate-200 rounded text-[10px] text-slate-600">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')}
+             </div>
+           </div>`
+        : '';
+
+      panelEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-lg text-xs font-black ${st.grade === '2학년' ? 'bg-sky-100 text-sky-800 border border-sky-300' : 'bg-purple-100 text-purple-800 border border-purple-300'}">${escapeHtml(st.grade || '전입생')}</span>
+            <span class="text-sm font-black text-slate-900">${escapeHtml(st.name)}</span>
+            ${st.studentIdStr ? `<span class="text-xs font-bold text-slate-500">(${escapeHtml(st.studentIdStr)})</span>` : ''}
+          </div>
+          <div>
+            ${bd.failedCats.length === 0
+              ? '<span class="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-200">✅ 전체 이수조건 충족</span>'
+              : `<span class="px-2.5 py-1 rounded-full text-xs font-black bg-rose-100 text-rose-800 border border-rose-200">🚨 ${bd.failedCats.length}개 교과군 미달</span>`}
+          </div>
+        </div>
+        ${catsHtml}
+        ${unmappedHtml}
+      `;
+    }
+    window.renderTransferDetailStudentSection = renderTransferDetailStudentSection;
 
     function buildTransferCategoryExcelSheet(studentList) {
       if (!Array.isArray(studentList) || studentList.length === 0) return null;
