@@ -2755,10 +2755,98 @@
     window.parseNeisCsvRows = parseNeisCsvRows;
 
     // 나이스 입학생 교육과정 편성표 2차원 배열 동적 파서 (헤더 자동 감지, 셀 병합 해제 및 forward-fill, 시수/지정선택 자동 산출)
+    // 엑셀 시트의 셀 병합(!merges)을 해제하고 병합 범위 내 빈 셀들을 좌상단 값으로 채워 반환
+    function extractNeisRawRowsWithUnmerge(sheet) {
+      if (!sheet) return [];
+      const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      const merges = sheet['!merges'];
+      if (!Array.isArray(merges) || merges.length === 0) return rawRows;
+
+      merges.forEach(m => {
+        if (!m || !m.s || !m.e) return;
+        const sr = m.s.r, sc = m.s.c;
+        const er = m.e.r, ec = m.e.c;
+        if (sr >= rawRows.length) return;
+        const topVal = (rawRows[sr] && rawRows[sr][sc] !== undefined) ? rawRows[sr][sc] : '';
+        if (topVal === '' || topVal === null || topVal === undefined) return;
+
+        for (let r = sr; r <= er && r < rawRows.length; r++) {
+          if (!Array.isArray(rawRows[r])) rawRows[r] = [];
+          for (let c = sc; c <= ec; c++) {
+            if (rawRows[r][c] === '' || rawRows[r][c] === null || rawRows[r][c] === undefined) {
+              rawRows[r][c] = topVal;
+            }
+          }
+        }
+      });
+      return rawRows;
+    }
+    window.extractNeisRawRowsWithUnmerge = extractNeisRawRowsWithUnmerge;
+
+    function detectNeisHeaderColMap(rawRows, startRowIdx) {
+      const rCells = (rawRows[startRowIdx] || []).map(c => String(c || '').trim().replace(/"/g, ''));
+      const rCompact = rCells.map(c => c.replace(/\s+/g, ''));
+
+      const hasSubjCol = rCompact.some(c => /^과목명$|^과목$|^개설과목$|^교과목$/.test(c));
+      const hasMetaCol = rCompact.some(c => c.includes('교과(군)') || c === '교과군' || /^과목구분$|^구분$/.test(c));
+      if (!hasSubjCol || !hasMetaCol) return null;
+
+      const found = {
+        gubun: -1,
+        domain: -1,
+        category: -1,
+        subjType: -1,
+        subjName: -1,
+        g1_s1: -1,
+        g1_s2: -1,
+        g2_s1: -1,
+        g2_s2: -1,
+        g3_s1: -1,
+        g3_s2: -1,
+        subHeaderRowsToSkip: 0
+      };
+
+      rCompact.forEach((c, idx) => {
+        if (/^구분$/.test(c)) {
+          if (found.gubun === -1) found.gubun = idx;
+        } else if (/^교과영역$|^영역$/.test(c)) {
+          if (found.domain === -1) found.domain = idx;
+        } else if (c.includes('교과(군)') || c === '교과군' || c === '교과') {
+          if (found.category === -1) found.category = idx;
+        } else if (/^과목구분$/.test(c)) {
+          if (found.subjType === -1) found.subjType = idx;
+        } else if (/^과목명$|^과목$|^개설과목$|^교과목$/.test(c)) {
+          if (found.subjName === -1) found.subjName = idx;
+        }
+      });
+
+      // 다음 1~2행에서 학기(1학기, 2학기) 서브헤더 컬럼 인덱스 감지
+      for (let offset = 1; offset <= 2; offset++) {
+        if (startRowIdx + offset >= rawRows.length) break;
+        const nextCells = (rawRows[startRowIdx + offset] || []).map(c => String(c || '').trim());
+        const semIndices = [];
+        nextCells.forEach((c, idx) => {
+          if (c.includes('학기')) semIndices.push(idx);
+        });
+        if (semIndices.length >= 6) {
+          found.g1_s1 = semIndices[0];
+          found.g1_s2 = semIndices[1];
+          found.g2_s1 = semIndices[2];
+          found.g2_s2 = semIndices[3];
+          found.g3_s1 = semIndices[4];
+          found.g3_s2 = semIndices[5];
+          found.subHeaderRowsToSkip = offset;
+          break;
+        }
+      }
+
+      return found;
+    }
+
     function parseNeisCurriculumRows(rawRows, academicYear = '') {
       if (!Array.isArray(rawRows) || rawRows.length === 0) return { subjects: [], academicYear, totalCount: 0 };
 
-      // 1. 헤더 행 탐색을 통한 컬럼 인덱스 동적 감지 (여백 컬럼이나 컬럼 이동에 100% 대응)
+      // 1. 초기 헤더 행 탐색을 통한 컬럼 인덱스 동적 감지
       const colMap = {
         gubun: -1,
         domain: -1,
@@ -2773,34 +2861,12 @@
         g3_s2: -1
       };
 
-      for (let r = 0; r < Math.min(rawRows.length, 25); r++) {
-        const rCells = (rawRows[r] || []).map(c => String(c || '').trim().replace(/"/g, ''));
-        const rCompact = rCells.map(c => c.replace(/\s+/g, ''));
-        if (rCompact.some(c => /^과목명$|^과목$|^개설과목$|^교과목$/.test(c))) {
-          rCompact.forEach((c, idx) => {
-            if (/^구분$/.test(c)) colMap.gubun = idx;
-            else if (/^교과영역$|^교과$/.test(c)) colMap.domain = idx;
-            else if (c.includes('교과(군)') || c === '교과군' || c === '교과') colMap.category = idx;
-            else if (/^과목구분$/.test(c)) colMap.subjType = idx;
-            else if (/^과목명$|^과목$|^개설과목$|^교과목$/.test(c)) colMap.subjName = idx;
+      for (let r = 0; r < Math.min(rawRows.length, 30); r++) {
+        const detected = detectNeisHeaderColMap(rawRows, r);
+        if (detected) {
+          Object.keys(colMap).forEach(k => {
+            if (detected[k] !== -1) colMap[k] = detected[k];
           });
-
-          // 다음 행에서 학기(1학기, 2학기) 컬럼 인덱스 감지
-          if (r + 1 < rawRows.length) {
-            const nextCells = (rawRows[r + 1] || []).map(c => String(c || '').trim());
-            const semIndices = [];
-            nextCells.forEach((c, idx) => {
-              if (c.includes('학기')) semIndices.push(idx);
-            });
-            if (semIndices.length >= 6) {
-              colMap.g1_s1 = semIndices[0];
-              colMap.g1_s2 = semIndices[1];
-              colMap.g2_s1 = semIndices[2];
-              colMap.g2_s2 = semIndices[3];
-              colMap.g3_s1 = semIndices[4];
-              colMap.g3_s2 = semIndices[5];
-            }
-          }
           break;
         }
       }
@@ -2832,10 +2898,22 @@
         const rowStr = row.map(c => String(c || '').trim()).filter(Boolean).join(' ');
         if (!rowStr) continue;
 
-        // 1. 페이지 머리글, 문서 제목, 학교명, 헤더 반복행 필터링
+        // 0. 페이지마다 반복되는 헤더 행 감지 시 colMap 동적 갱신 및 헤더/서브헤더 행 건너뛰기
+        const repeatedHeader = detectNeisHeaderColMap(rawRows, r);
+        if (repeatedHeader) {
+          Object.keys(colMap).forEach(k => {
+            if (repeatedHeader[k] !== -1) colMap[k] = repeatedHeader[k];
+          });
+          if (repeatedHeader.subHeaderRowsToSkip > 0) {
+            r += repeatedHeader.subHeaderRowsToSkip;
+          }
+          continue;
+        }
+
+        // 1. 페이지 머리글, 문서 제목, 학교명, 서브헤더(1학기/2학기) 및 소계/합계 필터링
         if (rowStr.includes('교육과정 편성표') || rowStr.includes('상지대관령고등학교')) continue;
-        if (rowStr.includes('구분') && (rowStr.includes('과목명') || rowStr.includes('과목') || rowStr.includes('과 목'))) continue;
-        if (/소계|합계|총이수학점|필수이수학점|선택이수학점/.test(rowStr)) continue;
+        if (/소계|합계|총이수학점|필수이수학점|선택이수학점/.test(rowStr.replace(/\s+/g, ''))) continue;
+        if (/^(1학기|2학기|\d학년|\s)+$/.test(rowStr)) continue;
 
         const rawGubun = (colMap.gubun >= 0 && colMap.gubun < row.length) ? String(row[colMap.gubun] || '').trim() : '';
         const rawDomain = (colMap.domain >= 0 && colMap.domain < row.length) ? String(row[colMap.domain] || '').trim() : '';
@@ -2843,21 +2921,28 @@
         const rawSType = (colMap.subjType >= 0 && colMap.subjType < row.length) ? String(row[colMap.subjType] || '').trim() : '';
         const rawSName = (colMap.subjName >= 0 && colMap.subjName < row.length) ? String(row[colMap.subjName] || '').trim() : '';
 
-        // 2. 구분(학교지정 / 학생선택) Forward-Fill
+        // 2. 구분(학교지정 / 학생선택) 전환 감지 (전환 시 이전 블록의 교과군/과목구분 오염 방지 초기화)
         if (rawGubun.includes('학교지정') || rawGubun.includes('지정')) {
+          if (currentType !== '학교지정') {
+            currentCategory = '';
+            currentSubjType = '';
+          }
           currentType = '학교지정';
           currentElectiveGroup = null;
         } else if (rawGubun.includes('학생선택') || rawGubun.includes('선택')) {
+          if (currentType !== '학생선택') {
+            currentCategory = '';
+            currentSubjType = '';
+          }
           currentType = '학생선택';
         }
 
-        // 3. 교과영역 Forward-Fill
+        // 3. 교과영역 Forward-Fill (셀 병합 해제 후에도 빈칸인 경우 위 값 유지)
         if (rawDomain && !/^\d+$/.test(rawDomain)) {
           currentDomain = rawDomain;
         }
 
         // 4. 학생선택 블록 헤더 감지 ("2학년 1학기 선택과목(3)", "택 12학점", "3과목선택")
-        // 나이스 편성표에서는 교과(군) 열 또는 과목명 열에 선택과목 그룹명이 배치됨
         const mGroup = rawCat.match(/([123])학년\s*([12])학기\s*선택과목(?:\s*\((\d+)\))?/) ||
                        rawSName.match(/([123])학년\s*([12])학기\s*선택과목(?:\s*\((\d+)\))?/);
 
@@ -2884,14 +2969,16 @@
             totalCredit: totalCredit,
             creditPerSubject: creditPerSubj
           };
+          // 새 선택과목 그룹이 시작될 때 직전 교과군 초기화 (새로운 교과(군)이 나타날 때까지 오염 방지)
+          currentCategory = '';
         } else {
-          // 일반 교과(군) Forward-Fill
+          // 일반 교과(군) Forward-Fill: 다른 교과(군) 값이 나타나지 않고 빈칸인 경우 위 값 유지
           if (rawCat && !rawCat.includes('선택과목') && !/^\d+$/.test(rawCat)) {
             currentCategory = rawCat;
           }
         }
 
-        // 5. 과목구분 Forward-Fill
+        // 5. 과목구분(공통, 일반 선택 등) Forward-Fill: 빈칸인 경우 위 값 유지
         if (rawSType && !/^\d+$/.test(rawSType)) {
           currentSubjType = rawSType;
         }
@@ -3117,7 +3204,7 @@
               const wb = XLSX.read(data, { type: 'array' });
               const sheetName = wb.SheetNames[0];
               const sheet = wb.Sheets[sheetName];
-              const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+              const rawRows = extractNeisRawRowsWithUnmerge(sheet);
               parsed = parseNeisCurriculumRows(rawRows, activeYear);
             }
 
