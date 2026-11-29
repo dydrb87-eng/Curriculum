@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_21:24)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_21:38)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -22933,7 +22933,7 @@ function createSangjiCourseSelectionForm() {
 
     function renderScmModal() {
       const sData = getStep3Data();
-      const categories = sData.categories || [];
+      const categories = (sData.categories || []).filter(c => !isCombinedKorEngMathExactName(c.name));
       const subjects = getAllCurriculumSubjectsForStep3();
 
       // 요구사항: '입학생 교육과정' 업로드 파일에 없는 과목은 배정 대기 과목 목록에 배치하기

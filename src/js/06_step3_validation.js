@@ -2425,7 +2425,7 @@
 
     function renderScmModal() {
       const sData = getStep3Data();
-      const categories = sData.categories || [];
+      const categories = (sData.categories || []).filter(c => !isCombinedKorEngMathExactName(c.name));
       const subjects = getAllCurriculumSubjectsForStep3();
 
       // 요구사항: '입학생 교육과정' 업로드 파일에 없는 과목은 배정 대기 과목 목록에 배치하기
