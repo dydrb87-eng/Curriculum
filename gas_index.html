@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_21:50)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_21:54)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -2275,6 +2275,11 @@
                 <button type="button" onclick="window.clearRegisteredTransferStudents()" class="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer">전체 해제</button>
               </div>
               <div class="relative flex items-center gap-1.5">
+                <select id="caTransferStudentGradeSelect" class="px-2 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl text-slate-700 outline-none focus:ring-2 focus:ring-amber-400 shrink-0">
+                  <option value="all">전체 학년</option>
+                  <option value="2학년">2학년</option>
+                  <option value="3학년">3학년</option>
+                </select>
                 <div class="relative flex-1 min-w-0">
                   <input type="text" id="caTransferStudentNameInput" placeholder="이름 입력 후 [조회]를 누르세요..." autocomplete="off"
                          onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.searchTransferStudentCandidates(); }"
@@ -28198,7 +28203,11 @@ function createSangjiCourseSelectionForm() {
       };
     }
 
-    function getStep1StudentCandidatesForTransfer() {
+    function getStep1StudentCandidatesForTransfer(options = {}) {
+      const targetGrade = options.grade || 'all';
+      const nameQuery = String(options.nameQuery || '').trim().toLowerCase();
+      const keysSet = options.keysSet instanceof Set ? options.keysSet : null;
+
       const candidateMap = new Map();
       const acadData = (typeof getAcadData === 'function') ? getAcadData() : {};
       const y = MultiState?.activeYear;
@@ -28222,10 +28231,14 @@ function createSangjiCourseSelectionForm() {
 
       const addOrMergeStudent = (st, gradeLabel, priorStudents) => {
         if (!st || !st.name) return;
+        const sName = String(st.name).trim();
+        // 이름 필터가 있으면 가장 먼저 걸러내어 불필요한 O(N^2) 과목/학점 연산을 건너뜀
+        if (nameQuery && !sName.toLowerCase().includes(nameQuery)) return;
+
         const cNum = String(st.classNum || '1').replace(/[^0-9]/g, '') || '1';
         const sNum = String(st.studentNum || '01').replace(/[^0-9]/g, '') || '01';
-        const sName = String(st.name).trim();
         const key = `${gradeLabel}::${cNum}::${sNum}::${sName}`;
+        if (keysSet && !keysSet.has(key)) return;
 
         if (!candidateMap.has(key)) {
           candidateMap.set(key, {
@@ -28280,7 +28293,8 @@ function createSangjiCourseSelectionForm() {
         addChoiceList(st.sem2, `${gradeLabel.replace(/[^0-9]/g, '') || '2'}-2`);
       };
 
-      ['2학년', '3학년'].forEach(gLabel => {
+      const targetGrades = (targetGrade === '2학년' || targetGrade === '3학년') ? [targetGrade] : ['2학년', '3학년'];
+      targetGrades.forEach(gLabel => {
         const bucket = getLatestGradeBucket(gLabel);
         const priorList = bucket?.priorData?.students || (MultiState?.activeGrade === gLabel ? AppState?.priorData?.students : null) || [];
         if (Array.isArray(bucket?.students)) {
@@ -28303,6 +28317,8 @@ function createSangjiCourseSelectionForm() {
     }
 
     function searchTransferStudentCandidates() {
+      const gradeEl = document.getElementById('caTransferStudentGradeSelect');
+      const selectedGrade = gradeEl ? gradeEl.value : 'all';
       const inp = document.getElementById('caTransferStudentNameInput');
       const suggestEl = document.getElementById('caTransferStudentSuggestList');
       if (!suggestEl) return;
@@ -28312,7 +28328,7 @@ function createSangjiCourseSelectionForm() {
         return;
       }
 
-      const candidates = getStep1StudentCandidatesForTransfer().filter(c => c.name.toLowerCase().includes(q));
+      const candidates = getStep1StudentCandidatesForTransfer({ grade: selectedGrade, nameQuery: q });
       if (candidates.length === 0) {
         suggestEl.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">1단계에서 등록된 학생 중 일치하는 이름이 없습니다.</div>';
         suggestEl.classList.remove('hidden');
@@ -28400,7 +28416,7 @@ function createSangjiCourseSelectionForm() {
         container.innerHTML = '<span class="text-[11px] text-slate-400">등록된 전입생이 없습니다. 위 입력창에 이름을 입력해 전입생을 등록하세요.</span>';
         return;
       }
-      const candMap = new Map(getStep1StudentCandidatesForTransfer().map(c => [c.key, c]));
+      const candMap = new Map(getStep1StudentCandidatesForTransfer({ keysSet: new Set(regKeys) }).map(c => [c.key, c]));
       container.innerHTML = regKeys.map(k => {
         const c = candMap.get(k);
         const label = c ? `${c.name} (${c.grade} ${c.studentIdStr})` : k.split('::').pop();
@@ -28451,7 +28467,7 @@ function createSangjiCourseSelectionForm() {
       } else {
         const regKeys = getRegisteredTransferStudentKeys();
         if (regKeys.length > 0) {
-          const candMap = new Map(getStep1StudentCandidatesForTransfer().map(c => [c.key, c]));
+          const candMap = new Map(getStep1StudentCandidatesForTransfer({ keysSet: new Set(regKeys) }).map(c => [c.key, c]));
           list = regKeys.map(k => candMap.get(k)).filter(Boolean);
         } else {
           list = window._creditAuditStudents || [];

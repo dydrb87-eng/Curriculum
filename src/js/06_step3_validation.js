@@ -7816,7 +7816,11 @@
       };
     }
 
-    function getStep1StudentCandidatesForTransfer() {
+    function getStep1StudentCandidatesForTransfer(options = {}) {
+      const targetGrade = options.grade || 'all';
+      const nameQuery = String(options.nameQuery || '').trim().toLowerCase();
+      const keysSet = options.keysSet instanceof Set ? options.keysSet : null;
+
       const candidateMap = new Map();
       const acadData = (typeof getAcadData === 'function') ? getAcadData() : {};
       const y = MultiState?.activeYear;
@@ -7840,10 +7844,14 @@
 
       const addOrMergeStudent = (st, gradeLabel, priorStudents) => {
         if (!st || !st.name) return;
+        const sName = String(st.name).trim();
+        // 이름 필터가 있으면 가장 먼저 걸러내어 불필요한 O(N^2) 과목/학점 연산을 건너뜀
+        if (nameQuery && !sName.toLowerCase().includes(nameQuery)) return;
+
         const cNum = String(st.classNum || '1').replace(/[^0-9]/g, '') || '1';
         const sNum = String(st.studentNum || '01').replace(/[^0-9]/g, '') || '01';
-        const sName = String(st.name).trim();
         const key = `${gradeLabel}::${cNum}::${sNum}::${sName}`;
+        if (keysSet && !keysSet.has(key)) return;
 
         if (!candidateMap.has(key)) {
           candidateMap.set(key, {
@@ -7898,7 +7906,8 @@
         addChoiceList(st.sem2, `${gradeLabel.replace(/[^0-9]/g, '') || '2'}-2`);
       };
 
-      ['2학년', '3학년'].forEach(gLabel => {
+      const targetGrades = (targetGrade === '2학년' || targetGrade === '3학년') ? [targetGrade] : ['2학년', '3학년'];
+      targetGrades.forEach(gLabel => {
         const bucket = getLatestGradeBucket(gLabel);
         const priorList = bucket?.priorData?.students || (MultiState?.activeGrade === gLabel ? AppState?.priorData?.students : null) || [];
         if (Array.isArray(bucket?.students)) {
@@ -7921,6 +7930,8 @@
     }
 
     function searchTransferStudentCandidates() {
+      const gradeEl = document.getElementById('caTransferStudentGradeSelect');
+      const selectedGrade = gradeEl ? gradeEl.value : 'all';
       const inp = document.getElementById('caTransferStudentNameInput');
       const suggestEl = document.getElementById('caTransferStudentSuggestList');
       if (!suggestEl) return;
@@ -7930,7 +7941,7 @@
         return;
       }
 
-      const candidates = getStep1StudentCandidatesForTransfer().filter(c => c.name.toLowerCase().includes(q));
+      const candidates = getStep1StudentCandidatesForTransfer({ grade: selectedGrade, nameQuery: q });
       if (candidates.length === 0) {
         suggestEl.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">1단계에서 등록된 학생 중 일치하는 이름이 없습니다.</div>';
         suggestEl.classList.remove('hidden');
@@ -8018,7 +8029,7 @@
         container.innerHTML = '<span class="text-[11px] text-slate-400">등록된 전입생이 없습니다. 위 입력창에 이름을 입력해 전입생을 등록하세요.</span>';
         return;
       }
-      const candMap = new Map(getStep1StudentCandidatesForTransfer().map(c => [c.key, c]));
+      const candMap = new Map(getStep1StudentCandidatesForTransfer({ keysSet: new Set(regKeys) }).map(c => [c.key, c]));
       container.innerHTML = regKeys.map(k => {
         const c = candMap.get(k);
         const label = c ? `${c.name} (${c.grade} ${c.studentIdStr})` : k.split('::').pop();
@@ -8069,7 +8080,7 @@
       } else {
         const regKeys = getRegisteredTransferStudentKeys();
         if (regKeys.length > 0) {
-          const candMap = new Map(getStep1StudentCandidatesForTransfer().map(c => [c.key, c]));
+          const candMap = new Map(getStep1StudentCandidatesForTransfer({ keysSet: new Set(regKeys) }).map(c => [c.key, c]));
           list = regKeys.map(k => candMap.get(k)).filter(Boolean);
         } else {
           list = window._creditAuditStudents || [];

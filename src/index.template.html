@@ -2275,6 +2275,11 @@
                 <button type="button" onclick="window.clearRegisteredTransferStudents()" class="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer">전체 해제</button>
               </div>
               <div class="relative flex items-center gap-1.5">
+                <select id="caTransferStudentGradeSelect" class="px-2 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl text-slate-700 outline-none focus:ring-2 focus:ring-amber-400 shrink-0">
+                  <option value="all">전체 학년</option>
+                  <option value="2학년">2학년</option>
+                  <option value="3학년">3학년</option>
+                </select>
                 <div class="relative flex-1 min-w-0">
                   <input type="text" id="caTransferStudentNameInput" placeholder="이름 입력 후 [조회]를 누르세요..." autocomplete="off"
                          onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.searchTransferStudentCandidates(); }"
