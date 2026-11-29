@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_20:35)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_20:44)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -12514,6 +12514,30 @@
       renderNeisCurriculumViewModal();
     };
 
+    function getSyncedNeisCategoryName(s) {
+      if (!s) return '';
+      if (typeof window.getStep3Data === 'function' && typeof window.getSubjectCategory === 'function') {
+        const sData = window.getStep3Data();
+        const gradeStr = s.gradeStr || `${s.grade}학년`;
+        const catId = window.getSubjectCategory(s.subject, gradeStr);
+        if (catId) {
+          const catObj = (sData.categories || []).find(c => c.id === catId);
+          if (catObj && catObj.name) return catObj.name;
+        }
+        const unmapped = sData.explicitlyUnmapped || {};
+        const rawSubjStr = String(s.subject || '').trim();
+        const cleanSubj = (typeof window.getBaseSubjectName === 'function') ? window.getBaseSubjectName(rawSubjStr) : rawSubjStr.replace(/[\(\[].*?[\)\]]/g, '').trim();
+        const normCleanSubj = (typeof window.normalizeSubject === 'function') ? window.normalizeSubject(cleanSubj) : cleanSubj.replace(/\s+/g, '');
+        if (
+          unmapped[`${gradeStr}::${rawSubjStr}`] || unmapped[`${gradeStr}::${cleanSubj}`] || unmapped[`${gradeStr}::${normCleanSubj}`] ||
+          unmapped[rawSubjStr] || unmapped[cleanSubj] || unmapped[normCleanSubj]
+        ) {
+          return '미지정';
+        }
+      }
+      return s.category || '';
+    }
+
     function renderNeisCurriculumViewModal() {
       const tbody = document.getElementById('ncvTableTbody');
       const emptyEl = document.getElementById('ncvTableEmpty');
@@ -12563,7 +12587,7 @@
         if (f.search && f.search.trim()) {
           const q = f.search.trim().toLowerCase();
           const matchSubj = (s.subject || '').toLowerCase().includes(q);
-          const matchCat = (s.category || '').toLowerCase().includes(q);
+          const matchCat = getSyncedNeisCategoryName(s).toLowerCase().includes(q);
           const matchDom = (s.domain || '').toLowerCase().includes(q);
           const matchSType = (s.subjectType || '').toLowerCase().includes(q);
           const matchGrp = (s.electiveGroupName || '').toLowerCase().includes(q);
@@ -12606,6 +12630,11 @@
           ? `<span class="text-[11px] text-indigo-700 font-semibold bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">${chmEscapeHtml(s.electiveGroupName)}</span>`
           : '<span class="text-slate-300">-</span>';
 
+        const syncedCat = getSyncedNeisCategoryName(s);
+        const catHtml = syncedCat === '미지정'
+          ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">미지정</span>'
+          : chmEscapeHtml(syncedCat || '-');
+
         return `
           <tr class="hover:bg-slate-50 transition-colors">
             <td class="py-2 px-3 text-center text-slate-400 font-mono text-[11px]">${idx + 1}</td>
@@ -12613,7 +12642,7 @@
             <td class="py-2 px-3 text-center font-bold text-slate-600">${s.semester}학기</td>
             <td class="py-2 px-3 text-center">${typeBadge}</td>
             <td class="py-2 px-3 text-slate-700 font-medium">${chmEscapeHtml(s.domain || '-')}</td>
-            <td class="py-2 px-3 font-bold text-slate-800">${chmEscapeHtml(s.category || '-')}</td>
+            <td class="py-2 px-3 font-bold text-slate-800">${catHtml}</td>
             <td class="py-2 px-3 text-center">${stBadge}</td>
             <td class="py-2 px-3 font-black text-slate-900 text-xs sm:text-sm">${chmEscapeHtml(s.subject)}</td>
             <td class="py-2 px-3 text-center font-extrabold text-emerald-700 bg-emerald-50/30">${s.hours}</td>
@@ -12652,7 +12681,7 @@
           `${s.semester}학기`,
           s.type,
           s.domain || '',
-          s.category || '',
+          getSyncedNeisCategoryName(s),
           s.subjectType || '',
           s.subject,
           s.hours,
