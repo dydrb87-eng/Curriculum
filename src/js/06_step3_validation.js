@@ -422,14 +422,14 @@
       const valResult = window._step3LastValidationResult;
 
       const targetG = String(grade || '').replace(/[^0-9]/g, '');
-      const targetC = parseInt(String(classNum || '').replace(/[^0-9]/g, ''), 10);
-      const targetS = parseInt(String(studentNum || '').replace(/[^0-9]/g, ''), 10);
+      const targetC = String(classNum || '').replace(/[^0-9]/g, '');
+      const targetS = String(studentNum || '').replace(/[^0-9]/g, '');
       const targetN = (name || '').trim();
 
       const stRes = valResult?.results?.find(r => {
         const rg = String(r.grade || '').replace(/[^0-9]/g, '');
-        const rc = parseInt(String(r.classNum || '').replace(/[^0-9]/g, ''), 10);
-        const rs = parseInt(String(r.studentNum || '').replace(/[^0-9]/g, ''), 10);
+        const rc = String(r.classNum || '').replace(/[^0-9]/g, '');
+        const rs = String(r.studentNum || '').replace(/[^0-9]/g, '');
         const rn = (r.name || '').trim();
         return (!targetG || rg === targetG) && rc === targetC && rs === targetS && rn === targetN;
       });
@@ -470,12 +470,32 @@
       activeCats.forEach(cat => {
         const cColor = STEP3_COLOR_SCHEMES[cat.color] || STEP3_COLOR_SCHEMES.blue;
         const ruleDesc = formatStep3RuleDesc(cat);
+        const isCombinedKemCat = (typeof isCombinedKorEngMathExactName === 'function') && isCombinedKorEngMathExactName(cat.name);
+        const kemSubCatIds = isCombinedKemCat
+          ? new Set(categories.filter(c => typeof isKorOrEngOrMathCategoryName === 'function' && isKorOrEngOrMathCategoryName(c.name)).map(c => c.id))
+          : null;
 
         // 이 교과군에 속한 학생의 과목들 찾기
         const matchingSubjs = allStudentSubjs.filter(cand => {
-          const cId = getSubjectCategory(cand.subject, grade) || getSubjectCategory(cand.subject, null);
-          return cId === cat.id;
+          const cId = getSubjectCategory(cand.subject, grade)
+            || getSubjectCategory(cand.subject, null)
+            || getSubjectCategory(cand.subject, '3학년')
+            || getSubjectCategory(cand.subject, '2학년')
+            || getSubjectCategory(cand.subject, '1학년');
+          return !!cId && (cId === cat.id || (isCombinedKemCat && kemSubCatIds.has(cId)));
         });
+
+        // 검증 결과(evaluations)에 이미 잡힌 인정/예외 과목도 누락 없이 보완
+        const ev = (stRes.evaluations || []).find(e => e.categoryId === cat.id || (e.category && e.category.id === cat.id));
+        if (ev) {
+          const evSubjs = [...(ev.subjects || []), ...(ev.excludedSubjects || [])];
+          evSubjs.forEach(sName => {
+            const cleanS = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(sName) : sName;
+            if (!matchingSubjs.some(m => ((typeof getBaseSubjectName === 'function') ? getBaseSubjectName(m.subject) : m.subject) === cleanS)) {
+              matchingSubjs.push({ subject: sName, source: '이수/선택 과목', semester: 1 });
+            }
+          });
+        }
 
         const uniqueMatching = [];
         const seen = new Set();
