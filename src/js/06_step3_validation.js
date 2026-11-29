@@ -7321,7 +7321,7 @@
         { id: 'tcat_kor_' + now, name: '국어', color: 'blue', requiredCredits: 8 },
         { id: 'tcat_math_' + (now + 1), name: '수학', color: 'cyan', requiredCredits: 8 },
         { id: 'tcat_eng_' + (now + 2), name: '영어', color: 'indigo', requiredCredits: 8 },
-        { id: 'tcat_kem_' + (now + 3), name: '국어/영어/수학', color: 'purple', requiredCredits: 0 },
+        { id: 'tcat_kem_' + (now + 3), name: '국어/영어/수학', color: 'purple', requiredCredits: 81 },
         { id: 'tcat_hist1_' + (now + 4), name: '한국사1', color: 'rose', requiredCredits: 3 },
         { id: 'tcat_hist2_' + (now + 5), name: '한국사2', color: 'rose', requiredCredits: 3 },
         { id: 'tcat_soc_' + (now + 6), name: '사회', color: 'amber', requiredCredits: 6 },
@@ -7361,7 +7361,7 @@
       if (!cfg.explicitlyUnmapped || typeof cfg.explicitlyUnmapped !== 'object') cfg.explicitlyUnmapped = {};
 
       const defaultReqMap = {
-        '국어': 8, '수학': 8, '영어': 8, '국어/영어/수학': 0, '국어/수학/영어': 0,
+        '국어': 8, '수학': 8, '영어': 8, '국어/영어/수학': 81, '국어/수학/영어': 81,
         '한국사1': 3, '한국사2': 3, '한국사': 6,
         '사회': 6, '과학': 10, '체육': 10, '예술': 10,
         '생활·교양·기술·가정·정보·제2외국어': 16
@@ -7371,8 +7371,13 @@
       cfg.categories.forEach(c => {
         if (!c || !c.name) return;
         const n = normalizeTransferCategoryDisplayName(c.name);
-        existingReqMap[n] = Number(c.requiredCredits ?? defaultReqMap[n] ?? 0);
+        let val = Number(c.requiredCredits ?? defaultReqMap[n] ?? 0);
+        if (isCombinedKorEngMathExactName(n) && !cfg._kemMax81Initialized && val === 0) {
+          val = 81;
+        }
+        existingReqMap[n] = val;
       });
+      cfg._kemMax81Initialized = true;
 
       // 교과군은 무조건 1단계에서 입력·설정한 값을 기준으로 동기화 (필수 학점은 전입생 탭 독립 유지)
       const mainData = (typeof getStep3Data === 'function') ? getStep3Data() : null;
@@ -7725,6 +7730,7 @@
           catsContainer.innerHTML = cats.map(c => {
             const col = STEP3_COLOR_SCHEMES[c.color] || STEP3_COLOR_SCHEMES.blue;
             const reqCr = Number(c.requiredCredits || 0);
+            const isMaxRule = isCombinedKorEngMathExactName(c.name);
 
             return `
               <div class="p-3.5 rounded-2xl border border-slate-200 bg-white shadow-2xs flex flex-col gap-2.5">
@@ -7736,12 +7742,12 @@
                   <button type="button" onclick="window.deleteTransferCategory('${c.id}')" class="px-2 py-0.5 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 cursor-pointer shrink-0">삭제</button>
                 </div>
                 <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                  <label class="text-xs font-bold text-slate-600 shrink-0">전입생 필수 이수 학점:</label>
+                  <label class="text-xs font-bold text-slate-600 shrink-0">${isMaxRule ? '전입생 최대 이수 제한:' : '전입생 필수 이수 학점:'}</label>
                   <div class="flex items-center gap-1.5">
-                    <input type="number" min="0" max="100" step="1" value="${reqCr}"
+                    <input type="number" min="0" max="200" step="1" value="${reqCr}"
                            onchange="window.updateTransferCategoryRequiredCredits('${c.id}', this.value)"
                            class="w-20 px-2 py-1 text-xs font-black text-center border border-slate-300 rounded-xl bg-amber-50/40 text-amber-900 focus:ring-2 focus:ring-amber-400 outline-none" />
-                    <span class="text-xs font-bold text-slate-500">학점 이상</span>
+                    <span class="text-xs font-bold ${isMaxRule ? 'text-purple-700' : 'text-slate-500'}">${isMaxRule ? '학점 이하' : '학점 이상'}</span>
                   </div>
                 </div>
               </div>
@@ -7880,15 +7886,21 @@
       const catSummaries = cats.map(c => {
         const rec = byCat[c.id];
         const reqCr = Number(c.requiredCredits || 0);
-        const isMet = reqCr <= 0 || rec.totalCredits >= reqCr;
-        const deficit = reqCr > 0 ? Math.max(0, reqCr - rec.totalCredits) : 0;
+        const isMaxRule = isCombinedKorEngMathExactName(c.name);
+        const isMet = isMaxRule
+          ? (reqCr <= 0 || rec.totalCredits <= reqCr)
+          : (reqCr <= 0 || rec.totalCredits >= reqCr);
+        const deficit = (!isMaxRule && reqCr > 0) ? Math.max(0, reqCr - rec.totalCredits) : 0;
+        const excess = (isMaxRule && reqCr > 0) ? Math.max(0, rec.totalCredits - reqCr) : 0;
         return {
           category: c,
           totalCredits: rec.totalCredits,
           requiredCredits: reqCr,
           subjects: rec.subjects,
+          isMaxRule,
           isMet,
-          deficit
+          deficit,
+          excess
         };
       });
 
@@ -8225,7 +8237,8 @@
           reqBadgesEl.innerHTML = cats.map(c => {
             const col = STEP3_COLOR_SCHEMES[c.color] || STEP3_COLOR_SCHEMES.blue;
             const reqCr = Number(c.requiredCredits || 0);
-            return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${col.badge}">${escapeHtml(c.name)}: ${reqCr > 0 ? reqCr + '학점 이상' : '기준 미설정'}</span>`;
+            const isMaxRule = isCombinedKorEngMathExactName(c.name);
+            return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${col.badge}">${escapeHtml(c.name)}: ${reqCr > 0 ? (reqCr + (isMaxRule ? '학점 이하' : '학점 이상')) : '기준 미설정'}</span>`;
           }).join('');
         }
       }
@@ -8267,7 +8280,9 @@
                 const statusBadge = cs.requiredCredits > 0
                   ? (cs.isMet
                     ? '<span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded">충족</span>'
-                    : `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">-${cs.deficit} 부족</span>`)
+                    : (cs.isMaxRule
+                      ? `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">+${cs.excess} 초과</span>`
+                      : `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">-${cs.deficit} 부족</span>`))
                   : '';
 
                 return `
