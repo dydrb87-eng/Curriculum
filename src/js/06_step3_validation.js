@@ -7857,13 +7857,13 @@
       return MultiState.registeredTransferStudents;
     }
 
-    function onTransferStudentNameInput(query) {
+    function searchTransferStudentCandidates() {
+      const inp = document.getElementById('caTransferStudentNameInput');
       const suggestEl = document.getElementById('caTransferStudentSuggestList');
       if (!suggestEl) return;
-      const q = String(query || '').trim().toLowerCase();
+      const q = String(inp?.value || '').trim().toLowerCase();
       if (!q) {
-        suggestEl.classList.add('hidden');
-        suggestEl.innerHTML = '';
+        alert('조회할 전입생 이름을 입력해주세요.');
         return;
       }
 
@@ -7874,22 +7874,27 @@
         return;
       }
 
+      const regKeys = new Set(getRegisteredTransferStudentKeys());
       suggestEl.innerHTML = candidates.slice(0, 20).map(c => {
         const totalCr = c.subjects.reduce((s, x) => s + Number(x.credit || 0), 0);
+        const isReg = regKeys.has(c.key);
         return `
-          <button type="button" onclick="window.selectTransferStudentCandidate('${encodeURIComponent(c.key)}')"
-                  class="w-full text-left px-3 py-2 hover:bg-amber-50 transition flex items-center justify-between gap-2 cursor-pointer">
-            <div class="flex items-center gap-2">
+          <div class="px-3 py-2 hover:bg-amber-50/70 transition flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
               <span class="text-xs font-black text-slate-900">${escapeHtml(c.name)}</span>
               <span class="text-[11px] font-bold text-slate-500">${escapeHtml(c.grade)} ${escapeHtml(c.studentIdStr)}</span>
+              <span class="text-[10px] font-bold text-slate-400">(${c.subjects.length}과목 · ${totalCr}학점)</span>
             </div>
-            <span class="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">${c.subjects.length}과목 · ${totalCr}학점</span>
-          </button>
+            ${isReg
+              ? '<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-black shrink-0">✓ 등록됨</span>'
+              : `<button type="button" onclick="window.selectTransferStudentCandidate('${encodeURIComponent(c.key)}')" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black shadow-2xs transition cursor-pointer shrink-0">등록</button>`}
+          </div>
         `;
       }).join('');
       suggestEl.classList.remove('hidden');
     }
-    window.onTransferStudentNameInput = onTransferStudentNameInput;
+    window.searchTransferStudentCandidates = searchTransferStudentCandidates;
+    window.onTransferStudentNameInput = searchTransferStudentCandidates;
 
     function selectTransferStudentCandidate(encodedKey) {
       const key = decodeURIComponent(encodedKey);

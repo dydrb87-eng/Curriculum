@@ -2265,7 +2265,7 @@
               </span>
             </div>
 
-            <!-- 오른쪽: 전입생 이름 등록 (1단계 학생 정보 기반 자동완성) -->
+            <!-- 오른쪽: 전입생 이름 등록 (1단계 학생 정보 기반 조회 후 등록) -->
             <div id="caTransferStudentRegCard" class="p-4 bg-white border-2 border-amber-200/90 rounded-2xl space-y-2 shadow-sm flex flex-col justify-between">
               <div class="flex flex-wrap items-center justify-between gap-1.5">
                 <div class="flex items-center gap-1.5">
@@ -2276,14 +2276,13 @@
               </div>
               <div class="relative flex items-center gap-1.5">
                 <div class="relative flex-1 min-w-0">
-                  <input type="text" id="caTransferStudentNameInput" placeholder="이름 입력 (1단계 학생 자동검색)..." autocomplete="off"
-                         oninput="window.onTransferStudentNameInput(this.value)"
-                         onfocus="window.onTransferStudentNameInput(this.value)"
+                  <input type="text" id="caTransferStudentNameInput" placeholder="이름 입력 후 [조회]를 누르세요..." autocomplete="off"
+                         onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.searchTransferStudentCandidates(); }"
                          class="w-full px-2.5 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-400 text-slate-900" />
                   <div id="caTransferStudentSuggestList" class="hidden absolute left-0 right-0 top-full mt-1 max-h-56 overflow-y-auto bg-white border border-slate-300 rounded-xl shadow-xl z-30 divide-y divide-slate-100 custom-scrollbar"></div>
                 </div>
-                <button type="button" onclick="window.registerTransferStudentFromInput()" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black shadow-2xs transition cursor-pointer shrink-0">
-                  + 등록
+                <button type="button" onclick="window.searchTransferStudentCandidates()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black shadow-2xs transition cursor-pointer shrink-0">
+                  조회
                 </button>
               </div>
               <div id="caRegisteredTransferStudentsChips" class="flex flex-wrap items-center gap-1"></div>
