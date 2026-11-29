@@ -948,6 +948,8 @@
       const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(raw) : raw.replace(/[\(\[].*?[\)\]]/g, '').trim();
       const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
 
+      if (/^통합사회[12ⅠⅡ]?$/.test(norm)) return '사회';
+
       for (const item of DEFAULT_2022_ELECTIVE_MASTER) {
         if (item.subject === raw || item.subject === clean) return item.group;
         const itemNorm = (typeof normalizeSubject === 'function') ? normalizeSubject(item.subject) : item.subject.replace(/\s+/g, '');
@@ -976,7 +978,12 @@
           || cats.find(c => c.name.includes('생활') || c.name.includes('교양') || c.name.includes('기술') || c.name.includes('정보') || c.name.includes('제2외국어'));
       };
 
-      DEFAULT_2022_ELECTIVE_MASTER.forEach(item => {
+      const extraMasterItems = [
+        { group: '사회', subject: '통합사회1', subjectType: '공통' },
+        { group: '사회', subject: '통합사회2', subjectType: '공통' }
+      ];
+
+      [...DEFAULT_2022_ELECTIVE_MASTER, ...extraMasterItems].forEach(item => {
         const subj = item.subject;
         const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(subj) : subj.replace(/\s+/g, '');
         // 사용자가 명시적으로 제외한 과목이거나 이미 배정된 과목이면 건드리지 않음
