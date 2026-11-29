@@ -2513,9 +2513,33 @@
             <div class="text-xs text-slate-600 bg-amber-50/50 border border-amber-200/70 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span class="font-bold text-amber-900">💡 안내:</span>
-                <span>1단계에서 설정된 교과군 배정 과목을 기준으로 <b>교과군별 이수 학점 합계</b>를 집계하며, <b>이수조건(필수 학점)</b>은 이 탭에서 독립적으로 적용됩니다.</span>
+                <span>1단계에서 등록한 학생의 수강 과목을 1단계 교과군 배정 기준으로 분류하여 <b>수강한 학점 기준</b>으로 이수조건 충족 여부를 분석합니다.</span>
               </div>
               <div id="caTransferRequiredBadges" class="flex flex-wrap items-center gap-1.5"></div>
+            </div>
+
+            <!-- 전입생 이름 등록 (1단계 학생 정보 기반 자동완성) -->
+            <div class="p-3.5 bg-white border-2 border-amber-200/80 rounded-2xl space-y-2.5 shadow-2xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-black text-slate-900">👤 전입생 이름 등록</span>
+                  <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">1단계 학생 정보 기반 · 학점 기준 분석</span>
+                </div>
+                <button type="button" onclick="window.clearRegisteredTransferStudents()" class="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer">전체 해제</button>
+              </div>
+              <div class="relative flex flex-wrap items-center gap-2">
+                <div class="relative flex-1 min-w-[220px]">
+                  <input type="text" id="caTransferStudentNameInput" placeholder="전입생 이름을 입력하면 1단계 학생 목록이 나타납니다..." autocomplete="off"
+                         oninput="window.onTransferStudentNameInput(this.value)"
+                         onfocus="window.onTransferStudentNameInput(this.value)"
+                         class="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-400 text-slate-900" />
+                  <div id="caTransferStudentSuggestList" class="hidden absolute left-0 right-0 top-full mt-1 max-h-56 overflow-y-auto bg-white border border-slate-300 rounded-xl shadow-xl z-30 divide-y divide-slate-100 custom-scrollbar"></div>
+                </div>
+                <button type="button" onclick="window.registerTransferStudentFromInput()" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black shadow-2xs transition cursor-pointer shrink-0">
+                  + 전입생 등록
+                </button>
+              </div>
+              <div id="caRegisteredTransferStudentsChips" class="flex flex-wrap items-center gap-1.5"></div>
             </div>
 
             <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl bg-white shadow-2xs max-h-[560px]">
@@ -2881,8 +2905,8 @@
         </div>
 
         <div class="flex items-center gap-2">
-          <button type="button" onclick="window.syncTransferCategoriesFromMain(true)" class="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer flex items-center gap-1" title="1단계 교과군 설정의 교과군 항목을 그대로 가져옵니다">
-            <span>🔄 교과군 항목 가져오기</span>
+          <button type="button" onclick="window.resetTransferCategoriesToDefault(true)" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold shadow-2xs transition cursor-pointer flex items-center gap-1" title="국어 8, 수학 8, 영어 8, 한국사1 3, 한국사2 3, 사회 6, 과학 10, 체육 10, 예술 10, 생활교양 등 16 기본값으로 복원">
+            <span>↺ 기본값 복원</span>
           </button>
           <button type="button" onclick="window.closeTransferCategoryManagerModal()" class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition text-lg font-bold">✕</button>
         </div>

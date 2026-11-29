@@ -144,6 +144,35 @@
         }
       });
 
+      // 기존 통합 '체육·예술' 교과군이 남아 있는 경우 삭제하고 '체육', '예술'로 분리
+      const peArtIdx = data.categories.findIndex(c => c && (c.name === '체육·예술' || c.name === '체육 예술'));
+      if (peArtIdx !== -1) {
+        const oldPeArt = data.categories[peArtIdx];
+        data.categories.splice(peArtIdx, 1);
+        const peCat = data.categories.find(c => c.name === '체육') || { id: 'cat_pe_' + Date.now(), name: '체육', color: 'teal', targetGrade: '전체', targetSemester: 'all', ruleType: 'none', minCredits: 0, maxCredits: 0, minCount: 0, maxCount: 0, exactCount: 0 };
+        const artCat = data.categories.find(c => c.name === '예술') || { id: 'cat_art_' + (Date.now() + 1), name: '예술', color: 'purple', targetGrade: '전체', targetSemester: 'all', ruleType: 'min', minCredits: 1, maxCredits: 0, minCount: 1, maxCount: 0, exactCount: 0 };
+        if (!data.categories.some(c => c.name === '체육')) data.categories.push(peCat);
+        if (!data.categories.some(c => c.name === '예술')) data.categories.push(artCat);
+        Object.keys(data.mappings).forEach(k => {
+          if (data.mappings[k] === oldPeArt.id) {
+            const subj = k.includes('::') ? k.split('::')[1] : k;
+            const g = (typeof getDefault2022GroupForSubject === 'function') ? getDefault2022GroupForSubject(subj) : null;
+            data.mappings[k] = (g === '체육' || /체육|스포츠|운동|건강/.test(subj)) ? peCat.id : artCat.id;
+          }
+        });
+      }
+
+      // 교과군 표준 순서 정렬: 국어, 수학, 영어, 한국사, 사회, 과학, 체육, 예술, 생활·교양 등, 국어/영어/수학
+      const orderPriority = ['국어', '수학', '영어', '한국사', '사회', '과학', '체육', '예술', '생활·교양·기술·가정·정보·제2외국어', '국어/영어/수학', '국어/수학/영어'];
+      data.categories.sort((a, b) => {
+        const ia = orderPriority.indexOf(a.name);
+        const ib = orderPriority.indexOf(b.name);
+        if (ia === -1 && ib === -1) return 0;
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      });
+
       // 기존에 '기초 (국·영·수)' / '국영수' 합쳐진 교과군이 남아 있는 경우 국어, 수학, 영어로 자동 분리 마이그레이션
       // (단, 통합 이수조건 전용 '국어/수학/영어'는 유지)
       const combinedIdx = data.categories.findIndex(c => {
@@ -580,16 +609,16 @@
           exactCount: 0
         },
         {
-          id: 'cat_kor_math_eng_' + (now + 30),
-          name: '국어/영어/수학',
-          color: 'purple',
+          id: 'cat_history_' + (now + 6),
+          name: '한국사',
+          color: 'rose',
           targetGrade: '전체',
           targetSemester: 'all',
-          ruleType: 'max',
-          minCredits: 0,
-          maxCredits: 7,
-          minCount: 0,
-          maxCount: 7,
+          ruleType: 'min',
+          minCredits: 4,
+          maxCredits: 0,
+          minCount: 1,
+          maxCount: 0,
           exactCount: 0
         },
         {
@@ -658,16 +687,16 @@
           exactCount: 0
         },
         {
-          id: 'cat_history_' + (now + 6),
-          name: '한국사',
-          color: 'rose',
+          id: 'cat_kor_math_eng_' + (now + 30),
+          name: '국어/영어/수학',
+          color: 'purple',
           targetGrade: '전체',
           targetSemester: 'all',
-          ruleType: 'min',
-          minCredits: 4,
-          maxCredits: 0,
-          minCount: 1,
-          maxCount: 0,
+          ruleType: 'max',
+          minCredits: 0,
+          maxCredits: 7,
+          minCount: 0,
+          maxCount: 7,
           exactCount: 0
         }
       ];
@@ -6010,7 +6039,7 @@
         if (window._creditAuditStudents && window._creditAuditStudents.length > 0) {
           renderCreditAuditTable();
         } else if (typeof renderTransferCategorySummaryTable === 'function') {
-          renderTransferCategorySummaryTable([]);
+          renderTransferCategorySummaryTable();
         }
       }
     }
@@ -6109,6 +6138,7 @@
             sem1: Array.isArray(st.sem1) ? [...st.sem1] : [],
             sem2: Array.isArray(st.sem2) ? [...st.sem2] : [],
             credits: { '1-1': 0, '1-2': 0, '2-1': 0, '2-2': 0, '3-1': 0, '3-2': 0 },
+            subjects: [],
             seenCourses: new Set()
           });
         }
@@ -6196,6 +6226,7 @@
               if (stObj.credits[semKey] !== undefined) {
                 stObj.credits[semKey] += cr;
               }
+              stObj.subjects.push({ subject: cleanSubj, credit: cr, sem: semKey });
             }
           });
         }
@@ -7199,6 +7230,38 @@
       return changed;
     }
 
+    function createDefaultTransferCategories() {
+      const now = Date.now();
+      return [
+        { id: 'tcat_kor_' + now, name: '국어', color: 'blue', requiredCredits: 8 },
+        { id: 'tcat_math_' + (now + 1), name: '수학', color: 'cyan', requiredCredits: 8 },
+        { id: 'tcat_eng_' + (now + 2), name: '영어', color: 'indigo', requiredCredits: 8 },
+        { id: 'tcat_kem_' + (now + 3), name: '국어/영어/수학', color: 'purple', requiredCredits: 0 },
+        { id: 'tcat_hist1_' + (now + 4), name: '한국사1', color: 'rose', requiredCredits: 3 },
+        { id: 'tcat_hist2_' + (now + 5), name: '한국사2', color: 'rose', requiredCredits: 3 },
+        { id: 'tcat_soc_' + (now + 6), name: '사회', color: 'amber', requiredCredits: 6 },
+        { id: 'tcat_sci_' + (now + 7), name: '과학', color: 'emerald', requiredCredits: 10 },
+        { id: 'tcat_pe_' + (now + 8), name: '체육', color: 'teal', requiredCredits: 10 },
+        { id: 'tcat_art_' + (now + 9), name: '예술', color: 'purple', requiredCredits: 10 },
+        { id: 'tcat_life_' + (now + 10), name: '생활·교양·기술·가정·정보·제2외국어', color: 'cyan', requiredCredits: 16 }
+      ];
+    }
+
+    function resetTransferCategoriesToDefault(showAlert = false) {
+      if (showAlert && !confirm('전입생 이수조건을 기본값(국어 8, 수학 8, 영어 8, 한국사1 3, 한국사2 3, 사회 6, 과학 10, 체육 10, 예술 10, 생활교양 등 16)으로 복원하시겠습니까?')) {
+        return;
+      }
+      const cfg = getTransferAuditConfig();
+      cfg.categories = createDefaultTransferCategories();
+      cfg._initializedFromMain = true;
+      cfg._defaultsV2Applied = true;
+      saveTransferAuditConfig(cfg);
+      if (typeof renderTcmModal === 'function') renderTcmModal();
+      if (typeof renderTransferCategorySummaryTable === 'function') renderTransferCategorySummaryTable();
+      if (showAlert) alert('✅ 전입생 이수조건 기본값이 복원되었습니다.');
+    }
+    window.resetTransferCategoriesToDefault = resetTransferCategoriesToDefault;
+
     function getTransferAuditConfig() {
       if (!MultiState.transferCreditAuditConfig || typeof MultiState.transferCreditAuditConfig !== 'object') {
         MultiState.transferCreditAuditConfig = {
@@ -7212,36 +7275,51 @@
       if (!cfg.mappings || typeof cfg.mappings !== 'object') cfg.mappings = {};
       if (!cfg.explicitlyUnmapped || typeof cfg.explicitlyUnmapped !== 'object') cfg.explicitlyUnmapped = {};
 
-      // 최초 1회: 전입생용 교과군이 비어 있으면 앞의 '교과군 설정' 항목들을 복사하되 국·영·수는 분리
-      if (cfg.categories.length === 0 && !cfg._initializedFromMain) {
-        const mainData = (typeof getStep3Data === 'function') ? getStep3Data() : null;
-        const mainCats = (mainData && Array.isArray(mainData.categories)) ? mainData.categories : [];
-        if (mainCats.length > 0) {
-          const expandedList = [];
-          mainCats.forEach(c => {
-            expandCategoryForTransfer(c).forEach(ec => {
-              if (!expandedList.some(x => x.name === ec.name)) {
-                expandedList.push(ec);
-              }
-            });
-          });
-          cfg.categories = expandedList;
-          cfg._initializedFromMain = true;
-        }
-      } else {
-        // 기존에 합쳐진 국·영·수 교과군이 남아 있는 경우에도 국어/영어/수학으로 분리 마이그레이션
-        splitCombinedKorEngMathInTransferConfig(cfg);
-      }
+      const defaultReqMap = {
+        '국어': 8, '수학': 8, '영어': 8, '국어/영어/수학': 0, '국어/수학/영어': 0,
+        '한국사1': 3, '한국사2': 3, '한국사': 6,
+        '사회': 6, '과학': 10, '체육': 10, '예술': 10,
+        '생활·교양·기술·가정·정보·제2외국어': 16
+      };
 
-      // 국어/수학/영어 통합 이수조건 항목이 없으면 자동 추가
-      if (cfg.categories.length > 0 && !cfg.categories.some(c => isCombinedKorEngMathExactName(c.name))) {
-        const engIdx = cfg.categories.findIndex(c => String(c.name || '').trim() === '영어');
-        const combinedObj = { id: 'tcat_kem_' + Date.now(), name: '국어/수학/영어', color: 'purple', requiredCredits: 0 };
-        if (engIdx >= 0) {
-          cfg.categories.splice(engIdx + 1, 0, combinedObj);
-        } else {
-          cfg.categories.push(combinedObj);
-        }
+      const existingReqMap = {};
+      cfg.categories.forEach(c => {
+        if (!c || !c.name) return;
+        const n = normalizeTransferCategoryDisplayName(c.name);
+        existingReqMap[n] = Number(c.requiredCredits ?? defaultReqMap[n] ?? 0);
+      });
+
+      // 교과군은 무조건 1단계에서 입력·설정한 값을 기준으로 동기화 (필수 학점은 전입생 탭 독립 유지)
+      const mainData = (typeof getStep3Data === 'function') ? getStep3Data() : null;
+      const mainCats = (mainData && Array.isArray(mainData.categories)) ? mainData.categories : [];
+
+      if (mainCats.length > 0) {
+        const syncedCats = [];
+        mainCats.forEach(mc => {
+          const mName = normalizeTransferCategoryDisplayName(mc.name);
+          if (mName === '한국사') {
+            ['한국사1', '한국사2'].forEach((hName, hIdx) => {
+              syncedCats.push({
+                id: `tcat_${mc.id}_h${hIdx + 1}`,
+                name: hName,
+                color: mc.color || 'rose',
+                requiredCredits: (existingReqMap[hName] !== undefined) ? existingReqMap[hName] : defaultReqMap[hName]
+              });
+            });
+          } else {
+            syncedCats.push({
+              id: mc.id,
+              name: mName,
+              color: mc.color || 'blue',
+              requiredCredits: (existingReqMap[mName] !== undefined) ? existingReqMap[mName] : (defaultReqMap[mName] ?? 0)
+            });
+          }
+        });
+        cfg.categories = syncedCats;
+        cfg._initializedFromMain = true;
+      } else if (cfg.categories.length === 0 && !cfg._initializedFromMain) {
+        cfg.categories = createDefaultTransferCategories();
+        cfg._initializedFromMain = true;
       }
       return cfg;
     }
@@ -7336,6 +7414,16 @@
       const cfg = getTransferAuditConfig();
       const tCats = cfg.categories || [];
       if (tCats.length === 0) return null;
+
+      // 0. 한국사1, 한국사2 개별 이수조건 항목이 등록되어 있는 경우 과목명 기준 우선 매칭
+      const rawSubj = String(subject).trim();
+      const cleanSubj = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(rawSubj) : rawSubj.replace(/[\(\[].*?[\)\]]/g, '').trim();
+      const normSubj = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanSubj) : cleanSubj.replace(/\s+/g, '');
+      const exactNameCat = tCats.find(tc => {
+        const tn = String(tc.name || '').replace(/\s+/g, '');
+        return tn === normSubj || tn === rawSubj.replace(/\s+/g, '');
+      });
+      if (exactNameCat) return exactNameCat.id;
 
       // 1단계(메인 교과군 설정)에서 설정한 과목 배정 값을 따름
       const mainData = (typeof getStep3Data === 'function') ? getStep3Data() : null;
@@ -7645,6 +7733,216 @@
       };
     }
 
+    function getStep1StudentCandidatesForTransfer() {
+      const candidateMap = new Map();
+      const acadData = (typeof getAcadData === 'function') ? getAcadData() : {};
+      const y = MultiState?.activeYear;
+      const currAY = MultiState?.activeAcademicYear || '2027학년도';
+      const dateList = (MultiState?.datesByAcademicYear && MultiState.datesByAcademicYear[currAY]) || MultiState?.yearsList || [];
+
+      const getLatestGradeBucket = (gLabel) => {
+        if (MultiState?.activeGrade === gLabel && AppState?.students?.length > 0) {
+          return { students: AppState.students, priorData: AppState.priorData };
+        }
+        if (acadData[y]?.[gLabel]?.students?.length > 0 || acadData[y]?.[gLabel]?.priorData?.students?.length > 0) {
+          return acadData[y][gLabel];
+        }
+        for (const d of dateList) {
+          if (acadData[d]?.[gLabel]?.students?.length > 0 || acadData[d]?.[gLabel]?.priorData?.students?.length > 0) {
+            return acadData[d][gLabel];
+          }
+        }
+        return null;
+      };
+
+      const addOrMergeStudent = (st, gradeLabel, priorStudents) => {
+        if (!st || !st.name) return;
+        const cNum = String(st.classNum || '1').replace(/[^0-9]/g, '') || '1';
+        const sNum = String(st.studentNum || '01').replace(/[^0-9]/g, '') || '01';
+        const sName = String(st.name).trim();
+        const key = `${gradeLabel}::${cNum}::${sNum}::${sName}`;
+
+        if (!candidateMap.has(key)) {
+          candidateMap.set(key, {
+            key,
+            grade: gradeLabel,
+            classNum: cNum,
+            studentNum: sNum,
+            studentIdStr: `${cNum}-${sNum.padStart(2, '0')}`,
+            name: sName,
+            subjects: [],
+            _seen: new Set()
+          });
+        }
+        const rec = candidateMap.get(key);
+
+        // 1) 교과학습발달상황(기이수 과목) 학점 수집
+        let priorSt = null;
+        if (Array.isArray(st.courseDetails) && st.courseDetails.length > 0) {
+          priorSt = st;
+        } else if (Array.isArray(priorStudents) && typeof findMatchingPriorStudent === 'function') {
+          priorSt = findMatchingPriorStudent(priorStudents, cNum, sNum, sName);
+        }
+        if (priorSt && Array.isArray(priorSt.courseDetails)) {
+          priorSt.courseDetails.forEach(cd => {
+            if (!cd || !cd.subject) return;
+            const cleanS = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(cd.subject) : cd.subject;
+            const semStr = cd.grade ? `${String(cd.grade).replace(/[^0-9]/g, '') || '1'}-${cd.semester || cd.uploadSem || 1}` : '1-1';
+            const dedupeKey = `${semStr}::${cleanS}`;
+            if (!rec._seen.has(dedupeKey)) {
+              rec._seen.add(dedupeKey);
+              const cr = parseFloat(cd.credit) || (typeof getStep3SubjectCredit === 'function' ? getStep3SubjectCredit(cleanS, cd.grade || gradeLabel) : 4);
+              rec.subjects.push({ subject: cleanS, credit: cr, sem: semStr });
+            }
+          });
+        }
+
+        // 2) 수강신청 조사 선택 과목 학점 수집
+        const addChoiceList = (arr, semTag) => {
+          if (!Array.isArray(arr)) return;
+          arr.forEach(subj => {
+            if (!subj) return;
+            const cleanS = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(subj) : subj;
+            const dedupeKey = `${semTag}::${cleanS}`;
+            if (!rec._seen.has(dedupeKey)) {
+              rec._seen.add(dedupeKey);
+              const cr = (typeof getStep3SubjectCredit === 'function') ? getStep3SubjectCredit(cleanS, gradeLabel) : 4;
+              rec.subjects.push({ subject: cleanS, credit: cr, sem: semTag });
+            }
+          });
+        };
+        addChoiceList(st.sem1, `${gradeLabel.replace(/[^0-9]/g, '') || '2'}-1`);
+        addChoiceList(st.sem2, `${gradeLabel.replace(/[^0-9]/g, '') || '2'}-2`);
+      };
+
+      ['2학년', '3학년'].forEach(gLabel => {
+        const bucket = getLatestGradeBucket(gLabel);
+        const priorList = bucket?.priorData?.students || (MultiState?.activeGrade === gLabel ? AppState?.priorData?.students : null) || [];
+        if (Array.isArray(bucket?.students)) {
+          bucket.students.forEach(st => addOrMergeStudent(st, gLabel, priorList));
+        }
+        if (Array.isArray(priorList)) {
+          priorList.forEach(st => addOrMergeStudent(st, gLabel, priorList));
+        }
+      });
+
+      return Array.from(candidateMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    }
+    window.getStep1StudentCandidatesForTransfer = getStep1StudentCandidatesForTransfer;
+
+    function getRegisteredTransferStudentKeys() {
+      if (!Array.isArray(MultiState.registeredTransferStudents)) {
+        MultiState.registeredTransferStudents = [];
+      }
+      return MultiState.registeredTransferStudents;
+    }
+
+    function onTransferStudentNameInput(query) {
+      const suggestEl = document.getElementById('caTransferStudentSuggestList');
+      if (!suggestEl) return;
+      const q = String(query || '').trim().toLowerCase();
+      if (!q) {
+        suggestEl.classList.add('hidden');
+        suggestEl.innerHTML = '';
+        return;
+      }
+
+      const candidates = getStep1StudentCandidatesForTransfer().filter(c => c.name.toLowerCase().includes(q));
+      if (candidates.length === 0) {
+        suggestEl.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">1단계에서 등록된 학생 중 일치하는 이름이 없습니다.</div>';
+        suggestEl.classList.remove('hidden');
+        return;
+      }
+
+      suggestEl.innerHTML = candidates.slice(0, 20).map(c => {
+        const totalCr = c.subjects.reduce((s, x) => s + Number(x.credit || 0), 0);
+        return `
+          <button type="button" onclick="window.selectTransferStudentCandidate('${encodeURIComponent(c.key)}')"
+                  class="w-full text-left px-3 py-2 hover:bg-amber-50 transition flex items-center justify-between gap-2 cursor-pointer">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-black text-slate-900">${escapeHtml(c.name)}</span>
+              <span class="text-[11px] font-bold text-slate-500">${escapeHtml(c.grade)} ${escapeHtml(c.studentIdStr)}</span>
+            </div>
+            <span class="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">${c.subjects.length}과목 · ${totalCr}학점</span>
+          </button>
+        `;
+      }).join('');
+      suggestEl.classList.remove('hidden');
+    }
+    window.onTransferStudentNameInput = onTransferStudentNameInput;
+
+    function selectTransferStudentCandidate(encodedKey) {
+      const key = decodeURIComponent(encodedKey);
+      const reg = getRegisteredTransferStudentKeys();
+      if (!reg.includes(key)) {
+        reg.push(key);
+        if (typeof saveAllState === 'function') saveAllState();
+      }
+      const inp = document.getElementById('caTransferStudentNameInput');
+      if (inp) inp.value = '';
+      const suggestEl = document.getElementById('caTransferStudentSuggestList');
+      if (suggestEl) suggestEl.classList.add('hidden');
+      renderTransferCategorySummaryTable();
+    }
+    window.selectTransferStudentCandidate = selectTransferStudentCandidate;
+
+    function registerTransferStudentFromInput() {
+      const inp = document.getElementById('caTransferStudentNameInput');
+      const q = String(inp?.value || '').trim().toLowerCase();
+      if (!q) {
+        alert('등록할 전입생 이름을 입력해주세요.');
+        return;
+      }
+      const candidates = getStep1StudentCandidatesForTransfer().filter(c => c.name.toLowerCase().includes(q));
+      if (candidates.length === 0) {
+        alert('1단계에서 등록된 학생 정보에서 해당 이름을 찾을 수 없습니다.');
+        return;
+      }
+      const exact = candidates.find(c => c.name.toLowerCase() === q) || candidates[0];
+      selectTransferStudentCandidate(encodeURIComponent(exact.key));
+    }
+    window.registerTransferStudentFromInput = registerTransferStudentFromInput;
+
+    function removeRegisteredTransferStudent(encodedKey) {
+      const key = decodeURIComponent(encodedKey);
+      const reg = getRegisteredTransferStudentKeys();
+      const idx = reg.indexOf(key);
+      if (idx !== -1) {
+        reg.splice(idx, 1);
+        if (typeof saveAllState === 'function') saveAllState();
+        renderTransferCategorySummaryTable();
+      }
+    }
+    window.removeRegisteredTransferStudent = removeRegisteredTransferStudent;
+
+    function clearRegisteredTransferStudents() {
+      MultiState.registeredTransferStudents = [];
+      if (typeof saveAllState === 'function') saveAllState();
+      renderTransferCategorySummaryTable();
+    }
+    window.clearRegisteredTransferStudents = clearRegisteredTransferStudents;
+
+    function renderRegisteredTransferStudentChips() {
+      const container = document.getElementById('caRegisteredTransferStudentsChips');
+      if (!container) return;
+      const regKeys = getRegisteredTransferStudentKeys();
+      if (regKeys.length === 0) {
+        container.innerHTML = '<span class="text-[11px] text-slate-400">등록된 전입생이 없습니다. 위 입력창에 이름을 입력해 전입생을 등록하세요.</span>';
+        return;
+      }
+      const candMap = new Map(getStep1StudentCandidatesForTransfer().map(c => [c.key, c]));
+      container.innerHTML = regKeys.map(k => {
+        const c = candMap.get(k);
+        const label = c ? `${c.name} (${c.grade} ${c.studentIdStr})` : k.split('::').pop();
+        return `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
+            <span>${escapeHtml(label)}</span>
+            <button type="button" onclick="window.removeRegisteredTransferStudent('${encodeURIComponent(k)}')" class="text-amber-700 hover:text-rose-700 font-black cursor-pointer">✕</button>
+          </span>
+        `;
+      }).join('');
+    }
+
     function renderTransferCategorySummaryTable(overrideList = null) {
       const cfg = getTransferAuditConfig();
       const cats = cfg.categories || [];
@@ -7653,6 +7951,8 @@
       const countBadge = document.getElementById('caTransferCategoryCountBadge');
       const reqBadgesEl = document.getElementById('caTransferRequiredBadges');
       const cardSummaryEl = document.getElementById('caTransferConfigSummary');
+
+      renderRegisteredTransferStudentChips();
 
       if (cardSummaryEl) {
         if (cats.length === 0) {
@@ -7675,7 +7975,18 @@
         }
       }
 
-      const list = Array.isArray(overrideList) ? overrideList : (window._creditAuditStudents || []);
+      let list = [];
+      if (Array.isArray(overrideList)) {
+        list = overrideList;
+      } else {
+        const regKeys = getRegisteredTransferStudentKeys();
+        if (regKeys.length > 0) {
+          const candMap = new Map(getStep1StudentCandidatesForTransfer().map(c => [c.key, c]));
+          list = regKeys.map(k => candMap.get(k)).filter(Boolean);
+        } else {
+          list = window._creditAuditStudents || [];
+        }
+      }
       if (countBadge) countBadge.textContent = `${list.length}명`;
 
       if (!tbody) return;
