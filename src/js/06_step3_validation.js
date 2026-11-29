@@ -7752,6 +7752,66 @@
     }
     window.renderTcmModal = renderTcmModal;
 
+    function getFutureDesignatedSubjectsForTransfer(studentGrade) {
+      const gNum = parseInt(String(studentGrade || '').replace(/[^0-9]/g, ''), 10);
+      let targetGradeNums = [];
+      if (gNum === 2) targetGradeNums = [2, 3];
+      else if (gNum === 3) targetGradeNums = [3];
+      else return [];
+
+      const list = [];
+      const seen = new Set();
+
+      const addDesignated = (subj, gradeVal, semVal, creditVal) => {
+        if (!subj) return;
+        const g = parseInt(String(gradeVal || '').replace(/[^0-9]/g, ''), 10);
+        if (!targetGradeNums.includes(g)) return;
+        const sem = parseInt(String(semVal || '1').replace(/[^0-9]/g, ''), 10) || 1;
+        const cleanS = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(subj) : String(subj).trim();
+        const normS = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanS) : cleanS.replace(/\s+/g, '');
+        const semKey = `${g}-${sem}`;
+        const dedupeKey = `${semKey}::${normS}`;
+        if (seen.has(dedupeKey)) return;
+        seen.add(dedupeKey);
+        const cr = parseFloat(creditVal) || (typeof getStep3SubjectCredit === 'function' ? getStep3SubjectCredit(cleanS, `${g}학년`) : 4);
+        list.push({
+          subject: cleanS,
+          credit: cr,
+          sem: semKey,
+          isFutureDesignated: true
+        });
+      };
+
+      // 1. NEIS 입학생 교육과정 편성표에서 학교지정 과목 추출
+      const activeYear = MultiState?.activeAcademicYear || '2027학년도';
+      const neisMap = MultiState?.neisCurriculumsByAcademicYear?.[activeYear] || {};
+      const neisSources = [];
+      if (AppState?.neisCurriculum?.subjects) neisSources.push(AppState.neisCurriculum);
+      Object.values(neisMap).forEach(nd => {
+        if (nd && Array.isArray(nd.subjects)) neisSources.push(nd);
+      });
+      neisSources.forEach(nd => {
+        (nd.subjects || []).forEach(s => {
+          if (!s || !s.subject) return;
+          if (s.type === '학교지정') {
+            addDesignated(s.subject, s.gradeStr || s.grade, s.semester, s.hours);
+          }
+        });
+      });
+
+      // 2. 본교 교육과정(getAllGradesCurriculum)에서 학교지정 과목 보완
+      if (typeof getAllGradesCurriculum === 'function') {
+        (getAllGradesCurriculum() || []).forEach(c => {
+          if (!c || !c.subject || c.status === '폐강') return;
+          if (c.category === '지정' || c.category === '학교지정') {
+            addDesignated(c.subject, c.grade, c.semester, c.hours);
+          }
+        });
+      }
+
+      return list;
+    }
+
     function computeStudentTransferCategoryBreakdown(st) {
       const cfg = getTransferAuditConfig();
       const cats = cfg.categories || [];
@@ -7771,7 +7831,29 @@
       const combinedKemCat = cats.find(c => isCombinedKorEngMathExactName(c.name));
       const kemSubCatIds = new Set(cats.filter(c => isKorOrEngOrMathCategoryName(c.name)).map(c => c.id));
 
-      const subjList = Array.isArray(st.subjects) ? st.subjects : [];
+      const rawList = Array.isArray(st.subjects) ? st.subjects : [];
+      const seenSemSubj = new Set();
+      const subjList = [];
+
+      rawList.forEach(item => {
+        if (!item || !item.subject) return;
+        const cleanS = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(item.subject) : item.subject;
+        const normS = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanS) : cleanS.replace(/\s+/g, '');
+        const semStr = String(item.sem || '');
+        seenSemSubj.add(`${semStr}::${normS}`);
+        subjList.push(item);
+      });
+
+      // 예비 2학년(2·3학년 지정과목), 예비 3학년(3학년 지정과목) 향후 이수 예정 지정과목 포함
+      const futureDesignated = getFutureDesignatedSubjectsForTransfer(st.grade);
+      futureDesignated.forEach(fd => {
+        const normS = (typeof normalizeSubject === 'function') ? normalizeSubject(fd.subject) : fd.subject.replace(/\s+/g, '');
+        if (!seenSemSubj.has(`${fd.sem}::${normS}`)) {
+          seenSemSubj.add(`${fd.sem}::${normS}`);
+          subjList.push(fd);
+        }
+      });
+
       subjList.forEach(item => {
         if (!item || !item.subject) return;
         const cr = Number(item.credit || 0);
@@ -7779,7 +7861,8 @@
         const entry = {
           subject: item.subject,
           credit: cr,
-          sem: item.sem || ''
+          sem: item.sem || '',
+          isFutureDesignated: !!item.isFutureDesignated
         };
         if (catId && byCat[catId]) {
           byCat[catId].totalCredits += cr;
@@ -8108,7 +8191,9 @@
               ${bd.catSummaries.map(cs => {
                 const col = STEP3_COLOR_SCHEMES[cs.category.color] || STEP3_COLOR_SCHEMES.blue;
                 const subjText = cs.subjects.length > 0
-                  ? cs.subjects.map(s => `<span class="inline-block px-1.5 py-0.2 bg-white border border-slate-200 rounded text-[10px] font-semibold text-slate-700">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')
+                  ? cs.subjects.map(s => s.isFutureDesignated
+                    ? `<span class="inline-block px-1.5 py-0.2 bg-sky-50 border border-sky-300 rounded text-[10px] font-bold text-sky-900" title="향후 이수 예정 학교지정 과목 (${escapeHtml(s.sem)})">${escapeHtml(s.subject)}(${s.credit}·예정)</span>`
+                    : `<span class="inline-block px-1.5 py-0.2 bg-white border border-slate-200 rounded text-[10px] font-semibold text-slate-700">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')
                   : '<span class="text-[10px] text-slate-400 italic">수강 과목 없음</span>';
 
                 const reqText = cs.requiredCredits > 0 ? ` / ${cs.requiredCredits}학점` : '';
@@ -8137,7 +8222,9 @@
           ? `<div class="space-y-1">
                <div class="text-[10px] font-bold text-slate-500">총 ${bd.unmapped.totalCredits}학점 (${bd.unmapped.subjects.length}과목)</div>
                <div class="flex flex-wrap gap-1">
-                 ${bd.unmapped.subjects.map(s => `<span class="inline-block px-1.5 py-0.2 bg-slate-100 border border-slate-200 rounded text-[10px] text-slate-600">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')}
+                 ${bd.unmapped.subjects.map(s => s.isFutureDesignated
+                   ? `<span class="inline-block px-1.5 py-0.2 bg-sky-50 border border-sky-300 rounded text-[10px] font-bold text-sky-900" title="향후 이수 예정 학교지정 과목 (${escapeHtml(s.sem)})">${escapeHtml(s.subject)}(${s.credit}·예정)</span>`
+                   : `<span class="inline-block px-1.5 py-0.2 bg-slate-100 border border-slate-200 rounded text-[10px] text-slate-600">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')}
                </div>
              </div>`
           : '<span class="text-[10px] text-slate-400">-</span>';
