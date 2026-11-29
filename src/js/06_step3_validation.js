@@ -2489,7 +2489,7 @@
       const tabsContainer = document.getElementById('scmCategoryTabsContainer');
       if (tabsContainer) {
         if (categories.length === 0) {
-          tabsContainer.innerHTML = '<span class="text-xs text-slate-400 p-1">등록된 교과군이 없습니다. [⚡ 표준 교과군 자동 생성] 또는 [+ 교과군 추가]를 클릭하세요.</span>';
+          tabsContainer.innerHTML = '<span class="text-xs text-slate-400 p-1">등록된 교과군이 없습니다. [+ 교과군 추가]를 클릭하세요.</span>';
         } else {
           tabsContainer.innerHTML = categories.map(cat => {
             const isSel = cat.id === window._scmActiveCategoryId;
@@ -5464,6 +5464,69 @@
       if (typeof renderAllGradesCurriculumTable === 'function') renderAllGradesCurriculumTable();
     }
     window.deleteStep3Category = deleteStep3Category;
+
+    function assignSubjectsByMasterData() {
+      const sData = getStep3Data();
+      const categories = sData.categories || [];
+      if (categories.length === 0) {
+        alert('먼저 교과군을 등록해주세요.');
+        return;
+      }
+
+      if (!sData.mappings) sData.mappings = {};
+      if (!sData.explicitlyUnmapped) sData.explicitlyUnmapped = {};
+
+      applyDefault2022ElectiveMappings(sData);
+
+      // 현재 교육과정/업로드 과목 중 기준 데이터(2022 마스터 및 한국사 등)에 해당하는 과목 배정
+      const subjects = getAllCurriculumSubjectsForStep3();
+      const histCat = categories.find(c => String(c.name || '').includes('한국사'));
+      let assignedCount = 0;
+
+      subjects.forEach(cs => {
+        const key = `${cs.grade}::${cs.subject}`;
+        const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(cs.subject) : cs.subject;
+        const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+
+        if (sData.explicitlyUnmapped[key] || sData.explicitlyUnmapped[cs.subject] || sData.explicitlyUnmapped[norm]) {
+          return;
+        }
+
+        let targetCatId = null;
+        const pdfGroup = getDefault2022GroupForSubject(clean);
+        if (pdfGroup) {
+          const matched = categories.find(c => {
+            const cName = String(c.name || '').trim();
+            if (isCombinedKorEngMathExactName(cName)) return false;
+            if (pdfGroup === '국어') return cName === '국어' || cName.includes('국어');
+            if (pdfGroup === '수학') return cName === '수학' || cName.includes('수학');
+            if (pdfGroup === '영어') return cName === '영어' || cName.includes('영어');
+            if (pdfGroup === '사회') return cName.includes('사회');
+            if (pdfGroup === '과학') return cName.includes('과학');
+            if (pdfGroup === '체육') return cName.includes('체육');
+            if (pdfGroup === '예술') return cName.includes('예술');
+            return cName.includes(pdfGroup) || cName.includes('생활') || cName.includes('교양') || cName.includes('기술') || cName.includes('정보') || cName.includes('제2외국어');
+          });
+          if (matched) targetCatId = matched.id;
+        } else if (histCat && /^한국사/.test(clean)) {
+          targetCatId = histCat.id;
+        }
+
+        if (targetCatId && sData.mappings[key] !== targetCatId) {
+          sData.mappings[key] = targetCatId;
+          sData.mappings[cs.subject] = targetCatId;
+          assignedCount++;
+        }
+      });
+
+      saveStep3Data(sData);
+      renderStep3CategoryList();
+      renderStep3SubjectMappingTable();
+      if (typeof renderScmModal === 'function') renderScmModal();
+      if (typeof renderAllGradesCurriculumTable === 'function') renderAllGradesCurriculumTable();
+      alert(`📚 기준 데이터(2022 개정 교육과정 마스터)에 따라 교과군별 과목 배정이 완료되었습니다. (신규/갱신 ${assignedCount}건)`);
+    }
+    window.assignSubjectsByMasterData = assignSubjectsByMasterData;
 
     function generateDefaultStep3Categories() {
       const sData = getStep3Data();
