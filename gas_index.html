@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_21:17)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_21:19)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -21012,7 +21012,8 @@ function createSangjiCourseSelectionForm() {
     }
 
     function isCombinedKorEngMathExactName(name) {
-      return String(name || '').replace(/\s+/g, '') === '국어/수학/영어';
+      const n = String(name || '').replace(/\s+/g, '');
+      return n === '국어/수학/영어' || n === '국어/영어/수학';
     }
 
     function isKorOrEngOrMathCategoryName(name) {
@@ -21029,10 +21030,10 @@ function createSangjiCourseSelectionForm() {
           color: 'blue',
           targetGrade: '전체',
           targetSemester: 'all',
-          ruleType: 'min',
-          minCredits: 4,
+          ruleType: 'none',
+          minCredits: 0,
           maxCredits: 0,
-          minCount: 1,
+          minCount: 0,
           maxCount: 0,
           exactCount: 0
         },
@@ -21040,32 +21041,6 @@ function createSangjiCourseSelectionForm() {
           id: 'cat_math_' + (now + 10),
           name: '수학',
           color: 'cyan',
-          targetGrade: '전체',
-          targetSemester: 'all',
-          ruleType: 'min',
-          minCredits: 4,
-          maxCredits: 0,
-          minCount: 1,
-          maxCount: 0,
-          exactCount: 0
-        },
-        {
-          id: 'cat_eng_' + (now + 20),
-          name: '영어',
-          color: 'indigo',
-          targetGrade: '전체',
-          targetSemester: 'all',
-          ruleType: 'min',
-          minCredits: 4,
-          maxCredits: 0,
-          minCount: 1,
-          maxCount: 0,
-          exactCount: 0
-        },
-        {
-          id: 'cat_kor_math_eng_' + (now + 30),
-          name: '국어/수학/영어',
-          color: 'purple',
           targetGrade: '전체',
           targetSemester: 'all',
           ruleType: 'none',
@@ -21076,15 +21051,41 @@ function createSangjiCourseSelectionForm() {
           exactCount: 0
         },
         {
+          id: 'cat_eng_' + (now + 20),
+          name: '영어',
+          color: 'indigo',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'none',
+          minCredits: 0,
+          maxCredits: 0,
+          minCount: 0,
+          maxCount: 0,
+          exactCount: 0
+        },
+        {
+          id: 'cat_kor_math_eng_' + (now + 30),
+          name: '국어/영어/수학',
+          color: 'purple',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'max',
+          minCredits: 0,
+          maxCredits: 7,
+          minCount: 0,
+          maxCount: 7,
+          exactCount: 0
+        },
+        {
           id: 'cat_inquiry_soc_' + (now + 1),
           name: '사회',
           color: 'amber',
           targetGrade: '전체',
           targetSemester: 'all',
-          ruleType: 'min',
-          minCredits: 4,
+          ruleType: 'none',
+          minCredits: 0,
           maxCredits: 0,
-          minCount: 1,
+          minCount: 0,
           maxCount: 0,
           exactCount: 0
         },
@@ -21094,41 +21095,54 @@ function createSangjiCourseSelectionForm() {
           color: 'emerald',
           targetGrade: '전체',
           targetSemester: 'all',
-          ruleType: 'min',
-          minCredits: 4,
+          ruleType: 'none',
+          minCredits: 0,
           maxCredits: 0,
-          minCount: 1,
+          minCount: 0,
           maxCount: 0,
           exactCount: 0
         },
         {
-          id: 'cat_art_pe_' + (now + 3),
-          name: '체육·예술',
+          id: 'cat_pe_' + (now + 3),
+          name: '체육',
+          color: 'teal',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'none',
+          minCredits: 0,
+          maxCredits: 0,
+          minCount: 0,
+          maxCount: 0,
+          exactCount: 0
+        },
+        {
+          id: 'cat_art_' + (now + 4),
+          name: '예술',
           color: 'purple',
           targetGrade: '전체',
           targetSemester: 'all',
           ruleType: 'min',
-          minCredits: 4,
+          minCredits: 1,
           maxCredits: 0,
           minCount: 1,
           maxCount: 0,
           exactCount: 0
         },
         {
-          id: 'cat_life_' + (now + 4),
+          id: 'cat_life_' + (now + 5),
           name: '생활·교양·기술·가정·정보·제2외국어',
           color: 'cyan',
           targetGrade: '전체',
           targetSemester: 'all',
           ruleType: 'min',
-          minCredits: 4,
+          minCredits: 3,
           maxCredits: 0,
-          minCount: 1,
+          minCount: 3,
           maxCount: 0,
           exactCount: 0
         },
         {
-          id: 'cat_history_' + (now + 5),
+          id: 'cat_history_' + (now + 6),
           name: '한국사',
           color: 'rose',
           targetGrade: '전체',
@@ -21385,9 +21399,9 @@ function createSangjiCourseSelectionForm() {
 
       const cats = data.categories;
       const findTargetCat = (groupName) => {
-        if (groupName === '국어') return cats.find(c => c.name === '국어' || c.name.includes('국어'));
-        if (groupName === '수학') return cats.find(c => c.name === '수학' || c.name.includes('수학'));
-        if (groupName === '영어') return cats.find(c => c.name === '영어' || c.name.includes('영어'));
+        if (groupName === '국어') return cats.find(c => !isCombinedKorEngMathExactName(c.name) && (c.name === '국어' || c.name.includes('국어')));
+        if (groupName === '수학') return cats.find(c => !isCombinedKorEngMathExactName(c.name) && (c.name === '수학' || c.name.includes('수학')));
+        if (groupName === '영어') return cats.find(c => !isCombinedKorEngMathExactName(c.name) && (c.name === '영어' || c.name.includes('영어')));
         if (groupName === '사회') return cats.find(c => c.name.includes('사회'));
         if (groupName === '과학') return cats.find(c => c.name.includes('과학'));
         if (groupName === '체육') return cats.find(c => c.name.includes('체육'));
@@ -21595,6 +21609,7 @@ function createSangjiCourseSelectionForm() {
       if (pdfGroup) {
         const matchedCat = categories.find(c => {
           const cName = String(c.name || '').trim();
+          if (isCombinedKorEngMathExactName(cName)) return false;
           if (pdfGroup === '국어') return cName === '국어' || cName.includes('국어');
           if (pdfGroup === '수학') return cName === '수학' || cName.includes('수학');
           if (pdfGroup === '영어') return cName === '영어' || cName.includes('영어');
@@ -25888,7 +25903,7 @@ function createSangjiCourseSelectionForm() {
     function generateDefaultStep3Categories() {
       const sData = getStep3Data();
       if (sData.categories && sData.categories.length > 0) {
-        if (!confirm('기존 교과군 목록이 있습니다. 표준 교과군(국어, 수학, 영어, 국어/수학/영어, 사회, 과학, 체육·예술, 생활·교양·기술·가정·정보·제2외국어, 한국사)을 추가/업데이트하시겠습니까?')) return;
+        if (!confirm('기존 교과군 목록이 있습니다. 표준 교과군(국어, 수학, 영어, 국어/영어/수학, 사회, 과학, 체육, 예술, 생활·교양·기술·가정·정보·제2외국어, 한국사)을 추가/업데이트하시겠습니까?')) return;
       }
 
       // 1. 기존 명칭 마이그레이션 ('생활·교양' -> '생활·교양·기술·가정·정보·제2외국어', '탐구 (사회)' -> '사회', '탐구 (과학)' -> '과학')
@@ -25921,7 +25936,7 @@ function createSangjiCourseSelectionForm() {
       renderStep3SubjectMappingTable();
       if (typeof renderScmModal === 'function') renderScmModal();
       if (typeof renderAllGradesCurriculumTable === 'function') renderAllGradesCurriculumTable();
-      alert('✅ 표준 교과군(국어, 수학, 영어, 국어/수학/영어, 사회, 과학, 체육·예술, 생활·교양·기술·가정·정보·제2외국어, 한국사)이 즉시 생성 및 배정되었습니다!');
+      alert('✅ 표준 교과군(국어, 수학, 영어, 국어/영어/수학, 사회, 과학, 체육, 예술, 생활·교양·기술·가정·정보·제2외국어, 한국사)이 즉시 생성 및 배정되었습니다!');
     }
     window.generateDefaultStep3Categories = generateDefaultStep3Categories;
 
@@ -28278,15 +28293,15 @@ function createSangjiCourseSelectionForm() {
         const engIdx = _scsDraftCategories.findIndex(c => String(c.name || '').trim() === '영어');
         const combinedObj = {
           id: 'cat_kor_math_eng_' + Date.now(),
-          name: '국어/수학/영어',
+          name: '국어/영어/수학',
           color: 'purple',
           targetGrade: '전체',
           targetSemester: 'all',
-          ruleType: 'none',
+          ruleType: 'max',
           minCredits: 0,
-          maxCredits: 0,
+          maxCredits: 7,
           minCount: 0,
-          maxCount: 0,
+          maxCount: 7,
           exactCount: 0
         };
         if (engIdx >= 0) {
@@ -28497,7 +28512,7 @@ function createSangjiCourseSelectionForm() {
           </div>
 
           <div class="bg-purple-50/60 border border-purple-200 rounded-2xl p-4 space-y-3">
-            <div class="text-xs font-black text-purple-950">선택 개수(학점) 제한 조건</div>
+            <div class="text-xs font-black text-purple-950">선택 개수 제한 조건</div>
             <div class="flex flex-wrap items-center gap-3">
               <select id="scsDetailRuleType" onchange="window.updateScsDetailPreview()" class="px-3 py-2 text-xs font-black bg-white border border-purple-300 rounded-xl text-purple-900 outline-none focus:ring-2 focus:ring-purple-400">
                 <option value="min" ${ruleType === 'min' ? 'selected' : ''}>최소 이상</option>
@@ -28509,17 +28524,17 @@ function createSangjiCourseSelectionForm() {
 
               <div id="scsDetailMinWrap" class="flex items-center gap-1.5 ${(ruleType === 'min' || ruleType === 'range') ? '' : 'hidden'}">
                 <input type="number" id="scsDetailMin" min="0" max="50" value="${minVal}" oninput="window.updateScsDetailPreview()" class="w-20 px-2.5 py-2 text-center text-xs font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
-                <span class="text-xs font-bold text-slate-600">개(학점) 이상</span>
+                <span class="text-xs font-bold text-slate-600">개 이상</span>
               </div>
 
               <div id="scsDetailMaxWrap" class="flex items-center gap-1.5 ${(ruleType === 'max' || ruleType === 'range') ? '' : 'hidden'}">
                 <input type="number" id="scsDetailMax" min="0" max="50" value="${maxVal}" oninput="window.updateScsDetailPreview()" class="w-20 px-2.5 py-2 text-center text-xs font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
-                <span class="text-xs font-bold text-slate-600">개(학점) 이하</span>
+                <span class="text-xs font-bold text-slate-600">개 이하</span>
               </div>
 
               <div id="scsDetailExactWrap" class="flex items-center gap-1.5 ${ruleType === 'exact' ? '' : 'hidden'}">
                 <input type="number" id="scsDetailExact" min="0" max="50" value="${exactVal}" oninput="window.updateScsDetailPreview()" class="w-20 px-2.5 py-2 text-center text-xs font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
-                <span class="text-xs font-bold text-slate-600">개(학점) 일치</span>
+                <span class="text-xs font-bold text-slate-600">개 일치</span>
               </div>
             </div>
           </div>
