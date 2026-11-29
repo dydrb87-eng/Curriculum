@@ -27,7 +27,7 @@
       }
 
       MultiState.yearsList = [...MultiState.datesByAcademicYear[targetAcadYear]];
-      const targetDate = MultiState.yearsList[0];
+      const targetDate = MultiState.yearsList[MultiState.yearsList.length - 1];
 
       // 5. 대상 학년도의 첫 번째 날짜 컨텍스트로 전환 (shouldSave=false: 이미 1단계에서 저장 완료됨)
       switchAcademicContext(targetDate, MultiState.activeGrade, false);
@@ -400,7 +400,7 @@ function renderYearGradeNav() {
         MultiState.yearsList = [...MultiState.datesByAcademicYear[MultiState.activeAcademicYear]];
       }
       if (!MultiState.activeYear) {
-        MultiState.activeYear = MultiState.yearsList[0];
+        MultiState.activeYear = MultiState.yearsList[MultiState.yearsList.length - 1];
       }
       if (!MultiState.activeGrade) {
         MultiState.activeGrade = '2학년';
@@ -466,12 +466,13 @@ function renderYearGradeNav() {
         console.error('Error rendering academicYearGroupTabs:', err0);
       }
 
-      // 1. Render Reference Date Tabs (하위 기준 날짜)
+      // 1. Render Reference Date Dropdown (하위 기준 날짜)
       try {
         if (yearContainer) {
-          yearContainer.innerHTML = MultiState.yearsList.map(y => {
+          const acadData = (typeof getAcadData === 'function') ? getAcadData() : {};
+          const esc = (v) => (typeof escapeHtml === 'function') ? escapeHtml(v) : String(v);
+          const optionsHtml = MultiState.yearsList.map(y => {
             const isActive = y === MultiState.activeYear;
-            const acadData = (typeof getAcadData === 'function') ? getAcadData() : {};
             const yData = acadData[y] || {};
             let totalStudents = 0;
             ['2학년', '3학년'].forEach(g => {
@@ -479,56 +480,38 @@ function renderYearGradeNav() {
                 totalStudents += yData[g].students.length;
               }
             });
-
             const revInfo = parseDateRevisionInfo(y);
-            const revBadge = getRevisionBadgeHtml(revInfo.tag, isActive);
             const displayTitle = revInfo.cleanDate || y;
-
-            return `
-              <div class="inline-flex items-center rounded-lg transition-all select-none h-[26px] ${
-                isActive 
-                  ? 'bg-blue-600 text-white shadow-xs font-bold ring-2 ring-blue-400/40' 
-                  : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs font-medium'
-              }"
-              draggable="true"
-              data-year="${(typeof escapeHtml === 'function') ? escapeHtml(y) : y}"
-              style="cursor: grab;"
-              title="드래그하여 탭 순서를 변경할 수 있습니다">
-                <span class="pl-2 pr-0.5 text-xs select-none opacity-40 hover:opacity-100 cursor-grab" title="드래그하여 순서 변경">⋮⋮</span>
-                <button type="button" 
-                        draggable="false"
-                        onclick="window.switchAcademicContext('${y}', '${MultiState.activeGrade}')"
-                        class="px-2 py-0.5 text-xs flex items-center gap-1.5 focus:outline-hidden cursor-pointer"
-                        title="${y} 작업으로 전환">
-                  ${revBadge}
-                  <span>${displayTitle}</span>
-                  <span class="text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    isActive ? 'bg-white text-blue-700 shadow-2xs' : 'bg-slate-100 text-slate-500'
-                  }">
-                    ${totalStudents}명
-                  </span>
-                </button>
-                
-                <button type="button" 
-                        draggable="false"
-                        onclick="window.handleEditAcademicYear('${y}', event)"
-                        class="px-1 py-1 text-[11px] opacity-70 hover:opacity-100 ${isActive ? 'hover:text-amber-200' : 'hover:text-blue-600'} transition cursor-pointer"
-                        title="${y} 이름 수정">
-                  ✏️
-                </button>
-
-                ${MultiState.yearsList.length > 1 ? `
-                  <button type="button" 
-                          draggable="false"
-                          onclick="window.handleDeleteAcademicYear('${y}', event)"
-                          class="pr-2 pl-0.5 py-1 text-xs opacity-60 hover:opacity-100 ${isActive ? 'hover:text-rose-200' : 'hover:text-rose-600'} transition cursor-pointer"
-                          title="${y} 및 해당 데이터 삭제">
-                    ✕
-                  </button>
-                ` : ''}
-              </div>
-            `;
+            const tagPrefix = revInfo.tag ? `[${revInfo.tag}] ` : '';
+            return `<option value="${esc(y)}" ${isActive ? 'selected' : ''}>${esc(tagPrefix + displayTitle)} (${totalStudents}명)</option>`;
           }).join('');
+
+          const activeY = MultiState.activeYear || MultiState.yearsList[MultiState.yearsList.length - 1] || '';
+          const escapedActiveY = activeY.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+          yearContainer.innerHTML = `
+            <div class="inline-flex items-center gap-1">
+              <select id="academicYearSelect"
+                      onchange="window.switchAcademicContext(this.value, MultiState.activeGrade)"
+                      class="h-[28px] px-2.5 py-0.5 text-xs font-bold rounded-lg bg-blue-50 text-blue-900 border border-blue-300 shadow-2xs outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer max-w-[220px]">
+                ${optionsHtml}
+              </select>
+              <button type="button"
+                      onclick="window.handleEditAcademicYear('${escapedActiveY}', event)"
+                      class="px-1.5 py-1 text-[11px] text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg border border-transparent hover:border-blue-200 transition cursor-pointer h-[28px]"
+                      title="${esc(activeY)} 이름 수정">
+                ✏️
+              </button>
+              ${MultiState.yearsList.length > 1 ? `
+                <button type="button"
+                        onclick="window.handleDeleteAcademicYear('${escapedActiveY}', event)"
+                        class="px-1.5 py-1 text-xs text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-transparent hover:border-rose-200 transition cursor-pointer h-[28px]"
+                        title="${esc(activeY)} 및 해당 데이터 삭제">
+                  ✕
+                </button>
+              ` : ''}
+            </div>
+          `;
         }
       } catch (err1) {
         console.error('Error rendering academicYearTabs:', err1);
@@ -941,7 +924,7 @@ window.renderYearGradeNav = renderYearGradeNav;
       }
 
       if (MultiState.activeYear === year) {
-        MultiState.activeYear = MultiState.yearsList[0] || '2027';
+        MultiState.activeYear = MultiState.yearsList[MultiState.yearsList.length - 1] || '2027';
       }
 
       switchAcademicContext(MultiState.activeYear, MultiState.activeGrade, false);
@@ -1043,13 +1026,9 @@ window.renderYearGradeNav = renderYearGradeNav;
         }
       });
 
-      // 4. yearsList 및 activeYear 설정
+      // 4. yearsList 및 activeYear 설정 (가장 나중에 만든 탭을 기본 선택)
       MultiState.yearsList = [...(MultiState.datesByAcademicYear[curAY] || ['2027.10.11.'])];
-      if (externalData.activeYear && MultiState.yearsList.includes(externalData.activeYear)) {
-        MultiState.activeYear = externalData.activeYear;
-      } else {
-        MultiState.activeYear = MultiState.yearsList[0] || '2027.10.11.';
-      }
+      MultiState.activeYear = MultiState.yearsList[MultiState.yearsList.length - 1] || '2027.10.11.';
 
       // 5. activeGrade 설정 (기본은 '2학년', 만약 3학년 데이터만 있고 2학년 데이터가 없다면 3학년으로 설정)
       const curDateData = (MultiState.data[curAY] && MultiState.data[curAY][MultiState.activeYear]) || {};
