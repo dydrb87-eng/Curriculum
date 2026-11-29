@@ -7991,7 +7991,15 @@
         addChoiceList(st.sem2, `${gradeLabel.replace(/[^0-9]/g, '') || '2'}-2`);
       };
 
-      const targetGrades = (targetGrade === '2학년' || targetGrade === '3학년') ? [targetGrade] : ['2학년', '3학년'];
+      let targetGrades = (targetGrade === '2학년' || targetGrade === '3학년') ? [targetGrade] : ['2학년', '3학년'];
+      if (keysSet && keysSet.size > 0) {
+        const keyGrades = new Set();
+        keysSet.forEach(k => {
+          const g = String(k).split('::')[0];
+          if (g === '2학년' || g === '3학년') keyGrades.add(g);
+        });
+        if (keyGrades.size > 0) targetGrades = Array.from(keyGrades);
+      }
       targetGrades.forEach(gLabel => {
         const bucket = getLatestGradeBucket(gLabel);
         const priorList = bucket?.priorData?.students || (MultiState?.activeGrade === gLabel ? AppState?.priorData?.students : null) || [];
@@ -8014,9 +8022,65 @@
       return MultiState.registeredTransferStudents;
     }
 
+    function searchStep1StudentRosterOnly(nameQuery) {
+      const q = String(nameQuery || '').trim().toLowerCase();
+      if (!q) return [];
+      const rosterMap = new Map();
+      const acadData = (typeof getAcadData === 'function') ? getAcadData() : {};
+      const y = MultiState?.activeYear;
+      const currAY = MultiState?.activeAcademicYear || '2027학년도';
+      const dateList = (MultiState?.datesByAcademicYear && MultiState.datesByAcademicYear[currAY]) || MultiState?.yearsList || [];
+
+      const getLatestGradeBucket = (gLabel) => {
+        if (MultiState?.activeGrade === gLabel && AppState?.students?.length > 0) {
+          return { students: AppState.students, priorData: AppState.priorData };
+        }
+        if (acadData[y]?.[gLabel]?.students?.length > 0 || acadData[y]?.[gLabel]?.priorData?.students?.length > 0) {
+          return acadData[y][gLabel];
+        }
+        for (const d of dateList) {
+          if (acadData[d]?.[gLabel]?.students?.length > 0 || acadData[d]?.[gLabel]?.priorData?.students?.length > 0) {
+            return acadData[d][gLabel];
+          }
+        }
+        return null;
+      };
+
+      const collectNameOnly = (arr, gLabel) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(st => {
+          if (!st || !st.name) return;
+          const sName = String(st.name).trim();
+          if (!sName.toLowerCase().includes(q)) return;
+          const cNum = String(st.classNum || '1').replace(/[^0-9]/g, '') || '1';
+          const sNum = String(st.studentNum || '01').replace(/[^0-9]/g, '') || '01';
+          const key = `${gLabel}::${cNum}::${sNum}::${sName}`;
+          if (!rosterMap.has(key)) {
+            rosterMap.set(key, {
+              key,
+              grade: gLabel,
+              classNum: cNum,
+              studentNum: sNum,
+              studentIdStr: `${cNum}-${sNum.padStart(2, '0')}`,
+              name: sName
+            });
+          }
+        });
+      };
+
+      ['2학년', '3학년'].forEach(gLabel => {
+        const bucket = getLatestGradeBucket(gLabel);
+        collectNameOnly(bucket?.students, gLabel);
+        collectNameOnly(bucket?.priorData?.students, gLabel);
+        if (MultiState?.activeGrade === gLabel && AppState?.priorData?.students) {
+          collectNameOnly(AppState.priorData.students, gLabel);
+        }
+      });
+
+      return Array.from(rosterMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    }
+
     function searchTransferStudentCandidates() {
-      const gradeEl = document.getElementById('caTransferStudentGradeSelect');
-      const selectedGrade = gradeEl ? gradeEl.value : 'all';
       const inp = document.getElementById('caTransferStudentNameInput');
       const suggestEl = document.getElementById('caTransferStudentSuggestList');
       if (!suggestEl) return;
@@ -8026,23 +8090,22 @@
         return;
       }
 
-      const candidates = getStep1StudentCandidatesForTransfer({ grade: selectedGrade, nameQuery: q });
+      // 명단에서만 초고속 검색 (과목/학점 분석은 [적용] 시 실행)
+      const candidates = searchStep1StudentRosterOnly(q);
       if (candidates.length === 0) {
-        suggestEl.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">1단계에서 등록된 학생 중 일치하는 이름이 없습니다.</div>';
+        suggestEl.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">1단계 명단에서 일치하는 이름이 없습니다.</div>';
         suggestEl.classList.remove('hidden');
         return;
       }
 
       const regKeys = new Set(getRegisteredTransferStudentKeys());
-      suggestEl.innerHTML = candidates.slice(0, 20).map(c => {
-        const totalCr = c.subjects.reduce((s, x) => s + Number(x.credit || 0), 0);
+      suggestEl.innerHTML = candidates.slice(0, 30).map(c => {
         const isReg = regKeys.has(c.key);
         return `
           <div class="px-3 py-2 hover:bg-amber-50/70 transition flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <span class="text-xs font-black text-slate-900">${escapeHtml(c.name)}</span>
               <span class="text-[11px] font-bold text-slate-500">${escapeHtml(c.grade)} ${escapeHtml(c.studentIdStr)}</span>
-              <span class="text-[10px] font-bold text-slate-400">(${c.subjects.length}과목 · ${totalCr}학점)</span>
             </div>
             ${isReg
               ? '<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-black shrink-0">✓ 등록됨</span>'
@@ -8066,24 +8129,25 @@
       if (inp) inp.value = '';
       const suggestEl = document.getElementById('caTransferStudentSuggestList');
       if (suggestEl) suggestEl.classList.add('hidden');
-      renderTransferCategorySummaryTable();
+      renderRegisteredTransferStudentChips();
     }
     window.selectTransferStudentCandidate = selectTransferStudentCandidate;
 
+    function applyTransferStudentAnalysis() {
+      const regKeys = getRegisteredTransferStudentKeys();
+      if (regKeys.length === 0) {
+        alert('먼저 이름을 조회하여 전입생을 등록한 뒤 [적용]을 눌러주세요.');
+        return;
+      }
+      // 등록된 전입생의 학년·반·번호·이름만 타깃팅하여 분석 작업 실시
+      const candMap = new Map(getStep1StudentCandidatesForTransfer({ keysSet: new Set(regKeys) }).map(c => [c.key, c]));
+      window._appliedTransferAnalysisList = regKeys.map(k => candMap.get(k)).filter(Boolean);
+      renderTransferCategorySummaryTable(window._appliedTransferAnalysisList);
+    }
+    window.applyTransferStudentAnalysis = applyTransferStudentAnalysis;
+
     function registerTransferStudentFromInput() {
-      const inp = document.getElementById('caTransferStudentNameInput');
-      const q = String(inp?.value || '').trim().toLowerCase();
-      if (!q) {
-        alert('등록할 전입생 이름을 입력해주세요.');
-        return;
-      }
-      const candidates = getStep1StudentCandidatesForTransfer().filter(c => c.name.toLowerCase().includes(q));
-      if (candidates.length === 0) {
-        alert('1단계에서 등록된 학생 정보에서 해당 이름을 찾을 수 없습니다.');
-        return;
-      }
-      const exact = candidates.find(c => c.name.toLowerCase() === q) || candidates[0];
-      selectTransferStudentCandidate(encodeURIComponent(exact.key));
+      searchTransferStudentCandidates();
     }
     window.registerTransferStudentFromInput = registerTransferStudentFromInput;
 
@@ -8093,16 +8157,20 @@
       const idx = reg.indexOf(key);
       if (idx !== -1) {
         reg.splice(idx, 1);
+        if (Array.isArray(window._appliedTransferAnalysisList)) {
+          window._appliedTransferAnalysisList = window._appliedTransferAnalysisList.filter(s => s.key !== key);
+        }
         if (typeof saveAllState === 'function') saveAllState();
-        renderTransferCategorySummaryTable();
+        renderTransferCategorySummaryTable(window._appliedTransferAnalysisList || []);
       }
     }
     window.removeRegisteredTransferStudent = removeRegisteredTransferStudent;
 
     function clearRegisteredTransferStudents() {
       MultiState.registeredTransferStudents = [];
+      window._appliedTransferAnalysisList = [];
       if (typeof saveAllState === 'function') saveAllState();
-      renderTransferCategorySummaryTable();
+      renderTransferCategorySummaryTable([]);
     }
     window.clearRegisteredTransferStudents = clearRegisteredTransferStudents;
 
@@ -8111,13 +8179,16 @@
       if (!container) return;
       const regKeys = getRegisteredTransferStudentKeys();
       if (regKeys.length === 0) {
-        container.innerHTML = '<span class="text-[11px] text-slate-400">등록된 전입생이 없습니다. 위 입력창에 이름을 입력해 전입생을 등록하세요.</span>';
+        container.innerHTML = '<span class="text-[11px] text-slate-400">등록된 전입생이 없습니다. 이름 조회 후 [등록] → [적용]을 누르세요.</span>';
         return;
       }
-      const candMap = new Map(getStep1StudentCandidatesForTransfer({ keysSet: new Set(regKeys) }).map(c => [c.key, c]));
       container.innerHTML = regKeys.map(k => {
-        const c = candMap.get(k);
-        const label = c ? `${c.name} (${c.grade} ${c.studentIdStr})` : k.split('::').pop();
+        const parts = String(k).split('::');
+        const gLabel = parts[0] || '';
+        const cNum = parts[1] || '';
+        const sNum = (parts[2] || '').padStart(2, '0');
+        const name = parts[3] || k;
+        const label = gLabel ? `${name} (${gLabel} ${cNum}-${sNum})` : name;
         return `
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
             <span>${escapeHtml(label)}</span>
@@ -8162,14 +8233,10 @@
       let list = [];
       if (Array.isArray(overrideList)) {
         list = overrideList;
+      } else if (Array.isArray(window._appliedTransferAnalysisList) && window._appliedTransferAnalysisList.length > 0) {
+        list = window._appliedTransferAnalysisList;
       } else {
-        const regKeys = getRegisteredTransferStudentKeys();
-        if (regKeys.length > 0) {
-          const candMap = new Map(getStep1StudentCandidatesForTransfer({ keysSet: new Set(regKeys) }).map(c => [c.key, c]));
-          list = regKeys.map(k => candMap.get(k)).filter(Boolean);
-        } else {
-          list = window._creditAuditStudents || [];
-        }
+        list = window._creditAuditStudents || [];
       }
       if (countBadge) countBadge.textContent = `${list.length}명`;
 
