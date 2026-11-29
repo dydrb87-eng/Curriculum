@@ -124,6 +124,49 @@
       if (!data.explicitlyUnmapped || typeof data.explicitlyUnmapped !== 'object') data.explicitlyUnmapped = {};
       if (!data.excludedSubjects || typeof data.excludedSubjects !== 'object') data.excludedSubjects = {};
       if (!data.studentCategoryExceptions || typeof data.studentCategoryExceptions !== 'object') data.studentCategoryExceptions = {};
+
+      // 웹 자체 기본 교과군 등록 (비어 있고 아직 기본 등록 전이면 자동 세팅)
+      if (data.categories.length === 0 && !data._defaultsLoaded && typeof createDefaultStep3Categories === 'function') {
+        data.categories = createDefaultStep3Categories();
+        data._defaultsLoaded = true;
+      }
+
+      // 2022 개정 192개 선택과목 기본 교과군 매핑 자동 적용 (최초 1회)
+      if (!data._master2022Applied && data.categories.length > 0 && typeof applyDefault2022ElectiveMappings === 'function') {
+        applyDefault2022ElectiveMappings(data);
+        data._master2022Applied = true;
+      }
+
+      // 기존에 '기초 (국·영·수)' / '국영수' 합쳐진 교과군이 남아 있는 경우 국어, 수학, 영어로 자동 분리 마이그레이션
+      const combinedIdx = data.categories.findIndex(c => {
+        if (!c || !c.name) return false;
+        const n = String(c.name).replace(/\s+/g, '');
+        return (/국/.test(n) && /영/.test(n)) || (/국/.test(n) && /수/.test(n)) || (/영/.test(n) && /수/.test(n)) || n === '기초';
+      });
+      if (combinedIdx !== -1) {
+        const oldCat = data.categories[combinedIdx];
+        const baseId = oldCat.id || ('cat_' + Date.now());
+        const korCat = { id: `${baseId}_kor`, name: '국어', color: 'blue', targetGrade: oldCat.targetGrade || '전체', targetSemester: oldCat.targetSemester || 'all', ruleType: 'min', minCredits: 4, maxCredits: 0, minCount: 1, maxCount: 0, exactCount: 0 };
+        const mathCat = { id: `${baseId}_math`, name: '수학', color: 'cyan', targetGrade: oldCat.targetGrade || '전체', targetSemester: oldCat.targetSemester || 'all', ruleType: 'min', minCredits: 4, maxCredits: 0, minCount: 1, maxCount: 0, exactCount: 0 };
+        const engCat = { id: `${baseId}_eng`, name: '영어', color: 'indigo', targetGrade: oldCat.targetGrade || '전체', targetSemester: oldCat.targetSemester || 'all', ruleType: 'min', minCredits: 4, maxCredits: 0, minCount: 1, maxCount: 0, exactCount: 0 };
+
+        const toInsert = [];
+        if (!data.categories.some(c => c.name === '국어')) toInsert.push(korCat);
+        if (!data.categories.some(c => c.name === '수학')) toInsert.push(mathCat);
+        if (!data.categories.some(c => c.name === '영어')) toInsert.push(engCat);
+        data.categories.splice(combinedIdx, 1, ...toInsert);
+
+        // 기존 합쳐진 ID에 배정된 과목들을 국어/수학/영어 키워드로 자동 분배
+        Object.keys(data.mappings).forEach(k => {
+          if (data.mappings[k] === oldCat.id) {
+            if (/영어|영미/.test(k)) data.mappings[k] = (data.categories.find(c => c.name === '영어') || engCat).id;
+            else if (/수학|미적분|확률|통계|기하|대수/.test(k)) data.mappings[k] = (data.categories.find(c => c.name === '수학') || mathCat).id;
+            else if (/국어|문학|독서|화법|작문|언어|매체|고전/.test(k)) data.mappings[k] = (data.categories.find(c => c.name === '국어') || korCat).id;
+            else delete data.mappings[k];
+          }
+        });
+      }
+
       return data;
     }
 
@@ -479,16 +522,42 @@
       const now = Date.now();
       return [
         {
-          id: 'cat_basic_' + now,
-          name: '기초 (국·영·수)',
+          id: 'cat_kor_' + now,
+          name: '국어',
           color: 'blue',
           targetGrade: '전체',
           targetSemester: 'all',
-          ruleType: 'max',
-          minCredits: 0,
-          maxCredits: 24,
-          minCount: 0,
-          maxCount: 6,
+          ruleType: 'min',
+          minCredits: 4,
+          maxCredits: 0,
+          minCount: 1,
+          maxCount: 0,
+          exactCount: 0
+        },
+        {
+          id: 'cat_math_' + (now + 10),
+          name: '수학',
+          color: 'cyan',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'min',
+          minCredits: 4,
+          maxCredits: 0,
+          minCount: 1,
+          maxCount: 0,
+          exactCount: 0
+        },
+        {
+          id: 'cat_eng_' + (now + 20),
+          name: '영어',
+          color: 'indigo',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'min',
+          minCredits: 4,
+          maxCredits: 0,
+          minCount: 1,
+          maxCount: 0,
           exactCount: 0
         },
         {
@@ -557,6 +626,259 @@
           exactCount: 0
         }
       ];
+    }
+
+    // 2022 개정 교육과정 고교 선택과목 전체 목록 (192개 과목 기본 마스터 데이터)
+    const DEFAULT_2022_ELECTIVE_MASTER = [
+      // 국어 (9)
+      { group: '국어', subject: '화법과 언어', subjectType: '일반 선택' },
+      { group: '국어', subject: '독서와 작문', subjectType: '일반 선택' },
+      { group: '국어', subject: '문학', subjectType: '일반 선택' },
+      { group: '국어', subject: '주제 탐구 독서', subjectType: '진로 선택' },
+      { group: '국어', subject: '문학과 영상', subjectType: '진로 선택' },
+      { group: '국어', subject: '직무 의사소통', subjectType: '진로 선택' },
+      { group: '국어', subject: '독서 토론과 글쓰기', subjectType: '융합 선택' },
+      { group: '국어', subject: '매체 의사소통', subjectType: '융합 선택' },
+      { group: '국어', subject: '언어생활 탐구', subjectType: '융합 선택' },
+
+      // 수학 (18)
+      { group: '수학', subject: '기본수학1', subjectType: '공통대체' },
+      { group: '수학', subject: '기본수학2', subjectType: '공통대체' },
+      { group: '수학', subject: '대수', subjectType: '일반 선택' },
+      { group: '수학', subject: '미적분Ⅰ', subjectType: '일반 선택' },
+      { group: '수학', subject: '확률과 통계', subjectType: '일반 선택' },
+      { group: '수학', subject: '기하', subjectType: '진로 선택' },
+      { group: '수학', subject: '미적분Ⅱ', subjectType: '진로 선택' },
+      { group: '수학', subject: '경제 수학', subjectType: '진로 선택' },
+      { group: '수학', subject: '인공지능 수학', subjectType: '진로 선택' },
+      { group: '수학', subject: '직무 수학', subjectType: '진로 선택' },
+      { group: '수학', subject: '수학과 문화', subjectType: '융합 선택' },
+      { group: '수학', subject: '실용 통계', subjectType: '융합 선택' },
+      { group: '수학', subject: '수학과제 탐구', subjectType: '융합 선택' },
+      { group: '수학', subject: '전문 수학', subjectType: '진로 선택' },
+      { group: '수학', subject: '이산 수학', subjectType: '진로 선택' },
+      { group: '수학', subject: '고급 기하', subjectType: '진로 선택' },
+      { group: '수학', subject: '고급 대수', subjectType: '진로 선택' },
+      { group: '수학', subject: '고급 미적분', subjectType: '진로 선택' },
+
+      // 영어 (21)
+      { group: '영어', subject: '기본영어1', subjectType: '공통대체' },
+      { group: '영어', subject: '기본영어2', subjectType: '공통대체' },
+      { group: '영어', subject: '영어Ⅰ', subjectType: '일반 선택' },
+      { group: '영어', subject: '영어Ⅱ', subjectType: '일반 선택' },
+      { group: '영어', subject: '영어 독해와 작문', subjectType: '일반 선택' },
+      { group: '영어', subject: '영미 문학 읽기', subjectType: '진로 선택' },
+      { group: '영어', subject: '영어 발표와 토론', subjectType: '진로 선택' },
+      { group: '영어', subject: '심화 영어', subjectType: '진로 선택' },
+      { group: '영어', subject: '심화 영어 독해와 작문', subjectType: '진로 선택' },
+      { group: '영어', subject: '직무 영어', subjectType: '진로 선택' },
+      { group: '영어', subject: '실생활 영어 회화', subjectType: '융합 선택' },
+      { group: '영어', subject: '미디어 영어', subjectType: '융합 선택' },
+      { group: '영어', subject: '세계 문화와 영어', subjectType: '융합 선택' },
+      { group: '영어', subject: '심화 영어 회화Ⅰ', subjectType: '진로 선택' },
+      { group: '영어', subject: '심화 영어 회화Ⅱ', subjectType: '진로 선택' },
+      { group: '영어', subject: '심화 영어Ⅰ', subjectType: '진로 선택' },
+      { group: '영어', subject: '심화 영어Ⅱ', subjectType: '진로 선택' },
+      { group: '영어', subject: '심화 영어 독해Ⅰ', subjectType: '진로 선택' },
+      { group: '영어', subject: '심화 영어 독해Ⅱ', subjectType: '진로 선택' },
+      { group: '영어', subject: '심화 영어 작문Ⅰ', subjectType: '진로 선택' },
+      { group: '영어', subject: '심화 영어 작문Ⅱ', subjectType: '진로 선택' },
+
+      // 사회 (30)
+      { group: '사회', subject: '세계시민과 지리', subjectType: '일반 선택' },
+      { group: '사회', subject: '세계사', subjectType: '일반 선택' },
+      { group: '사회', subject: '사회와 문화', subjectType: '일반 선택' },
+      { group: '사회', subject: '현대사회와 윤리', subjectType: '일반 선택' },
+      { group: '사회', subject: '한국지리 탐구', subjectType: '진로 선택' },
+      { group: '사회', subject: '도시의 미래 탐구', subjectType: '진로 선택' },
+      { group: '사회', subject: '동아시아 역사 기행', subjectType: '진로 선택' },
+      { group: '사회', subject: '정치', subjectType: '진로 선택' },
+      { group: '사회', subject: '법과 사회', subjectType: '진로 선택' },
+      { group: '사회', subject: '경제', subjectType: '진로 선택' },
+      { group: '사회', subject: '윤리와 사상', subjectType: '진로 선택' },
+      { group: '사회', subject: '인문학과 윤리', subjectType: '진로 선택' },
+      { group: '사회', subject: '국제 관계의 이해', subjectType: '진로 선택' },
+      { group: '사회', subject: '여행지리', subjectType: '융합 선택' },
+      { group: '사회', subject: '역사로 탐구하는 현대 세계', subjectType: '융합 선택' },
+      { group: '사회', subject: '사회문제 탐구', subjectType: '융합 선택' },
+      { group: '사회', subject: '금융과 경제생활', subjectType: '융합 선택' },
+      { group: '사회', subject: '윤리문제 탐구', subjectType: '융합 선택' },
+      { group: '사회', subject: '기후변화와 지속가능한 세계', subjectType: '융합 선택' },
+      { group: '사회', subject: '국제 정치', subjectType: '진로 선택' },
+      { group: '사회', subject: '국제 경제', subjectType: '진로 선택' },
+      { group: '사회', subject: '국제법', subjectType: '진로 선택' },
+      { group: '사회', subject: '비교 문화', subjectType: '진로 선택' },
+      { group: '사회', subject: '한국 사회의 이해', subjectType: '진로 선택' },
+      { group: '사회', subject: '현대 세계의 변화', subjectType: '진로 선택' },
+      { group: '사회', subject: '지역 이해', subjectType: '진로 선택' },
+      { group: '사회', subject: '국제 관계와 국제 기구', subjectType: '진로 선택' },
+      { group: '사회', subject: '세계 문제와 미래 사회', subjectType: '진로 선택' },
+      { group: '사회', subject: '사회 탐구 방법', subjectType: '진로 선택' },
+      { group: '사회', subject: '사회과제 연구', subjectType: '진로 선택' },
+
+      // 과학 (24)
+      { group: '과학', subject: '물리학', subjectType: '일반 선택' },
+      { group: '과학', subject: '화학', subjectType: '일반 선택' },
+      { group: '과학', subject: '생명과학', subjectType: '일반 선택' },
+      { group: '과학', subject: '지구과학', subjectType: '일반 선택' },
+      { group: '과학', subject: '역학과 에너지', subjectType: '진로 선택' },
+      { group: '과학', subject: '전자기와 양자', subjectType: '진로 선택' },
+      { group: '과학', subject: '물질과 에너지', subjectType: '진로 선택' },
+      { group: '과학', subject: '화학 반응의 세계', subjectType: '진로 선택' },
+      { group: '과학', subject: '세포와 물질대사', subjectType: '진로 선택' },
+      { group: '과학', subject: '생물의 유전', subjectType: '진로 선택' },
+      { group: '과학', subject: '지구시스템과학', subjectType: '진로 선택' },
+      { group: '과학', subject: '행성우주과학', subjectType: '진로 선택' },
+      { group: '과학', subject: '과학의 역사와 문화', subjectType: '융합 선택' },
+      { group: '과학', subject: '기후변화와 환경생태', subjectType: '융합 선택' },
+      { group: '과학', subject: '융합과학 탐구', subjectType: '융합 선택' },
+      { group: '과학', subject: '고급 물리학', subjectType: '진로 선택' },
+      { group: '과학', subject: '고급 화학', subjectType: '진로 선택' },
+      { group: '과학', subject: '고급 생명과학', subjectType: '진로 선택' },
+      { group: '과학', subject: '고급 지구과학', subjectType: '진로 선택' },
+      { group: '과학', subject: '과학과제 연구', subjectType: '진로 선택' },
+      { group: '과학', subject: '물리학 실험', subjectType: '융합 선택' },
+      { group: '과학', subject: '화학 실험', subjectType: '융합 선택' },
+      { group: '과학', subject: '생명과학 실험', subjectType: '융합 선택' },
+      { group: '과학', subject: '지구과학 실험', subjectType: '융합 선택' },
+
+      // 체육 (13)
+      { group: '체육', subject: '체육1', subjectType: '일반 선택' },
+      { group: '체육', subject: '체육2', subjectType: '일반 선택' },
+      { group: '체육', subject: '운동과 건강', subjectType: '진로 선택' },
+      { group: '체육', subject: '스포츠 문화', subjectType: '진로 선택' },
+      { group: '체육', subject: '스포츠 과학', subjectType: '진로 선택' },
+      { group: '체육', subject: '스포츠 생활1', subjectType: '융합 선택' },
+      { group: '체육', subject: '스포츠 생활2', subjectType: '융합 선택' },
+      { group: '체육', subject: '스포츠 개론', subjectType: '진로 선택' },
+      { group: '체육', subject: '기초 체육 전공 실기', subjectType: '진로 선택' },
+      { group: '체육', subject: '심화 체육 전공 실기', subjectType: '진로 선택' },
+      { group: '체육', subject: '스포츠 경기 체력', subjectType: '진로 선택' },
+      { group: '체육', subject: '스포츠 경기 분석', subjectType: '진로 선택' },
+      { group: '체육', subject: '스포츠 교육', subjectType: '융합 선택' },
+
+      // 예술 (20)
+      { group: '예술', subject: '음악', subjectType: '일반 선택' },
+      { group: '예술', subject: '미술', subjectType: '일반 선택' },
+      { group: '예술', subject: '연극', subjectType: '일반 선택' },
+      { group: '예술', subject: '음악 연주와 창작', subjectType: '진로 선택' },
+      { group: '예술', subject: '음악 감상과 비평', subjectType: '진로 선택' },
+      { group: '예술', subject: '미술 창작', subjectType: '진로 선택' },
+      { group: '예술', subject: '미술 감상과 비평', subjectType: '진로 선택' },
+      { group: '예술', subject: '음악과 미디어', subjectType: '융합 선택' },
+      { group: '예술', subject: '미술과 매체', subjectType: '융합 선택' },
+      { group: '예술', subject: '음악 이론', subjectType: '진로 선택' },
+      { group: '예술', subject: '음악 전공 실기', subjectType: '진로 선택' },
+      { group: '예술', subject: '미술 이론', subjectType: '진로 선택' },
+      { group: '예술', subject: '미술 전공 실기', subjectType: '진로 선택' },
+      { group: '예술', subject: '문예 창작의 이해', subjectType: '진로 선택' },
+      { group: '예술', subject: '문장론', subjectType: '진로 선택' },
+      { group: '예술', subject: '문학 감상과 비평', subjectType: '진로 선택' },
+      { group: '예술', subject: '시 창작', subjectType: '진로 선택' },
+      { group: '예술', subject: '소설 창작', subjectType: '진로 선택' },
+      { group: '예술', subject: '극 창작', subjectType: '진로 선택' },
+      { group: '예술', subject: '문학과 매체', subjectType: '융합 선택' },
+
+      // 기술·가정 (7)
+      { group: '기술·가정', subject: '기술·가정', subjectType: '일반 선택' },
+      { group: '기술·가정', subject: '로봇과 공학세계', subjectType: '진로 선택' },
+      { group: '기술·가정', subject: '생활과학 탐구', subjectType: '진로 선택' },
+      { group: '기술·가정', subject: '창의 공학 설계', subjectType: '융합 선택' },
+      { group: '기술·가정', subject: '지식 재산 일반', subjectType: '융합 선택' },
+      { group: '기술·가정', subject: '생애 설계와 자립', subjectType: '융합 선택' },
+      { group: '기술·가정', subject: '아동발달과 부모', subjectType: '융합 선택' },
+
+      // 정보 (5)
+      { group: '정보', subject: '정보', subjectType: '일반 선택' },
+      { group: '정보', subject: '인공지능 기초', subjectType: '진로 선택' },
+      { group: '정보', subject: '데이터 과학', subjectType: '진로 선택' },
+      { group: '정보', subject: '소프트웨어와 생활', subjectType: '융합 선택' },
+      { group: '정보', subject: '정보과학', subjectType: '진로 선택' },
+
+      // 제2외국어 (32)
+      { group: '제2외국어', subject: '독일어', subjectType: '일반 선택' },
+      { group: '제2외국어', subject: '독일어 회화', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '심화 독일어', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '독일어권 문화', subjectType: '융합 선택' },
+      { group: '제2외국어', subject: '프랑스어', subjectType: '일반 선택' },
+      { group: '제2외국어', subject: '프랑스어 회화', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '심화 프랑스어', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '프랑스어권 문화', subjectType: '융합 선택' },
+      { group: '제2외국어', subject: '스페인어', subjectType: '일반 선택' },
+      { group: '제2외국어', subject: '스페인어 회화', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '심화 스페인어', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '스페인어권 문화', subjectType: '융합 선택' },
+      { group: '제2외국어', subject: '중국어', subjectType: '일반 선택' },
+      { group: '제2외국어', subject: '중국어 회화', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '심화 중국어', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '중국 문화', subjectType: '융합 선택' },
+      { group: '제2외국어', subject: '일본어', subjectType: '일반 선택' },
+      { group: '제2외국어', subject: '일본어 회화', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '심화 일본어', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '일본 문화', subjectType: '융합 선택' },
+      { group: '제2외국어', subject: '러시아어', subjectType: '일반 선택' },
+      { group: '제2외국어', subject: '러시아어 회화', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '심화 러시아어', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '러시아 문화', subjectType: '융합 선택' },
+      { group: '제2외국어', subject: '아랍어', subjectType: '일반 선택' },
+      { group: '제2외국어', subject: '아랍어 회화', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '심화 아랍어', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '아랍 문화', subjectType: '융합 선택' },
+      { group: '제2외국어', subject: '베트남어', subjectType: '일반 선택' },
+      { group: '제2외국어', subject: '베트남어 회화', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '심화 베트남어', subjectType: '진로 선택' },
+      { group: '제2외국어', subject: '베트남 문화', subjectType: '융합 선택' },
+
+      // 한문 (3)
+      { group: '한문', subject: '한문', subjectType: '일반 선택' },
+      { group: '한문', subject: '한문 고전 읽기', subjectType: '진로 선택' },
+      { group: '한문', subject: '언어생활과 한자', subjectType: '융합 선택' },
+
+      // 교양 (10)
+      { group: '교양', subject: '진로와 직업', subjectType: '일반 선택' },
+      { group: '교양', subject: '생태와 환경', subjectType: '일반 선택' },
+      { group: '교양', subject: '인간과 철학', subjectType: '진로 선택' },
+      { group: '교양', subject: '논리와 사고', subjectType: '진로 선택' },
+      { group: '교양', subject: '인간과 심리', subjectType: '진로 선택' },
+      { group: '교양', subject: '교육의 이해', subjectType: '진로 선택' },
+      { group: '교양', subject: '삶과 종교', subjectType: '진로 선택' },
+      { group: '교양', subject: '보건', subjectType: '진로 선택' },
+      { group: '교양', subject: '인간과 경제활동', subjectType: '융합 선택' },
+      { group: '교양', subject: '논술', subjectType: '융합 선택' }
+    ];
+
+    function applyDefault2022ElectiveMappings(data) {
+      if (!data || !Array.isArray(data.categories) || data.categories.length === 0) return;
+      if (!data.mappings) data.mappings = {};
+      if (!data.explicitlyUnmapped) data.explicitlyUnmapped = {};
+
+      const cats = data.categories;
+      const findTargetCat = (groupName) => {
+        if (groupName === '국어') return cats.find(c => c.name === '국어' || c.name.includes('국어'));
+        if (groupName === '수학') return cats.find(c => c.name === '수학' || c.name.includes('수학'));
+        if (groupName === '영어') return cats.find(c => c.name === '영어' || c.name.includes('영어'));
+        if (groupName === '사회') return cats.find(c => c.name.includes('사회'));
+        if (groupName === '과학') return cats.find(c => c.name.includes('과학'));
+        if (groupName === '체육') return cats.find(c => c.name.includes('체육'));
+        if (groupName === '예술') return cats.find(c => c.name.includes('예술'));
+        // 기술·가정, 정보, 제2외국어, 한문, 교양
+        return cats.find(c => c.name.includes(groupName))
+          || cats.find(c => c.name.includes('생활') || c.name.includes('교양') || c.name.includes('기술') || c.name.includes('정보') || c.name.includes('제2외국어'));
+      };
+
+      DEFAULT_2022_ELECTIVE_MASTER.forEach(item => {
+        const subj = item.subject;
+        const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(subj) : subj.replace(/\s+/g, '');
+        // 사용자가 명시적으로 제외한 과목이거나 이미 배정된 과목이면 건드리지 않음
+        if (data.explicitlyUnmapped[subj] || data.explicitlyUnmapped[norm]) return;
+        if (data.mappings[subj] || data.mappings[norm]) return;
+
+        const targetCat = findTargetCat(item.group);
+        if (targetCat) {
+          data.mappings[subj] = targetCat.id;
+          data.mappings[norm] = targetCat.id;
+        }
+      });
     }
 
     function formatStep3RuleDesc(cat) {
@@ -1158,10 +1480,34 @@
         (st.sem2 || []).forEach(s => addSubjFromSurvey(s, 2));
       });
 
+      // 5) 2022 개정 교육과정 192개 선택과목 기본 마스터 데이터 중 아직 풀에 없는 과목 추가
+      if (typeof DEFAULT_2022_ELECTIVE_MASTER !== 'undefined' && Array.isArray(DEFAULT_2022_ELECTIVE_MASTER)) {
+        const existingBaseSet = new Set(
+          Array.from(map.values()).map(item => (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(item.subject) : (item.subject || '').trim())
+        );
+        DEFAULT_2022_ELECTIVE_MASTER.forEach((m, idx) => {
+          const cleanM = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(m.subject) : m.subject.trim();
+          if (!cleanM || existingBaseSet.has(cleanM)) return;
+          existingBaseSet.add(cleanM);
+          map.set(`master2022::${m.subject}::${idx}`, {
+            id: `master2022_${idx}`,
+            grade: '선택과목',
+            semester: '-',
+            subject: m.subject,
+            category: '선택',
+            subjectType: m.subjectType || '일반 선택',
+            hours: 4,
+            teacher: '2022교육과정',
+            status: '기본등록',
+            source: 'master2022'
+          });
+        });
+      }
+
       return Array.from(map.values()).sort((a, b) => {
         if (a.source !== b.source) return a.source === 'curriculum' ? -1 : (a.source === 'neisCurriculum' ? 0 : 1);
         if (a.grade !== b.grade) return a.grade.localeCompare(b.grade);
-        if (a.semester !== b.semester) return a.semester - b.semester;
+        if (String(a.semester) !== String(b.semester)) return String(a.semester).localeCompare(String(b.semester));
         return (a.subject || '').localeCompare(b.subject || '', 'ko');
       });
     }
@@ -2722,11 +3068,6 @@
         // 구분 === '선택'인 과목만 포함 (개설/폐강 여부 상관없이 전부 포함)
         const electives = curriculum.filter(c => c && c.subject && String(c.category || '').trim() === '선택');
 
-        if (electives.length === 0) {
-          alert('편제표에 등록된 선택과목 데이터가 없습니다. 먼저 기초데이터(편제표)를 업로드하거나 선택과목을 등록해주세요.');
-          return;
-        }
-
         const acadYearStr = MultiState?.activeAcademicYear || '2027학년도';
         const sData = (typeof getStep3Data === 'function') ? getStep3Data() : { categories: [] };
         const allCategories = Array.isArray(sData.categories) ? sData.categories : [];
@@ -3025,6 +3366,47 @@
           const sheetName = `${gradeStr}_1,2학기_교과군별편제표`.substring(0, 31);
           XLSX.utils.book_append_sheet(wb, ws, sheetName);
         });
+
+        // 전체 등록 교과군별 선택과목 마스터 배정표 시트 추가 (편제표 미등록 시에도 항상 다운로드 가능)
+        const allPool = (typeof getAllCurriculumSubjectsForStep3 === 'function') ? getAllCurriculumSubjectsForStep3() : [];
+        const masterRows = [
+          [`[${acadYearStr}] 교과군별 선택과목 배정 현황 (2022 개정 기본 + 학교 개설 과목)`],
+          [`출력일시: ${new Date().toLocaleString()} | 총 등록 교과군: ${allCategories.length}개`],
+          [],
+          ['순번', '교과군', '과목명', '과목구분', '학년/학기', '교과군 이수조건', '출처']
+        ];
+        const seenMasterSubj = new Set();
+        let mIdx = 1;
+        // 교과군 순서대로 정렬하여 깔끔하게 정리
+        const sortedForExport = [...allPool].filter(item => {
+          const cleanS = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(item.subject) : String(item.subject || '').trim();
+          if (!cleanS || seenMasterSubj.has(cleanS)) return false;
+          seenMasterSubj.add(cleanS);
+          return true;
+        }).sort((a, b) => {
+          const ca = (typeof getSubjectCategory === 'function') ? (allCategories.find(c => c.id === getSubjectCategory(a.subject, a.grade))?.name || '미지정') : '미지정';
+          const cb = (typeof getSubjectCategory === 'function') ? (allCategories.find(c => c.id === getSubjectCategory(b.subject, b.grade))?.name || '미지정') : '미지정';
+          if (ca !== cb) return ca.localeCompare(cb, 'ko');
+          return String(a.subject || '').localeCompare(String(b.subject || ''), 'ko');
+        });
+
+        sortedForExport.forEach(item => {
+          const catId = (typeof getSubjectCategory === 'function') ? getSubjectCategory(item.subject, item.grade) : null;
+          const catObj = catId ? allCategories.find(c => c.id === catId) : null;
+          const srcLabel = item.source === 'curriculum' ? '전체시수종합' : (item.source === 'neisCurriculum' ? '편성표' : (item.source === 'master2022' ? '2022기본목록' : '기타'));
+          masterRows.push([
+            mIdx++,
+            catObj ? catObj.name : '미지정',
+            item.subject,
+            item.subjectType || '-',
+            item.grade === '선택과목' ? '선택과목' : `${item.grade} ${item.semester}학기`,
+            catObj ? formatStep3RuleDesc(catObj) : '-',
+            srcLabel
+          ]);
+        });
+        const wsMaster = XLSX.utils.aoa_to_sheet(masterRows);
+        wsMaster['!cols'] = [{ wch: 7 }, { wch: 24 }, { wch: 26 }, { wch: 14 }, { wch: 16 }, { wch: 26 }, { wch: 14 }];
+        XLSX.utils.book_append_sheet(wb, wsMaster, '교과군별_선택과목_전체목록');
 
         const fileName = buildExportFileName('교과군별 선택과목 편제표', 'xlsx');
         window.saveExcelFile(wb, fileName);
@@ -7791,3 +8173,143 @@
       return XLSX.utils.aoa_to_sheet(rows);
     }
     window.buildTransferCategoryExcelSheet = buildTransferCategoryExcelSheet;
+
+    // =========================================================================
+    // [전용 모달] 교과군별 이수조건 설정 (상세 설정) 컨트롤러
+    // =========================================================================
+
+    function openStep3ConditionSettingsModal() {
+      const modal = document.getElementById('step3ConditionSettingsModal');
+      if (!modal) return;
+      renderStep3ConditionSettingsModal();
+      modal.classList.remove('hidden');
+    }
+    window.openStep3ConditionSettingsModal = openStep3ConditionSettingsModal;
+
+    function closeStep3ConditionSettingsModal() {
+      const modal = document.getElementById('step3ConditionSettingsModal');
+      if (modal) modal.classList.add('hidden');
+    }
+    window.closeStep3ConditionSettingsModal = closeStep3ConditionSettingsModal;
+
+    function onScsRuleTypeChange(idx, ruleType) {
+      const minWrap = document.getElementById(`scsMinWrap_${idx}`);
+      const maxWrap = document.getElementById(`scsMaxWrap_${idx}`);
+      const exactWrap = document.getElementById(`scsExactWrap_${idx}`);
+      if (minWrap) minWrap.classList.toggle('hidden', ruleType !== 'min' && ruleType !== 'range');
+      if (maxWrap) maxWrap.classList.toggle('hidden', ruleType !== 'max' && ruleType !== 'range');
+      if (exactWrap) exactWrap.classList.toggle('hidden', ruleType !== 'exact');
+    }
+    window.onScsRuleTypeChange = onScsRuleTypeChange;
+
+    function renderStep3ConditionSettingsModal() {
+      const sData = getStep3Data();
+      const cats = sData.categories || [];
+      const badge = document.getElementById('scsCategoryCountBadge');
+      if (badge) badge.textContent = `${cats.length}개 교과군`;
+
+      const container = document.getElementById('scsConditionsContainer');
+      if (!container) return;
+
+      if (cats.length === 0) {
+        container.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs font-medium bg-white rounded-2xl border border-dashed border-slate-200">등록된 교과군이 없습니다. 상단의 [+ 새 교과군 추가] 버튼을 눌러 교과군을 추가해주세요.</div>';
+        return;
+      }
+
+      container.innerHTML = cats.map((cat, idx) => {
+        const col = STEP3_COLOR_SCHEMES[cat.color] || STEP3_COLOR_SCHEMES.blue;
+        const ruleType = cat.ruleType || 'min';
+        const minVal = cat.minCount ?? cat.minCredits ?? 1;
+        const maxVal = cat.maxCount ?? cat.maxCredits ?? 4;
+        const exactVal = cat.exactCount ?? cat.exactCredits ?? 2;
+
+        return `
+          <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-[180px]">
+              <span class="w-3 h-3 rounded-full shrink-0 ${col.dot}"></span>
+              <div>
+                <div class="text-sm font-black text-slate-900">${escapeHtml(cat.name)}</div>
+                <div class="text-[11px] text-slate-500 font-medium">${formatStep3RuleDesc(cat)}</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select id="scsGrade_${idx}" class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-purple-400">
+                <option value="전체" ${(!cat.targetGrade || cat.targetGrade === '전체') ? 'selected' : ''}>2·3학년 전체</option>
+                <option value="2학년" ${cat.targetGrade === '2학년' ? 'selected' : ''}>2학년만</option>
+                <option value="3학년" ${cat.targetGrade === '3학년' ? 'selected' : ''}>3학년만</option>
+              </select>
+
+              <select id="scsSem_${idx}" class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-purple-400">
+                <option value="all" ${(!cat.targetSemester || cat.targetSemester === 'all') ? 'selected' : ''}>연간 (1+2학기)</option>
+                <option value="1" ${cat.targetSemester === '1' ? 'selected' : ''}>1학기만</option>
+                <option value="2" ${cat.targetSemester === '2' ? 'selected' : ''}>2학기만</option>
+              </select>
+
+              <select id="scsRuleType_${idx}" onchange="window.onScsRuleTypeChange(${idx}, this.value)" class="px-2.5 py-1.5 bg-purple-50 border border-purple-200 rounded-xl font-black text-purple-900 outline-none focus:ring-2 focus:ring-purple-400">
+                <option value="min" ${ruleType === 'min' ? 'selected' : ''}>최소 이상</option>
+                <option value="max" ${ruleType === 'max' ? 'selected' : ''}>최대 이하</option>
+                <option value="range" ${ruleType === 'range' ? 'selected' : ''}>범위 (이상~이하)</option>
+                <option value="exact" ${ruleType === 'exact' ? 'selected' : ''}>정확히 일치</option>
+                <option value="none" ${ruleType === 'none' ? 'selected' : ''}>제한 없음</option>
+              </select>
+
+              <div id="scsMinWrap_${idx}" class="flex items-center gap-1 ${(ruleType === 'min' || ruleType === 'range') ? '' : 'hidden'}">
+                <input type="number" id="scsMin_${idx}" min="0" max="50" value="${minVal}" class="w-16 px-2 py-1.5 text-center font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
+                <span class="font-bold text-slate-600">개(학점) 이상</span>
+              </div>
+
+              <div id="scsMaxWrap_${idx}" class="flex items-center gap-1 ${(ruleType === 'max' || ruleType === 'range') ? '' : 'hidden'}">
+                <input type="number" id="scsMax_${idx}" min="0" max="50" value="${maxVal}" class="w-16 px-2 py-1.5 text-center font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
+                <span class="font-bold text-slate-600">개(학점) 이하</span>
+              </div>
+
+              <div id="scsExactWrap_${idx}" class="flex items-center gap-1 ${ruleType === 'exact' ? '' : 'hidden'}">
+                <input type="number" id="scsExact_${idx}" min="0" max="50" value="${exactVal}" class="w-16 px-2 py-1.5 text-center font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
+                <span class="font-bold text-slate-600">개(학점) 일치</span>
+              </div>
+
+              <button type="button" onclick="window.openStep3CategoryModal('${cat.id}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl font-bold transition cursor-pointer" title="명칭·색상 포함 상세 수정">
+                상세
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    window.renderStep3ConditionSettingsModal = renderStep3ConditionSettingsModal;
+
+    function saveStep3ConditionSettingsFromModal() {
+      const sData = getStep3Data();
+      const cats = sData.categories || [];
+      cats.forEach((cat, idx) => {
+        const gEl = document.getElementById(`scsGrade_${idx}`);
+        const sEl = document.getElementById(`scsSem_${idx}`);
+        const rtEl = document.getElementById(`scsRuleType_${idx}`);
+        const minEl = document.getElementById(`scsMin_${idx}`);
+        const maxEl = document.getElementById(`scsMax_${idx}`);
+        const exEl = document.getElementById(`scsExact_${idx}`);
+
+        if (gEl) cat.targetGrade = gEl.value;
+        if (sEl) cat.targetSemester = sEl.value;
+        if (rtEl) cat.ruleType = rtEl.value;
+
+        const minV = minEl ? (parseInt(minEl.value, 10) || 0) : 0;
+        const maxV = maxEl ? (parseInt(maxEl.value, 10) || 0) : 0;
+        const exV = exEl ? (parseInt(exEl.value, 10) || 0) : 0;
+
+        cat.minCount = minV;
+        cat.minCredits = minV;
+        cat.maxCount = maxV;
+        cat.maxCredits = maxV;
+        cat.exactCount = exV;
+        cat.exactCredits = exV;
+      });
+
+      saveStep3Data(sData);
+      if (typeof renderStep3UI === 'function') renderStep3UI();
+      if (typeof renderScmModal === 'function') renderScmModal();
+      closeStep3ConditionSettingsModal();
+      alert('✅ 교과군별 이수조건이 저장되었습니다.');
+    }
+    window.saveStep3ConditionSettingsFromModal = saveStep3ConditionSettingsFromModal;
