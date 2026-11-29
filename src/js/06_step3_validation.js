@@ -137,9 +137,18 @@
         data._master2022Applied = true;
       }
 
+      // 기존 '탐구 (사회)' / '탐구 (과학)' 명칭을 '사회' / '과학'으로 통일
+      data.categories.forEach(c => {
+        if (c && c.name) {
+          c.name = normalizeTransferCategoryDisplayName(c.name);
+        }
+      });
+
       // 기존에 '기초 (국·영·수)' / '국영수' 합쳐진 교과군이 남아 있는 경우 국어, 수학, 영어로 자동 분리 마이그레이션
+      // (단, 통합 이수조건 전용 '국어/수학/영어'는 유지)
       const combinedIdx = data.categories.findIndex(c => {
         if (!c || !c.name) return false;
+        if (isCombinedKorEngMathExactName(c.name)) return false;
         const n = String(c.name).replace(/\s+/g, '');
         return (/국/.test(n) && /영/.test(n)) || (/국/.test(n) && /수/.test(n)) || (/영/.test(n) && /수/.test(n)) || n === '기초';
       });
@@ -518,6 +527,15 @@
       saveAllState();
     }
 
+    function isCombinedKorEngMathExactName(name) {
+      return String(name || '').replace(/\s+/g, '') === '국어/수학/영어';
+    }
+
+    function isKorOrEngOrMathCategoryName(name) {
+      const n = String(name || '').trim();
+      return n === '국어' || n === '수학' || n === '영어';
+    }
+
     function createDefaultStep3Categories() {
       const now = Date.now();
       return [
@@ -561,8 +579,21 @@
           exactCount: 0
         },
         {
+          id: 'cat_kor_math_eng_' + (now + 30),
+          name: '국어/수학/영어',
+          color: 'purple',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'none',
+          minCredits: 0,
+          maxCredits: 0,
+          minCount: 0,
+          maxCount: 0,
+          exactCount: 0
+        },
+        {
           id: 'cat_inquiry_soc_' + (now + 1),
-          name: '탐구 (사회)',
+          name: '사회',
           color: 'amber',
           targetGrade: '전체',
           targetSemester: 'all',
@@ -575,7 +606,7 @@
         },
         {
           id: 'cat_inquiry_sci_' + (now + 2),
-          name: '탐구 (과학)',
+          name: '과학',
           color: 'emerald',
           targetGrade: '전체',
           targetSemester: 'all',
@@ -1910,6 +1941,11 @@
           // [사용자 중심 탭 기준 직관적 검증 메커니즘]:
           // 탭(학년)별로 등록된 교과군 조건에 대해 학생의 [사전 데이터]와 [수강신청 조사] 중
           // 오직 '선택' 과목만을 대상으로 교과군 선택조건을 엄격히 검토합니다!
+          const isCombinedKemCat = isCombinedKorEngMathExactName(cat.name);
+          const kemSubCatIds = isCombinedKemCat
+            ? new Set(categories.filter(c => isKorOrEngOrMathCategoryName(c.name)).map(c => c.id))
+            : null;
+          const matchesTargetCat = (cId) => !!cId && (cId === cat.id || (isCombinedKemCat && kemSubCatIds.has(cId)));
 
           const chosenSubjectsInCat = [];
           const priorSubjectsInCat = [];
@@ -1937,7 +1973,7 @@
               // 학교지정 과목은 교과군 선택 인정에서 원천 제외 ('선택' 과목만 대상)
               // 기이수 과목(통합과학1 등)은 교과군 조건에 온전히 반영
 
-              if (cId === cat.id) {
+              if (matchesTargetCat(cId)) {
                 if (typeof isSubjectExcludedFromValidation === 'function' && isSubjectExcludedFromValidation(pSubj, cd.grade)) {
                   if (!excludedSubjectsInCat.includes(pSubj)) excludedSubjectsInCat.push(pSubj);
                   return;
@@ -1965,7 +2001,7 @@
               if (!cId) cId = getSubjectCategory(pSubj, '1학년');
 
               // 기이수 과목은 교과군 매칭에 온전히 반영
-              if (cId === cat.id) {
+              if (matchesTargetCat(cId)) {
                 if (isStudentExcluded(pSubj)) {
                   if (!excludedSubjectsInCat.includes(pSubj)) excludedSubjectsInCat.push(pSubj);
                   return;
@@ -1986,7 +2022,7 @@
           surveyPool.forEach(subj => {
             if (isDesignatedSubject(subj)) return; // 지정 과목 제외
             const cId = getSubjectCategory(subj, st.grade);
-            if (cId === cat.id) {
+            if (matchesTargetCat(cId)) {
               if (typeof isSubjectExcludedFromValidation === 'function' && isSubjectExcludedFromValidation(subj, st.grade)) {
                 if (!excludedSubjectsInCat.includes(subj)) excludedSubjectsInCat.push(subj);
                 return;
@@ -5368,13 +5404,17 @@
     function generateDefaultStep3Categories() {
       const sData = getStep3Data();
       if (sData.categories && sData.categories.length > 0) {
-        if (!confirm('기존 교과군 목록이 있습니다. 표준 교과군(기초, 탐구(사회), 탐구(과학), 체육·예술, 생활·교양·기술·가정·정보·제2외국어, 한국사)을 추가/업데이트하시겠습니까?')) return;
+        if (!confirm('기존 교과군 목록이 있습니다. 표준 교과군(국어, 수학, 영어, 국어/수학/영어, 사회, 과학, 체육·예술, 생활·교양·기술·가정·정보·제2외국어, 한국사)을 추가/업데이트하시겠습니까?')) return;
       }
 
-      // 1. 기존 '생활·교양' 명칭을 신규 '생활·교양·기술·가정·정보·제2외국어'로 자동 명칭 마이그레이션
+      // 1. 기존 명칭 마이그레이션 ('생활·교양' -> '생활·교양·기술·가정·정보·제2외국어', '탐구 (사회)' -> '사회', '탐구 (과학)' -> '과학')
       (sData.categories || []).forEach(c => {
         if (c.name === '생활·교양' || c.name === '생활 교양') {
           c.name = '생활·교양·기술·가정·정보·제2외국어';
+        } else if (c.name === '탐구 (사회)' || c.name === '탐구(사회)') {
+          c.name = '사회';
+        } else if (c.name === '탐구 (과학)' || c.name === '탐구(과학)') {
+          c.name = '과학';
         }
       });
 
@@ -5397,7 +5437,7 @@
       renderStep3SubjectMappingTable();
       if (typeof renderScmModal === 'function') renderScmModal();
       if (typeof renderAllGradesCurriculumTable === 'function') renderAllGradesCurriculumTable();
-      alert('✅ 표준 교과군(국어, 수학, 영어, 탐구(사회), 탐구(과학), 체육·예술, 생활·교양·기술·가정·정보·제2외국어, 한국사)이 즉시 생성 및 배정되었습니다!');
+      alert('✅ 표준 교과군(국어, 수학, 영어, 국어/수학/영어, 사회, 과학, 체육·예술, 생활·교양·기술·가정·정보·제2외국어, 한국사)이 즉시 생성 및 배정되었습니다!');
     }
     window.generateDefaultStep3Categories = generateDefaultStep3Categories;
 
@@ -7061,8 +7101,24 @@
       return false;
     }
 
+    function normalizeTransferCategoryDisplayName(name) {
+      const s = String(name || '').trim();
+      if (s === '탐구 (사회)' || s === '탐구(사회)') return '사회';
+      if (s === '탐구 (과학)' || s === '탐구(과학)') return '과학';
+      return s;
+    }
+
     function expandCategoryForTransfer(c) {
-      if (isCombinedKorEngMathCategory(c.name)) {
+      const normName = normalizeTransferCategoryDisplayName(c.name);
+      if (isCombinedKorEngMathExactName(normName)) {
+        return [{
+          id: c.id,
+          name: '국어/수학/영어',
+          color: c.color || 'purple',
+          requiredCredits: Number(c.requiredCredits || 0)
+        }];
+      }
+      if (isCombinedKorEngMathCategory(normName)) {
         const baseId = c.id || ('tcat_' + Date.now());
         return [
           { id: `${baseId}_kor`, name: '국어', color: 'blue', requiredCredits: 0 },
@@ -7072,7 +7128,7 @@
       }
       return [{
         id: c.id,
-        name: c.name,
+        name: normName,
         color: c.color || 'blue',
         requiredCredits: Number(c.requiredCredits || 0)
       }];
@@ -7084,7 +7140,12 @@
       const newCats = [];
 
       cfg.categories.forEach(c => {
-        if (isCombinedKorEngMathCategory(c.name)) {
+        const renamed = normalizeTransferCategoryDisplayName(c.name);
+        if (renamed !== c.name) {
+          c.name = renamed;
+          changed = true;
+        }
+        if (!isCombinedKorEngMathExactName(c.name) && isCombinedKorEngMathCategory(c.name)) {
           changed = true;
           const expanded = expandCategoryForTransfer(c);
           const korCat = expanded[0];
@@ -7155,6 +7216,17 @@
       } else {
         // 기존에 합쳐진 국·영·수 교과군이 남아 있는 경우에도 국어/영어/수학으로 분리 마이그레이션
         splitCombinedKorEngMathInTransferConfig(cfg);
+      }
+
+      // 국어/수학/영어 통합 이수조건 항목이 없으면 자동 추가
+      if (cfg.categories.length > 0 && !cfg.categories.some(c => isCombinedKorEngMathExactName(c.name))) {
+        const engIdx = cfg.categories.findIndex(c => String(c.name || '').trim() === '영어');
+        const combinedObj = { id: 'tcat_kem_' + Date.now(), name: '국어/수학/영어', color: 'purple', requiredCredits: 0 };
+        if (engIdx >= 0) {
+          cfg.categories.splice(engIdx + 1, 0, combinedObj);
+        } else {
+          cfg.categories.push(combinedObj);
+        }
       }
       return cfg;
     }
@@ -7508,6 +7580,9 @@
         subjects: []
       };
 
+      const combinedKemCat = cats.find(c => isCombinedKorEngMathExactName(c.name));
+      const kemSubCatIds = new Set(cats.filter(c => isKorOrEngOrMathCategoryName(c.name)).map(c => c.id));
+
       const subjList = Array.isArray(st.subjects) ? st.subjects : [];
       subjList.forEach(item => {
         if (!item || !item.subject) return;
@@ -7521,6 +7596,10 @@
         if (catId && byCat[catId]) {
           byCat[catId].totalCredits += cr;
           byCat[catId].subjects.push(entry);
+          if (combinedKemCat && byCat[combinedKemCat.id] && kemSubCatIds.has(catId)) {
+            byCat[combinedKemCat.id].totalCredits += cr;
+            byCat[combinedKemCat.id].subjects.push(entry);
+          }
         } else {
           unmapped.totalCredits += cr;
           unmapped.subjects.push(entry);
@@ -7708,6 +7787,30 @@
       if (!modal) return;
       const sData = getStep3Data();
       _scsDraftCategories = JSON.parse(JSON.stringify(sData.categories || []));
+      _scsDraftCategories.forEach(c => {
+        c.name = normalizeTransferCategoryDisplayName(c.name);
+      });
+      if (_scsDraftCategories.length > 0 && !_scsDraftCategories.some(c => isCombinedKorEngMathExactName(c.name))) {
+        const engIdx = _scsDraftCategories.findIndex(c => String(c.name || '').trim() === '영어');
+        const combinedObj = {
+          id: 'cat_kor_math_eng_' + Date.now(),
+          name: '국어/수학/영어',
+          color: 'purple',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'none',
+          minCredits: 0,
+          maxCredits: 0,
+          minCount: 0,
+          maxCount: 0,
+          exactCount: 0
+        };
+        if (engIdx >= 0) {
+          _scsDraftCategories.splice(engIdx + 1, 0, combinedObj);
+        } else {
+          _scsDraftCategories.push(combinedObj);
+        }
+      }
       if (!_scsActiveCategoryId || !_scsDraftCategories.some(c => c.id === _scsActiveCategoryId)) {
         _scsActiveCategoryId = _scsDraftCategories.length > 0 ? _scsDraftCategories[0].id : null;
       }
