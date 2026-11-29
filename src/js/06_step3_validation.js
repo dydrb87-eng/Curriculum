@@ -5473,12 +5473,19 @@
         return;
       }
 
-      if (!sData.mappings) sData.mappings = {};
-      if (!sData.explicitlyUnmapped) sData.explicitlyUnmapped = {};
+      if (!confirm('기존에 사용자가 수정·제외한 교과군 과목 배정 내역을 모두 초기화하고, 기준 데이터(2022 개정 교육과정 마스터)에 해당하는 과목만 교과군에 배정합니다.\n(기준 교과군이 없는 과목은 배정되지 않습니다)\n\n계속하시겠습니까?')) {
+        return;
+      }
+
+      // 사용자가 수정한 배정/제외 내역 모두 초기화
+      sData.mappings = {};
+      sData.manualMappings = {};
+      sData.explicitlyUnmapped = {};
+      sData._master2022Applied = true;
 
       applyDefault2022ElectiveMappings(sData);
 
-      // 현재 교육과정/업로드 과목 중 기준 데이터(2022 마스터 및 한국사 등)에 해당하는 과목 배정
+      // 현재 교육과정/업로드 과목 중 기준 교과군(2022 마스터 및 한국사)에 해당하는 과목만 배치하고, 없는 과목은 미배정 유지
       const subjects = getAllCurriculumSubjectsForStep3();
       const histCat = categories.find(c => String(c.name || '').includes('한국사'));
       let assignedCount = 0;
@@ -5486,11 +5493,6 @@
       subjects.forEach(cs => {
         const key = `${cs.grade}::${cs.subject}`;
         const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(cs.subject) : cs.subject;
-        const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
-
-        if (sData.explicitlyUnmapped[key] || sData.explicitlyUnmapped[cs.subject] || sData.explicitlyUnmapped[norm]) {
-          return;
-        }
 
         let targetCatId = null;
         const pdfGroup = getDefault2022GroupForSubject(clean);
@@ -5512,7 +5514,7 @@
           targetCatId = histCat.id;
         }
 
-        if (targetCatId && sData.mappings[key] !== targetCatId) {
+        if (targetCatId) {
           sData.mappings[key] = targetCatId;
           sData.mappings[cs.subject] = targetCatId;
           assignedCount++;
@@ -5524,7 +5526,7 @@
       renderStep3SubjectMappingTable();
       if (typeof renderScmModal === 'function') renderScmModal();
       if (typeof renderAllGradesCurriculumTable === 'function') renderAllGradesCurriculumTable();
-      alert(`📚 기준 데이터(2022 개정 교육과정 마스터)에 따라 교과군별 과목 배정이 완료되었습니다. (신규/갱신 ${assignedCount}건)`);
+      alert(`📚 사용자 수정 내역을 초기화하고, 기준 데이터에 해당하는 과목만 교과군별로 배정했습니다. (배정 ${assignedCount}건)`);
     }
     window.assignSubjectsByMasterData = assignSubjectsByMasterData;
 
