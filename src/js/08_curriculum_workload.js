@@ -5353,7 +5353,7 @@
       document.getElementById('allGradesCourseSearchInput')?.addEventListener('input', renderAllGradesCurriculumTable);
     }
 
-    // Initialize MultiState & Load on Startup (항상 완전한 빈 화면으로 시작 - 웹상 데이터 0%)
+    // Initialize MultiState & Load on Startup (현재 PC 브라우저 로컬 캐시 사용, 다른 컴퓨터에서는 데이터 0%)
     function loadAllState() {
       try {
         initAllGradesListeners();
@@ -5361,11 +5361,9 @@
         console.warn('initAllGradesListeners skipped/warned:', errInit);
       }
 
-      // 브라우저 로컬 저장소에 남아있을 수 있는 이전 캐시 완전 소거 (웹상에 데이터 보존 금지)
+      // 구버전 캐시 키만 정리 (현재 버전 STORAGE_KEY는 로컬 캐시 자동 복원을 위해 유지)
       try {
-        localStorage.removeItem(STORAGE_KEY);
         localStorage.removeItem('SANGJI_COURSE_REG_MULTI_V5');
-        localStorage.removeItem(FIREBASE_CONFIG_KEY);
       } catch (e) {}
 
       // 저장된 폴더 핸들(저장 위치) 비동기 로드
@@ -5414,19 +5412,40 @@
       if (allGradesSection) allGradesSection.classList.add('hidden');
       if (btnResetAll) btnResetAll.classList.add('hidden');
 
+      // 현재 PC 브라우저의 로컬 캐시(localStorage)가 존재하면 조용히 자동 복원 (다른 컴퓨터에는 남지 않음)
+      let restoredFromLocalCache = false;
       try {
-        switchAcademicContext('2027.10.11.', '2학년', false);
-      } catch (eSwitch) {
-        console.error('switchAcademicContext during loadAllState failed:', eSwitch);
+        if (typeof STORAGE_KEY !== 'undefined') {
+          const cachedRaw = localStorage.getItem(STORAGE_KEY);
+          if (cachedRaw && cachedRaw.trim().startsWith('{')) {
+            const cachedObj = JSON.parse(cachedRaw);
+            if (cachedObj && typeof cachedObj === 'object' && (cachedObj.data || cachedObj.curriculumByAcademicYear || cachedObj.academicYearsList)) {
+              if (typeof applyExternalMultiState === 'function') {
+                applyExternalMultiState(cachedObj, false);
+                restoredFromLocalCache = true;
+              }
+            }
+          }
+        }
+      } catch (eCache) {
+        console.warn('Local cache restore failed, falling back to clean state:', eCache);
       }
-      try {
-        renderYearGradeNav();
-      } catch (eNav) {
-        console.error('renderYearGradeNav during loadAllState failed:', eNav);
+
+      if (!restoredFromLocalCache) {
+        try {
+          switchAcademicContext('2027.10.11.', '2학년', false);
+        } catch (eSwitch) {
+          console.error('switchAcademicContext during loadAllState failed:', eSwitch);
+        }
+        try {
+          renderYearGradeNav();
+        } catch (eNav) {
+          console.error('renderYearGradeNav during loadAllState failed:', eNav);
+        }
+        try {
+          updateModalStats();
+        } catch (eStats) {}
       }
-      try {
-        updateModalStats();
-      } catch (eStats) {}
       try {
         if (typeof cloudSync !== 'undefined' && cloudSync && typeof cloudSync.init === 'function') {
           cloudSync.init();

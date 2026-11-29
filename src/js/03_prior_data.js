@@ -2981,6 +2981,9 @@
 
       // 4. 네비게이션 탭 갱신 및 상태 저장
       saveAllState();
+      try {
+        if (typeof STORAGE_KEY !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
       renderYearGradeNav();
       updateModalStats();
     };
@@ -3000,6 +3003,11 @@
       MultiState.publishersByAcademicYear = { [ay]: {} };
       MultiState.publisherSubjectNamesByAcademicYear = { [ay]: {} };
       MultiState.subjectGroupsByAcademicYear = { [ay]: { categories: [], mappings: {} } };
+      MultiState.sharedSubjectGroups = { categories: [], mappings: {}, excludedSubjects: {}, studentCategoryExceptions: {} };
+      MultiState.transferCreditAuditConfig = { categories: [], mappings: {}, explicitlyUnmapped: {} };
+      MultiState.step3LastValidationResult = null;
+      MultiState.step3ValidationResultsByAcademicYear = {};
+      window._step3LastValidationResult = null;
       MultiState.customTeacherOrder = [];
       MultiState.gradeClassCounts = { '1학년': 2, '2학년': 2, '3학년': 2 };
       MultiState.data = {
@@ -3027,6 +3035,9 @@
       if (btnResetAll) btnResetAll.classList.add('hidden');
 
       saveAllState();
+      try {
+        if (typeof STORAGE_KEY !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
       renderYearGradeNav();
       updateModalStats();
     };

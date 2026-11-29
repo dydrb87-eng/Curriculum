@@ -7101,7 +7101,14 @@ function createSangjiCourseSelectionForm() {
         }
 
         MultiState.lastUpdated = new Date().toISOString();
-        // 메모리 상에서만 안전하게 상태를 유지 (웹상/브라우저 영구 보관 배제, 사용자가 JSON 파일로 내보내기/불러오기 전담)
+        // 현재 브라우저의 로컬 캐시(localStorage)에만 저장 (외부 서버 전송 없음 -> 다른 컴퓨터 접속 시 데이터 없음)
+        try {
+          if (typeof STORAGE_KEY !== 'undefined') {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(MultiState));
+          }
+        } catch (lsErr) {
+          console.warn('localStorage save skipped:', lsErr);
+        }
         renderYearGradeNav();
         updateModalStats();
       } catch (e) {
