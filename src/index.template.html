@@ -2221,8 +2221,8 @@
             </div>
           </div>
 
-          <!-- 1. 학기별 필수 이수 학점 기준 설정 (좌) & 전입생 교과군 및 과목 배정 설정 (우) -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- 1. 학기별 필수 이수 학점 기준 설정 (좌) & 이수조건 설정(전입생 대상) (중) & 전입생 이름 등록 (우) -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <!-- 왼쪽: 학기별 필수 이수 학점 기준 설정 (클릭 시 새창 모달) -->
             <div onclick="window.openCreditAuditSettingsModal()" class="bg-white rounded-2xl border border-slate-200 hover:border-indigo-400 shadow-sm hover:shadow-md transition cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 select-none group">
               <div class="flex items-start gap-3 min-w-0">
@@ -2244,7 +2244,7 @@
               </span>
             </div>
 
-            <!-- 오른쪽: 이수조건 설정 (전입생 대상) (클릭 시 새창 모달) -->
+            <!-- 가운데: 이수조건 설정 (전입생 대상) (클릭 시 새창 모달) -->
             <div onclick="window.openTransferCategoryManagerModal()" class="bg-white rounded-2xl border-2 border-amber-200 hover:border-amber-400 shadow-sm hover:shadow-md transition cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 select-none group">
               <div class="flex items-start gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0 group-hover:bg-amber-500 group-hover:text-white transition">
@@ -2264,130 +2264,29 @@
                 설정하기 ↗
               </span>
             </div>
-          </div>
 
-          <!-- 엑셀 필수 열 제목(헤더) 사용자 지정 (접기/펼치기 가능, 기본값: 접기) -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <!-- 섹션 2 헤더: 📋 엑셀 필수 열 제목(헤더) 사용자 지정 -->
-            <div class="p-4 bg-slate-50/80 hover:bg-slate-100 transition cursor-pointer flex items-center justify-between select-none" onclick="window.toggleCreditAuditSection('headerSettings')">
-              <div class="flex items-center gap-2.5">
-                <span class="text-base">📋</span>
-                <div>
-                  <h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
-                    <span>엑셀 필수 열 제목(헤더) 사용자 지정</span>
-                    <span class="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-slate-200 text-slate-700">띄어쓰기 무시 자동 적용</span>
-                  </h3>
-                  <p class="text-[11px] text-slate-500 mt-0.5">사용자 보유 엑셀의 열 이름에 맞춰 쉼표(,)로 별칭 복수 등록 가능</p>
+            <!-- 오른쪽: 전입생 이름 등록 (1단계 학생 정보 기반 자동완성) -->
+            <div id="caTransferStudentRegCard" class="p-4 bg-white border-2 border-amber-200/90 rounded-2xl space-y-2 shadow-sm flex flex-col justify-between">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs sm:text-sm font-black text-slate-900">👤 전입생 이름 등록</span>
+                  <span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">1단계 학생 · 학점 기준</span>
                 </div>
+                <button type="button" onclick="window.clearRegisteredTransferStudents()" class="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer">전체 해제</button>
               </div>
-              <button type="button" id="btnToggleHeaderSettings" class="px-2.5 py-1 text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg shadow-2xs transition">
-                <span id="txtToggleHeaderSettings">설정 펼치기 ▾</span>
-              </button>
-            </div>
-
-            <!-- 섹션 2 바디: 열 제목 입력 그리드 (기본값: hidden) -->
-            <div id="caHeaderSettingsBody" class="hidden p-5 bg-white space-y-3 border-t border-slate-200/80">
-              <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
-                <span class="text-xs text-slate-500 font-medium">열 제목을 설정해두면 다음 접속 시에도 브라우저에 자동 유지됩니다.</span>
-                <button type="button" onclick="event.stopPropagation(); window.resetCreditAuditHeaderDefaults();" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold border border-slate-200 shadow-2xs transition cursor-pointer">
-                  🔄 열 제목 기본값 복원
+              <div class="relative flex items-center gap-1.5">
+                <div class="relative flex-1 min-w-0">
+                  <input type="text" id="caTransferStudentNameInput" placeholder="이름 입력 (1단계 학생 자동검색)..." autocomplete="off"
+                         oninput="window.onTransferStudentNameInput(this.value)"
+                         onfocus="window.onTransferStudentNameInput(this.value)"
+                         class="w-full px-2.5 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-400 text-slate-900" />
+                  <div id="caTransferStudentSuggestList" class="hidden absolute left-0 right-0 top-full mt-1 max-h-56 overflow-y-auto bg-white border border-slate-300 rounded-xl shadow-xl z-30 divide-y divide-slate-100 custom-scrollbar"></div>
+                </div>
+                <button type="button" onclick="window.registerTransferStudentFromInput()" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black shadow-2xs transition cursor-pointer shrink-0">
+                  + 등록
                 </button>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-                <div class="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-1">
-                  <label class="block font-bold text-slate-700">학생명 열</label>
-                  <input type="text" id="caColName" value="성명, 이름, 학생명" onchange="window.saveCreditAuditHeaderConfig()" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-medium">
-                  <p class="text-[10px] text-slate-400">기본값: 성명, 이름, 학생명</p>
-                </div>
-                <div class="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-1">
-                  <label class="block font-bold text-slate-700">학년 열</label>
-                  <input type="text" id="caColGrade" value="학년" onchange="window.saveCreditAuditHeaderConfig()" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-medium">
-                  <p class="text-[10px] text-slate-400">기본값: 학년</p>
-                </div>
-                <div class="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-1">
-                  <label class="block font-bold text-slate-700">학기 열</label>
-                  <input type="text" id="caColSemester" value="학기" onchange="window.saveCreditAuditHeaderConfig()" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-medium">
-                  <p class="text-[10px] text-slate-400">기본값: 학기</p>
-                </div>
-                <div class="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-1">
-                  <label class="block font-bold text-slate-700">단위수(학점) 열</label>
-                  <input type="text" id="caColCredit" value="단위수, 단위, 학점, 시수, 이수학점, 이수단위" onchange="window.saveCreditAuditHeaderConfig()" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-medium">
-                  <p class="text-[10px] text-slate-400">기본값: 단위수, 단위, 학점, 시수, 이수학점</p>
-                </div>
-                <div class="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-1">
-                  <label class="block font-bold text-slate-700">반 열 (선택)</label>
-                  <input type="text" id="caColClass" value="반, 학급" onchange="window.saveCreditAuditHeaderConfig()" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-medium">
-                  <p class="text-[10px] text-slate-400">기본값: 반, 학급</p>
-                </div>
-                <div class="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-1">
-                  <label class="block font-bold text-slate-700">번호 열 (선택)</label>
-                  <input type="text" id="caColNumber" value="번호" onchange="window.saveCreditAuditHeaderConfig()" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-medium">
-                  <p class="text-[10px] text-slate-400">기본값: 번호</p>
-                </div>
-                <div class="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200 col-span-1 sm:col-span-2 space-y-1">
-                  <label class="block font-bold text-slate-700">과목명 열 (선택)</label>
-                  <input type="text" id="caColSubject" value="과목명, 교과목, 과목" onchange="window.saveCreditAuditHeaderConfig()" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-medium">
-                  <p class="text-[10px] text-slate-400">기본값: 과목명, 교과목, 과목</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. 교과학습발달상황 엑셀 파일 드롭존 (전입생 엑셀 업로드 지원) + 양식 다운로드 & 가이드 -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="text-base">📁</span>
-                <h3 class="text-sm font-black text-slate-900">교과학습발달상황(전입생/재학생) 엑셀 파일 업로드</h3>
-                <p class="text-xs text-slate-500 font-medium">NEIS-학교생활기록부-학생부 항목별 조회-교과학습발달상황-저장-XLS data</p>
-                <!-- Tooltip Trigger -->
-                <div class="relative group inline-block">
-                  <span class="w-5 h-5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-500 hover:text-indigo-700 font-black text-xs flex items-center justify-center cursor-help transition">?</span>
-                  <div class="hidden group-hover:block absolute left-full top-0 ml-2 w-72 p-3 bg-slate-900 text-white text-[11px] rounded-xl shadow-xl z-30 pointer-events-none">
-                    <div class="font-bold text-amber-300 mb-1">📋 전입생/교과학습 엑셀 필수 항목</div>
-                    <ul class="list-disc list-inside space-y-0.5 text-slate-200">
-                      <li><strong>학생명</strong> (또는 이름, 성명)</li>
-                      <li><strong>반, 번호</strong> (식별용)</li>
-                      <li><strong>학년</strong> (1, 2, 3)</li>
-                      <li><strong>학기</strong> (1, 2)</li>
-                      <li><strong>과목명</strong> (이수 과목)</li>
-                      <li><strong>단위수/학점</strong> (취득 시수)</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="window.downloadCreditAuditTemplate()" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-xs rounded-xl shadow-2xs hover:shadow-xs transition-all flex items-center gap-1.5 cursor-pointer" title="전입생 및 학기별 이수학점 점검 엑셀 양식 다운로드">
-                  <span>📄</span>
-                  <span>학기별 이수학점 양식 다운로드</span>
-                </button>
-              </div>
-            </div>
-
-            <div id="creditAuditDropZone" class="relative group border-2 border-dashed border-indigo-300 hover:border-indigo-600 rounded-2xl p-6 bg-indigo-50/20 hover:bg-indigo-50/60 transition-all text-center cursor-pointer">
-              <input type="file" id="creditAuditFileInput" accept=".xlsx, .xls, .csv" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" onchange="window.handleCreditAuditMultipleFiles(this.files)">
-              <div class="space-y-1 pointer-events-none">
-                <div class="text-2xl">📥</div>
-                <div class="text-xs font-black text-slate-800">교과학습발달상황 엑셀 파일을 클릭하거나 드래그하여 업로드하세요 (여러 파일 동시 업로드 가능)</div>
-                <div class="text-[11px] text-slate-500">학생명, 학년, 학기, 과목명, 단위수(학점) 열이 포함된 엑셀 파일을 즉시 분석합니다.</div>
-              </div>
-            </div>
-
-            <!-- Format Guide Note -->
-            <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1">
-              <div class="font-bold text-slate-800 flex items-center gap-1">
-                <span>💡</span> <span>엑셀 틀(항목) 및 인식 규칙 안내:</span>
-              </div>
-              <p class="text-[11px] leading-relaxed text-slate-600">
-                • <strong>필수 열 제목</strong>: <code>학생명</code>, <code>반</code>, <code>번호</code>, <code>학년</code>, <code>학기</code>, <code>과목명</code>, <code>단위수</code>(또는 학점)<br>
-                • <strong>인식 규칙</strong>: NEIS 학교생활기록부 교과학습발달상황 엑셀 양식을 그대로 인식합니다. 한 학생이 여러 행에 걸쳐 과목을 이수한 구조를 자동 취합하여 1-1부터 3-2까지 학기별로 자동 합산합니다. 띄어쓰기는 무시되며 특수기호는 자동 정제됩니다.
-              </p>
-            </div>
-
-            <div id="creditAuditFileInfo" class="hidden p-3 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center justify-between text-xs text-emerald-900 font-bold">
-              <span id="creditAuditFileName">📄 로드된 파일: </span>
-              <button type="button" onclick="window.clearCreditAuditFile()" class="text-rose-600 hover:text-rose-800 font-black cursor-pointer">✕ 파일 초기화</button>
+              <div id="caRegisteredTransferStudentsChips" class="flex flex-wrap items-center gap-1"></div>
             </div>
           </div>
 
@@ -2516,30 +2415,6 @@
                 <span>1단계에서 등록한 학생의 수강 과목을 1단계 교과군 배정 기준으로 분류하여 <b>수강한 학점 기준</b>으로 이수조건 충족 여부를 분석합니다.</span>
               </div>
               <div id="caTransferRequiredBadges" class="flex flex-wrap items-center gap-1.5"></div>
-            </div>
-
-            <!-- 전입생 이름 등록 (1단계 학생 정보 기반 자동완성) -->
-            <div class="p-3.5 bg-white border-2 border-amber-200/80 rounded-2xl space-y-2.5 shadow-2xs">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-black text-slate-900">👤 전입생 이름 등록</span>
-                  <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">1단계 학생 정보 기반 · 학점 기준 분석</span>
-                </div>
-                <button type="button" onclick="window.clearRegisteredTransferStudents()" class="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer">전체 해제</button>
-              </div>
-              <div class="relative flex flex-wrap items-center gap-2">
-                <div class="relative flex-1 min-w-[220px]">
-                  <input type="text" id="caTransferStudentNameInput" placeholder="전입생 이름을 입력하면 1단계 학생 목록이 나타납니다..." autocomplete="off"
-                         oninput="window.onTransferStudentNameInput(this.value)"
-                         onfocus="window.onTransferStudentNameInput(this.value)"
-                         class="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-400 text-slate-900" />
-                  <div id="caTransferStudentSuggestList" class="hidden absolute left-0 right-0 top-full mt-1 max-h-56 overflow-y-auto bg-white border border-slate-300 rounded-xl shadow-xl z-30 divide-y divide-slate-100 custom-scrollbar"></div>
-                </div>
-                <button type="button" onclick="window.registerTransferStudentFromInput()" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black shadow-2xs transition cursor-pointer shrink-0">
-                  + 전입생 등록
-                </button>
-              </div>
-              <div id="caRegisteredTransferStudentsChips" class="flex flex-wrap items-center gap-1.5"></div>
             </div>
 
             <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl bg-white shadow-2xs max-h-[560px]">
