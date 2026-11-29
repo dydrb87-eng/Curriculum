@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_20:50)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_20:52)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -3018,9 +3018,31 @@
         </div>
       </div>
 
-      <!-- Body -->
-      <div class="flex-1 overflow-y-auto p-5 space-y-3 custom-scrollbar bg-slate-50/50">
-        <div id="scsConditionsContainer" class="space-y-2.5">
+      <!-- Body: Top-Bottom Split Layout -->
+      <div class="flex-1 overflow-hidden flex flex-col bg-slate-50/50 divide-y divide-slate-200">
+        <!-- Top Panel: 교과군 목록 -->
+        <div class="p-4 bg-white flex flex-col gap-2.5 max-h-[34vh] shrink-0">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-slate-700 flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px]">1</span>
+              <span>교과군 목록</span>
+              <span class="text-[11px] font-medium text-slate-400">(항목을 클릭하면 아래에서 상세 설정을 편집합니다)</span>
+            </span>
+          </div>
+          <div id="scsCategoryListContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 overflow-y-auto custom-scrollbar pr-1">
+          </div>
+        </div>
+
+        <!-- Bottom Panel: 상세 설정 -->
+        <div class="flex-1 overflow-y-auto p-5 custom-scrollbar bg-slate-50/70">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-black text-slate-700 flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px]">2</span>
+              <span>상세 설정</span>
+            </span>
+          </div>
+          <div id="scsDetailContainer">
+          </div>
         </div>
       </div>
 
@@ -28335,9 +28357,17 @@ function createSangjiCourseSelectionForm() {
     // [전용 모달] 교과군별 이수조건 설정 (상세 설정) 컨트롤러
     // =========================================================================
 
+    let _scsActiveCategoryId = null;
+    let _scsDraftCategories = null;
+
     function openStep3ConditionSettingsModal() {
       const modal = document.getElementById('step3ConditionSettingsModal');
       if (!modal) return;
+      const sData = getStep3Data();
+      _scsDraftCategories = JSON.parse(JSON.stringify(sData.categories || []));
+      if (!_scsActiveCategoryId || !_scsDraftCategories.some(c => c.id === _scsActiveCategoryId)) {
+        _scsActiveCategoryId = _scsDraftCategories.length > 0 ? _scsDraftCategories[0].id : null;
+      }
       renderStep3ConditionSettingsModal();
       modal.classList.remove('hidden');
     }
@@ -28346,64 +28376,190 @@ function createSangjiCourseSelectionForm() {
     function closeStep3ConditionSettingsModal() {
       const modal = document.getElementById('step3ConditionSettingsModal');
       if (modal) modal.classList.add('hidden');
+      _scsDraftCategories = null;
     }
     window.closeStep3ConditionSettingsModal = closeStep3ConditionSettingsModal;
 
-    function onScsRuleTypeChange(idx, ruleType) {
-      const minWrap = document.getElementById(`scsMinWrap_${idx}`);
-      const maxWrap = document.getElementById(`scsMaxWrap_${idx}`);
-      const exactWrap = document.getElementById(`scsExactWrap_${idx}`);
+    function syncScsDetailToDraft() {
+      if (!Array.isArray(_scsDraftCategories) || !_scsActiveCategoryId) return;
+      const cat = _scsDraftCategories.find(c => c.id === _scsActiveCategoryId);
+      if (!cat) return;
+
+      const nameEl = document.getElementById('scsDetailName');
+      const gradeEl = document.getElementById('scsDetailGrade');
+      const semEl = document.getElementById('scsDetailSem');
+      const rtEl = document.getElementById('scsDetailRuleType');
+      const minEl = document.getElementById('scsDetailMin');
+      const maxEl = document.getElementById('scsDetailMax');
+      const exEl = document.getElementById('scsDetailExact');
+
+      if (nameEl && nameEl.value.trim()) cat.name = nameEl.value.trim();
+      if (gradeEl) cat.targetGrade = gradeEl.value;
+      if (semEl) cat.targetSemester = semEl.value;
+      if (rtEl) cat.ruleType = rtEl.value;
+
+      const minV = minEl ? (parseInt(minEl.value, 10) || 0) : 0;
+      const maxV = maxEl ? (parseInt(maxEl.value, 10) || 0) : 0;
+      const exV = exEl ? (parseInt(exEl.value, 10) || 0) : 0;
+
+      cat.minCount = minV;
+      cat.minCredits = minV;
+      cat.maxCount = maxV;
+      cat.maxCredits = maxV;
+      cat.exactCount = exV;
+      cat.exactCredits = exV;
+    }
+
+    function selectScsCategory(catId) {
+      syncScsDetailToDraft();
+      _scsActiveCategoryId = catId;
+      renderStep3ConditionSettingsModal();
+    }
+    window.selectScsCategory = selectScsCategory;
+
+    function selectScsDetailColor(colorKey) {
+      syncScsDetailToDraft();
+      const cat = (_scsDraftCategories || []).find(c => c.id === _scsActiveCategoryId);
+      if (cat) {
+        cat.color = colorKey;
+        renderStep3ConditionSettingsModal();
+      }
+    }
+    window.selectScsDetailColor = selectScsDetailColor;
+
+    function updateScsDetailPreview() {
+      syncScsDetailToDraft();
+      const cat = (_scsDraftCategories || []).find(c => c.id === _scsActiveCategoryId);
+      if (!cat) return;
+
+      const ruleType = cat.ruleType || 'min';
+      const minWrap = document.getElementById('scsDetailMinWrap');
+      const maxWrap = document.getElementById('scsDetailMaxWrap');
+      const exactWrap = document.getElementById('scsDetailExactWrap');
       if (minWrap) minWrap.classList.toggle('hidden', ruleType !== 'min' && ruleType !== 'range');
       if (maxWrap) maxWrap.classList.toggle('hidden', ruleType !== 'max' && ruleType !== 'range');
       if (exactWrap) exactWrap.classList.toggle('hidden', ruleType !== 'exact');
+
+      const previewEl = document.getElementById('scsDetailRulePreview');
+      if (previewEl) previewEl.textContent = formatStep3RuleDesc(cat);
+
+      const listDescEl = document.getElementById(`scsListRuleDesc_${cat.id}`);
+      if (listDescEl) listDescEl.textContent = formatStep3RuleDesc(cat);
+
+      const listNameEl = document.getElementById(`scsListName_${cat.id}`);
+      if (listNameEl) listNameEl.textContent = cat.name;
     }
-    window.onScsRuleTypeChange = onScsRuleTypeChange;
+    window.updateScsDetailPreview = updateScsDetailPreview;
 
     function renderStep3ConditionSettingsModal() {
       const sData = getStep3Data();
-      const cats = sData.categories || [];
+      if (!Array.isArray(_scsDraftCategories)) {
+        _scsDraftCategories = JSON.parse(JSON.stringify(sData.categories || []));
+      }
+      const cats = _scsDraftCategories;
+
+      if (cats.length > 0 && (!_scsActiveCategoryId || !cats.some(c => c.id === _scsActiveCategoryId))) {
+        _scsActiveCategoryId = cats[0].id;
+      }
+
       const badge = document.getElementById('scsCategoryCountBadge');
       if (badge) badge.textContent = `${cats.length}개 교과군`;
 
-      const container = document.getElementById('scsConditionsContainer');
-      if (!container) return;
+      const listContainer = document.getElementById('scsCategoryListContainer');
+      const detailContainer = document.getElementById('scsDetailContainer');
+      if (!listContainer || !detailContainer) return;
 
       if (cats.length === 0) {
-        container.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs font-medium bg-white rounded-2xl border border-dashed border-slate-200">등록된 교과군이 없습니다. 상단의 [+ 새 교과군 추가] 버튼을 눌러 교과군을 추가해주세요.</div>';
+        listContainer.innerHTML = '<div class="col-span-full p-6 text-center text-slate-400 text-xs font-medium bg-slate-50 rounded-2xl border border-dashed border-slate-200">등록된 교과군이 없습니다. 상단의 [+ 새 교과군 추가] 버튼을 눌러 교과군을 추가해주세요.</div>';
+        detailContainer.innerHTML = '<div class="p-8 text-center text-slate-400 text-xs font-medium bg-white rounded-2xl border border-dashed border-slate-200">선택된 교과군이 없습니다.</div>';
         return;
       }
 
-      container.innerHTML = cats.map((cat, idx) => {
+      // 1. Top Panel: 교과군 목록
+      listContainer.innerHTML = cats.map(cat => {
         const col = STEP3_COLOR_SCHEMES[cat.color] || STEP3_COLOR_SCHEMES.blue;
-        const ruleType = cat.ruleType || 'min';
-        const minVal = cat.minCount ?? cat.minCredits ?? 1;
-        const maxVal = cat.maxCount ?? cat.maxCredits ?? 4;
-        const exactVal = cat.exactCount ?? cat.exactCredits ?? 2;
+        const isActive = cat.id === _scsActiveCategoryId;
+        const cardStyle = isActive
+          ? 'bg-purple-50/80 border-purple-500 ring-2 ring-purple-200 shadow-xs'
+          : 'bg-white border-slate-200 hover:border-purple-300 hover:bg-slate-50';
 
         return `
-          <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5 min-w-[180px]">
-              <span class="w-3 h-3 rounded-full shrink-0 ${col.dot}"></span>
-              <div>
-                <div class="text-sm font-black text-slate-900">${escapeHtml(cat.name)}</div>
-                <div class="text-[11px] text-slate-500 font-medium">${formatStep3RuleDesc(cat)}</div>
-              </div>
+          <button type="button" onclick="window.selectScsCategory('${cat.id}')" class="w-full text-left p-3 rounded-2xl border transition cursor-pointer flex items-center gap-2.5 ${cardStyle}">
+            <span class="w-3 h-3 rounded-full shrink-0 ${col.dot}"></span>
+            <div class="min-w-0 flex-1">
+              <div id="scsListName_${cat.id}" class="text-xs sm:text-sm font-black text-slate-900 truncate">${escapeHtml(cat.name)}</div>
+              <div id="scsListRuleDesc_${cat.id}" class="text-[11px] text-slate-500 font-medium truncate">${escapeHtml(formatStep3RuleDesc(cat))}</div>
             </div>
+            ${isActive ? '<span class="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-purple-600 text-white shrink-0">선택됨</span>' : ''}
+          </button>
+        `;
+      }).join('');
 
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-              <select id="scsGrade_${idx}" class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-purple-400">
-                <option value="전체" ${(!cat.targetGrade || cat.targetGrade === '전체') ? 'selected' : ''}>2·3학년 전체</option>
-                <option value="2학년" ${cat.targetGrade === '2학년' ? 'selected' : ''}>2학년만</option>
-                <option value="3학년" ${cat.targetGrade === '3학년' ? 'selected' : ''}>3학년만</option>
+      // 2. Bottom Panel: 상세 설정
+      const activeCat = cats.find(c => c.id === _scsActiveCategoryId) || cats[0];
+      const activeCol = STEP3_COLOR_SCHEMES[activeCat.color] || STEP3_COLOR_SCHEMES.blue;
+      const ruleType = activeCat.ruleType || 'min';
+      const minVal = activeCat.minCount ?? activeCat.minCredits ?? 1;
+      const maxVal = activeCat.maxCount ?? activeCat.maxCredits ?? 4;
+      const exactVal = activeCat.exactCount ?? activeCat.exactCredits ?? 2;
+
+      const colorButtons = Object.keys(STEP3_COLOR_SCHEMES).map(colorKey => {
+        const scheme = STEP3_COLOR_SCHEMES[colorKey];
+        const isSel = activeCat.color === colorKey;
+        return `
+          <button type="button" onclick="window.selectScsDetailColor('${colorKey}')" class="w-7 h-7 rounded-full flex items-center justify-center border-2 transition cursor-pointer ${scheme.dot} ${isSel ? 'border-slate-900 ring-2 ring-offset-1 ring-purple-400 scale-110' : 'border-white opacity-75 hover:opacity-100'}" title="${colorKey}">
+            ${isSel ? '<span class="text-white text-[10px] font-black">✓</span>' : ''}
+          </button>
+        `;
+      }).join('');
+
+      detailContainer.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <span class="w-3.5 h-3.5 rounded-full ${activeCol.dot}"></span>
+              <span class="text-sm sm:text-base font-black text-slate-900">${escapeHtml(activeCat.name)}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${activeCol.badge}">상세 조건 편집</span>
+            </div>
+            <div class="text-xs font-bold text-purple-800 bg-purple-50 px-3 py-1 rounded-xl border border-purple-200">
+              📌 <span id="scsDetailRulePreview">${escapeHtml(formatStep3RuleDesc(activeCat))}</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">교과군 명칭</label>
+              <input type="text" id="scsDetailName" value="${escapeHtml(activeCat.name)}" oninput="window.updateScsDetailPreview()" class="w-full px-3 py-2 text-xs sm:text-sm font-bold bg-slate-50 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">교과군 색상</label>
+              <div class="flex flex-wrap items-center gap-2">${colorButtons}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">적용 대상 학년</label>
+              <select id="scsDetailGrade" onchange="window.updateScsDetailPreview()" class="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl text-slate-800 outline-none focus:ring-2 focus:ring-purple-400">
+                <option value="전체" ${(!activeCat.targetGrade || activeCat.targetGrade === '전체') ? 'selected' : ''}>2·3학년 전체 (합산)</option>
+                <option value="2학년" ${activeCat.targetGrade === '2학년' ? 'selected' : ''}>2학년만 적용</option>
+                <option value="3학년" ${activeCat.targetGrade === '3학년' ? 'selected' : ''}>3학년만 적용</option>
               </select>
-
-              <select id="scsSem_${idx}" class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-bold text-slate-700 outline-none focus:ring-2 focus:ring-purple-400">
-                <option value="all" ${(!cat.targetSemester || cat.targetSemester === 'all') ? 'selected' : ''}>연간 (1+2학기)</option>
-                <option value="1" ${cat.targetSemester === '1' ? 'selected' : ''}>1학기만</option>
-                <option value="2" ${cat.targetSemester === '2' ? 'selected' : ''}>2학기만</option>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">적용 대상 학기</label>
+              <select id="scsDetailSem" onchange="window.updateScsDetailPreview()" class="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl text-slate-800 outline-none focus:ring-2 focus:ring-purple-400">
+                <option value="all" ${(!activeCat.targetSemester || activeCat.targetSemester === 'all') ? 'selected' : ''}>연간 전체 (1·2학기 합산)</option>
+                <option value="1" ${activeCat.targetSemester === '1' ? 'selected' : ''}>1학기만 적용</option>
+                <option value="2" ${activeCat.targetSemester === '2' ? 'selected' : ''}>2학기만 적용</option>
               </select>
+            </div>
+          </div>
 
-              <select id="scsRuleType_${idx}" onchange="window.onScsRuleTypeChange(${idx}, this.value)" class="px-2.5 py-1.5 bg-purple-50 border border-purple-200 rounded-xl font-black text-purple-900 outline-none focus:ring-2 focus:ring-purple-400">
+          <div class="bg-purple-50/60 border border-purple-200 rounded-2xl p-4 space-y-3">
+            <div class="text-xs font-black text-purple-950">선택 개수(학점) 제한 조건</div>
+            <div class="flex flex-wrap items-center gap-3">
+              <select id="scsDetailRuleType" onchange="window.updateScsDetailPreview()" class="px-3 py-2 text-xs font-black bg-white border border-purple-300 rounded-xl text-purple-900 outline-none focus:ring-2 focus:ring-purple-400">
                 <option value="min" ${ruleType === 'min' ? 'selected' : ''}>최소 이상</option>
                 <option value="max" ${ruleType === 'max' ? 'selected' : ''}>최대 이하</option>
                 <option value="range" ${ruleType === 'range' ? 'selected' : ''}>범위 (이상~이하)</option>
@@ -28411,57 +28567,33 @@ function createSangjiCourseSelectionForm() {
                 <option value="none" ${ruleType === 'none' ? 'selected' : ''}>제한 없음</option>
               </select>
 
-              <div id="scsMinWrap_${idx}" class="flex items-center gap-1 ${(ruleType === 'min' || ruleType === 'range') ? '' : 'hidden'}">
-                <input type="number" id="scsMin_${idx}" min="0" max="50" value="${minVal}" class="w-16 px-2 py-1.5 text-center font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
-                <span class="font-bold text-slate-600">개(학점) 이상</span>
+              <div id="scsDetailMinWrap" class="flex items-center gap-1.5 ${(ruleType === 'min' || ruleType === 'range') ? '' : 'hidden'}">
+                <input type="number" id="scsDetailMin" min="0" max="50" value="${minVal}" oninput="window.updateScsDetailPreview()" class="w-20 px-2.5 py-2 text-center text-xs font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
+                <span class="text-xs font-bold text-slate-600">개(학점) 이상</span>
               </div>
 
-              <div id="scsMaxWrap_${idx}" class="flex items-center gap-1 ${(ruleType === 'max' || ruleType === 'range') ? '' : 'hidden'}">
-                <input type="number" id="scsMax_${idx}" min="0" max="50" value="${maxVal}" class="w-16 px-2 py-1.5 text-center font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
-                <span class="font-bold text-slate-600">개(학점) 이하</span>
+              <div id="scsDetailMaxWrap" class="flex items-center gap-1.5 ${(ruleType === 'max' || ruleType === 'range') ? '' : 'hidden'}">
+                <input type="number" id="scsDetailMax" min="0" max="50" value="${maxVal}" oninput="window.updateScsDetailPreview()" class="w-20 px-2.5 py-2 text-center text-xs font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
+                <span class="text-xs font-bold text-slate-600">개(학점) 이하</span>
               </div>
 
-              <div id="scsExactWrap_${idx}" class="flex items-center gap-1 ${ruleType === 'exact' ? '' : 'hidden'}">
-                <input type="number" id="scsExact_${idx}" min="0" max="50" value="${exactVal}" class="w-16 px-2 py-1.5 text-center font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
-                <span class="font-bold text-slate-600">개(학점) 일치</span>
+              <div id="scsDetailExactWrap" class="flex items-center gap-1.5 ${ruleType === 'exact' ? '' : 'hidden'}">
+                <input type="number" id="scsDetailExact" min="0" max="50" value="${exactVal}" oninput="window.updateScsDetailPreview()" class="w-20 px-2.5 py-2 text-center text-xs font-black border border-slate-300 rounded-xl bg-white text-indigo-700 outline-none focus:ring-2 focus:ring-purple-400" />
+                <span class="text-xs font-bold text-slate-600">개(학점) 일치</span>
               </div>
-
-              <button type="button" onclick="window.openStep3CategoryModal('${cat.id}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl font-bold transition cursor-pointer" title="명칭·색상 포함 상세 수정">
-                상세
-              </button>
             </div>
           </div>
-        `;
-      }).join('');
+        </div>
+      `;
     }
     window.renderStep3ConditionSettingsModal = renderStep3ConditionSettingsModal;
 
     function saveStep3ConditionSettingsFromModal() {
+      syncScsDetailToDraft();
       const sData = getStep3Data();
-      const cats = sData.categories || [];
-      cats.forEach((cat, idx) => {
-        const gEl = document.getElementById(`scsGrade_${idx}`);
-        const sEl = document.getElementById(`scsSem_${idx}`);
-        const rtEl = document.getElementById(`scsRuleType_${idx}`);
-        const minEl = document.getElementById(`scsMin_${idx}`);
-        const maxEl = document.getElementById(`scsMax_${idx}`);
-        const exEl = document.getElementById(`scsExact_${idx}`);
-
-        if (gEl) cat.targetGrade = gEl.value;
-        if (sEl) cat.targetSemester = sEl.value;
-        if (rtEl) cat.ruleType = rtEl.value;
-
-        const minV = minEl ? (parseInt(minEl.value, 10) || 0) : 0;
-        const maxV = maxEl ? (parseInt(maxEl.value, 10) || 0) : 0;
-        const exV = exEl ? (parseInt(exEl.value, 10) || 0) : 0;
-
-        cat.minCount = minV;
-        cat.minCredits = minV;
-        cat.maxCount = maxV;
-        cat.maxCredits = maxV;
-        cat.exactCount = exV;
-        cat.exactCredits = exV;
-      });
+      if (Array.isArray(_scsDraftCategories)) {
+        sData.categories = JSON.parse(JSON.stringify(_scsDraftCategories));
+      }
 
       saveStep3Data(sData);
       if (typeof renderStep3UI === 'function') renderStep3UI();

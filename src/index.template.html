@@ -3018,9 +3018,31 @@
         </div>
       </div>
 
-      <!-- Body -->
-      <div class="flex-1 overflow-y-auto p-5 space-y-3 custom-scrollbar bg-slate-50/50">
-        <div id="scsConditionsContainer" class="space-y-2.5">
+      <!-- Body: Top-Bottom Split Layout -->
+      <div class="flex-1 overflow-hidden flex flex-col bg-slate-50/50 divide-y divide-slate-200">
+        <!-- Top Panel: 교과군 목록 -->
+        <div class="p-4 bg-white flex flex-col gap-2.5 max-h-[34vh] shrink-0">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-slate-700 flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px]">1</span>
+              <span>교과군 목록</span>
+              <span class="text-[11px] font-medium text-slate-400">(항목을 클릭하면 아래에서 상세 설정을 편집합니다)</span>
+            </span>
+          </div>
+          <div id="scsCategoryListContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 overflow-y-auto custom-scrollbar pr-1">
+          </div>
+        </div>
+
+        <!-- Bottom Panel: 상세 설정 -->
+        <div class="flex-1 overflow-y-auto p-5 custom-scrollbar bg-slate-50/70">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-black text-slate-700 flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px]">2</span>
+              <span>상세 설정</span>
+            </span>
+          </div>
+          <div id="scsDetailContainer">
+          </div>
         </div>
       </div>
 
