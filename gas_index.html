@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_22:15)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.29_22:34)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -26510,6 +26510,8 @@ function createSangjiCourseSelectionForm() {
         // 학기별 점검 탭 진입: 사용자 요청에 따라 업로드/탭 진입 시 자동 실행하지 않고, [점검] 버튼 클릭 시 수동 실행
         if (window._creditAuditStudents && window._creditAuditStudents.length > 0) {
           renderCreditAuditTable();
+        } else if (MultiState.transferAnalysisApplied && Array.isArray(MultiState.registeredTransferStudents) && MultiState.registeredTransferStudents.length > 0) {
+          applyTransferStudentAnalysis();
         } else if (typeof renderTransferCategorySummaryTable === 'function') {
           renderTransferCategorySummaryTable();
         }
@@ -28541,6 +28543,8 @@ function createSangjiCourseSelectionForm() {
       // 등록된 전입생의 학년·반·번호·이름만 타깃팅하여 분석 작업 실시
       const candMap = new Map(getStep1StudentCandidatesForTransfer({ keysSet: new Set(regKeys) }).map(c => [c.key, c]));
       window._appliedTransferAnalysisList = regKeys.map(k => candMap.get(k)).filter(Boolean);
+      MultiState.transferAnalysisApplied = true;
+      if (typeof saveAllState === 'function') saveAllState();
       renderTransferCategorySummaryTable(window._appliedTransferAnalysisList);
     }
     window.applyTransferStudentAnalysis = applyTransferStudentAnalysis;
@@ -28567,6 +28571,7 @@ function createSangjiCourseSelectionForm() {
 
     function clearRegisteredTransferStudents() {
       MultiState.registeredTransferStudents = [];
+      MultiState.transferAnalysisApplied = false;
       window._appliedTransferAnalysisList = [];
       if (typeof saveAllState === 'function') saveAllState();
       renderTransferCategorySummaryTable([]);
@@ -30139,6 +30144,12 @@ window.renderYearGradeNav = renderYearGradeNav;
       if (externalData.transferCreditAuditConfig && typeof externalData.transferCreditAuditConfig === 'object') {
         MultiState.transferCreditAuditConfig = JSON.parse(JSON.stringify(externalData.transferCreditAuditConfig));
       }
+      if (Array.isArray(externalData.registeredTransferStudents)) {
+        MultiState.registeredTransferStudents = [...externalData.registeredTransferStudents];
+      } else {
+        MultiState.registeredTransferStudents = [];
+      }
+      MultiState.transferAnalysisApplied = !!externalData.transferAnalysisApplied;
       if (externalData.autoRecommendSubjectRules && typeof externalData.autoRecommendSubjectRules === 'object') {
         MultiState.autoRecommendSubjectRules = JSON.parse(JSON.stringify(externalData.autoRecommendSubjectRules));
       }

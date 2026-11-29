@@ -1095,6 +1095,12 @@ window.renderYearGradeNav = renderYearGradeNav;
       if (externalData.transferCreditAuditConfig && typeof externalData.transferCreditAuditConfig === 'object') {
         MultiState.transferCreditAuditConfig = JSON.parse(JSON.stringify(externalData.transferCreditAuditConfig));
       }
+      if (Array.isArray(externalData.registeredTransferStudents)) {
+        MultiState.registeredTransferStudents = [...externalData.registeredTransferStudents];
+      } else {
+        MultiState.registeredTransferStudents = [];
+      }
+      MultiState.transferAnalysisApplied = !!externalData.transferAnalysisApplied;
       if (externalData.autoRecommendSubjectRules && typeof externalData.autoRecommendSubjectRules === 'object') {
         MultiState.autoRecommendSubjectRules = JSON.parse(JSON.stringify(externalData.autoRecommendSubjectRules));
       }

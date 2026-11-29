@@ -6123,6 +6123,8 @@
         // 학기별 점검 탭 진입: 사용자 요청에 따라 업로드/탭 진입 시 자동 실행하지 않고, [점검] 버튼 클릭 시 수동 실행
         if (window._creditAuditStudents && window._creditAuditStudents.length > 0) {
           renderCreditAuditTable();
+        } else if (MultiState.transferAnalysisApplied && Array.isArray(MultiState.registeredTransferStudents) && MultiState.registeredTransferStudents.length > 0) {
+          applyTransferStudentAnalysis();
         } else if (typeof renderTransferCategorySummaryTable === 'function') {
           renderTransferCategorySummaryTable();
         }
@@ -8154,6 +8156,8 @@
       // 등록된 전입생의 학년·반·번호·이름만 타깃팅하여 분석 작업 실시
       const candMap = new Map(getStep1StudentCandidatesForTransfer({ keysSet: new Set(regKeys) }).map(c => [c.key, c]));
       window._appliedTransferAnalysisList = regKeys.map(k => candMap.get(k)).filter(Boolean);
+      MultiState.transferAnalysisApplied = true;
+      if (typeof saveAllState === 'function') saveAllState();
       renderTransferCategorySummaryTable(window._appliedTransferAnalysisList);
     }
     window.applyTransferStudentAnalysis = applyTransferStudentAnalysis;
@@ -8180,6 +8184,7 @@
 
     function clearRegisteredTransferStudents() {
       MultiState.registeredTransferStudents = [];
+      MultiState.transferAnalysisApplied = false;
       window._appliedTransferAnalysisList = [];
       if (typeof saveAllState === 'function') saveAllState();
       renderTransferCategorySummaryTable([]);
