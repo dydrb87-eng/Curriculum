@@ -2911,10 +2911,11 @@
         }
 
         // 1. 페이지 머리글, 문서 제목, 학교명, 날짜, 페이지 번호, 서브헤더(1학기/2학기) 및 소계/합계 필터링
+        const compactRowStr = rowStr.replace(/\s+/g, '');
         if (rowStr.includes('교육과정 편성표') || rowStr.includes('상지대관령고등학교')) continue;
         if (/^\d{4}\.\d{1,2}\.\d{1,2}\.?$/.test(rowStr.trim())) continue;
-        if (/^\d+\s*\/\s*\d+/.test(rowStr.replace(/\s+/g, ''))) continue;
-        if (/소계|합계|총이수학점|필수이수학점|선택이수학점/.test(rowStr.replace(/\s+/g, ''))) continue;
+        if (/^\d+\s*\/\s*\d+/.test(compactRowStr)) continue;
+        if (/소계|합계|총계|총이수학점|필수이수학점|선택이수학점|이수학점비율|교과\(군\)별|창의적체험활동/.test(compactRowStr)) continue;
         if (/^(1학기|2학기|\d학년|\s)+$/.test(rowStr)) continue;
 
         const rawGubun = (colMap.gubun >= 0 && colMap.gubun < row.length) ? String(row[colMap.gubun] || '').trim() : '';
@@ -2985,15 +2986,17 @@
           currentSubjType = rawSType;
         }
 
-        // 6. 유효 과목명 검증
+        // 6. 유효 과목명 검증 (숫자/비율/슬래시 표기 예: 100/64.0 등 비과목 텍스트 차단)
         if (!rawSName || rawSName.includes('선택과목') || /^과목명$|^과목$/.test(rawSName.replace(/\s+/g, ''))) continue;
         if (['공통', '일반 선택', '진로 선택', '융합 선택', '보통교과', '학교지정', '학생선택'].includes(rawSName)) continue;
+        if (/^(소계|합계|총계|비율|학점|이수학점|창의적\s*체험활동|자율활동|동아리활동|진로활동|봉사활동)$/.test(rawSName.replace(/\s+/g, ''))) continue;
 
         const cleanSubj = (typeof window.getBaseSubjectName === 'function')
           ? window.getBaseSubjectName(rawSName)
           : rawSName.replace(/[\(\[].*?[\)\]]/g, '').trim();
 
-        if (!cleanSubj) continue;
+        if (!cleanSubj || !/[가-힣a-zA-Z]/.test(cleanSubj)) continue;
+        if (/^\d+(\.\d+)?\s*[\/~-]\s*\d+(\.\d+)?/.test(cleanSubj)) continue;
 
         const pdfGroup = (typeof window.getDefault2022GroupForSubject === 'function')
           ? window.getDefault2022GroupForSubject(cleanSubj)

@@ -124,6 +124,7 @@
       autoRecommendSubjectRules: null, // [웹앱 공통] 과목명 기반 자동 추천 규칙 데이터 (교과군별 포함 과목명 키워드)
       subjectGroupsByAcademicYear: {}, // 교과군 설정 및 과목별 교과군 배정 데이터 (학년도별 영구 보존)
       customTeacherOrder: [], // 교사별 요약표 출력 순서 (모든 탭에서 영구 전역 공유)
+      feedbackMemos: [], // 인수인계 및 추후 작업·고민 메모 (전역 공유)
       activeYear: '2027.10.11.', // 하위: 현재 활성 기준 날짜
       activeGrade: '2학년', // 기본 2학년 ('2학년' | '3학년' | '전체')
       activeStep: 1, // 1: 1단계(수강신청 매트릭스), 2: 2단계(과목 그룹핑 & 분반)

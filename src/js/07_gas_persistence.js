@@ -1043,9 +1043,14 @@ window.renderYearGradeNav = renderYearGradeNav;
         MultiState.activeGrade = '2학년';
       }
 
-      // 6. 교사 순서, 교육과정, 출판사, 교과군 복원
+      // 6. 교사 순서, 피드백 메모, 교육과정, 출판사, 교과군 복원
       if (Array.isArray(externalData.customTeacherOrder)) {
         MultiState.customTeacherOrder = [...externalData.customTeacherOrder];
+      }
+      if (Array.isArray(externalData.feedbackMemos)) {
+        MultiState.feedbackMemos = JSON.parse(JSON.stringify(externalData.feedbackMemos));
+        try { localStorage.setItem('sg_curriculum_feedback_memos', JSON.stringify(MultiState.feedbackMemos)); } catch (e) {}
+        if (typeof window.updateFeedbackBadge === 'function') window.updateFeedbackBadge();
       }
       if (externalData.curriculumByAcademicYear && typeof externalData.curriculumByAcademicYear === 'object') {
         MultiState.curriculumByAcademicYear = {};
@@ -1909,6 +1914,202 @@ window.renderYearGradeNav = renderYearGradeNav;
       window.resetCurrentGradeClean(MultiState.activeGrade);
       closeCloudModal();
       alert(`[${MultiState.activeGrade}] 데이터가 완전히 초기화되었습니다.`);
+    });
+
+    // ==========================================
+    // 📝 피드백 / 인수인계 메모 관리
+    // ==========================================
+    const FEEDBACK_STORAGE_KEY = 'sg_curriculum_feedback_memos';
+    window._feedbackActiveFilter = 'all';
+
+    function loadFeedbackMemos() {
+      if (Array.isArray(MultiState?.feedbackMemos) && MultiState.feedbackMemos.length > 0) {
+        return MultiState.feedbackMemos;
+      }
+      try {
+        const raw = localStorage.getItem(FEEDBACK_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            if (MultiState) MultiState.feedbackMemos = parsed;
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      if (MultiState && !Array.isArray(MultiState.feedbackMemos)) MultiState.feedbackMemos = [];
+      return MultiState?.feedbackMemos || [];
+    }
+
+    function saveFeedbackMemos(list) {
+      if (MultiState) MultiState.feedbackMemos = list;
+      try { localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(list)); } catch (e) {}
+      if (typeof saveMultiStateToStorage === 'function') {
+        try { saveMultiStateToStorage(); } catch (e) {}
+      }
+      updateFeedbackBadge();
+    }
+
+    function updateFeedbackBadge() {
+      const badge = document.getElementById('feedbackCountBadge');
+      if (!badge) return;
+      const list = loadFeedbackMemos();
+      const pendingCnt = list.filter(m => !m.done).length;
+      if (pendingCnt > 0) {
+        badge.textContent = String(pendingCnt);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+    window.updateFeedbackBadge = updateFeedbackBadge;
+
+    function openFeedbackMemoModal() {
+      const modal = document.getElementById('feedbackMemoModal');
+      if (!modal) return;
+      renderFeedbackMemoModal();
+      modal.classList.remove('hidden');
+    }
+    window.openFeedbackMemoModal = openFeedbackMemoModal;
+
+    function closeFeedbackMemoModal() {
+      const modal = document.getElementById('feedbackMemoModal');
+      if (modal) modal.classList.add('hidden');
+    }
+    window.closeFeedbackMemoModal = closeFeedbackMemoModal;
+
+    function setFeedbackFilter(filterKey) {
+      window._feedbackActiveFilter = filterKey || 'all';
+      renderFeedbackMemoModal();
+    }
+    window.setFeedbackFilter = setFeedbackFilter;
+
+    function addFeedbackMemo() {
+      const catEl = document.getElementById('feedbackCategoryInput');
+      const txtEl = document.getElementById('feedbackContentInput');
+      if (!txtEl) return;
+      const content = txtEl.value.trim();
+      if (!content) {
+        alert('메모 내용을 입력해주세요.');
+        txtEl.focus();
+        return;
+      }
+      const category = catEl ? catEl.value : '인수인계';
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const dateStr = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+      const list = [...loadFeedbackMemos()];
+      list.unshift({
+        id: 'fb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        category,
+        content,
+        done: false,
+        createdAt: dateStr
+      });
+      saveFeedbackMemos(list);
+      txtEl.value = '';
+      renderFeedbackMemoModal();
+    }
+    window.addFeedbackMemo = addFeedbackMemo;
+
+    function toggleFeedbackMemoDone(id) {
+      const list = loadFeedbackMemos().map(m => m.id === id ? { ...m, done: !m.done } : m);
+      saveFeedbackMemos(list);
+      renderFeedbackMemoModal();
+    }
+    window.toggleFeedbackMemoDone = toggleFeedbackMemoDone;
+
+    function editFeedbackMemo(id) {
+      const list = loadFeedbackMemos();
+      const target = list.find(m => m.id === id);
+      if (!target) return;
+      const next = prompt('메모 내용을 수정하세요:', target.content);
+      if (next === null) return;
+      const trimmed = next.trim();
+      if (!trimmed) return;
+      const updated = list.map(m => m.id === id ? { ...m, content: trimmed } : m);
+      saveFeedbackMemos(updated);
+      renderFeedbackMemoModal();
+    }
+    window.editFeedbackMemo = editFeedbackMemo;
+
+    function deleteFeedbackMemo(id) {
+      if (!confirm('이 메모를 삭제하시겠습니까?')) return;
+      const list = loadFeedbackMemos().filter(m => m.id !== id);
+      saveFeedbackMemos(list);
+      renderFeedbackMemoModal();
+    }
+    window.deleteFeedbackMemo = deleteFeedbackMemo;
+
+    function renderFeedbackMemoModal() {
+      const tabsEl = document.getElementById('feedbackFilterTabs');
+      const listEl = document.getElementById('feedbackMemoList');
+      const footerEl = document.getElementById('feedbackFooterSummary');
+      if (!tabsEl || !listEl) return;
+
+      const all = loadFeedbackMemos();
+      const filter = window._feedbackActiveFilter || 'all';
+      const pendingCount = all.filter(m => !m.done).length;
+      const doneCount = all.filter(m => m.done).length;
+
+      const tabs = [
+        { key: 'all', label: `전체 (${all.length})` },
+        { key: '인수인계', label: `📌 인수인계 (${all.filter(m => m.category === '인수인계').length})` },
+        { key: '추후 반영', label: `🔧 추후 반영 (${all.filter(m => m.category === '추후 반영').length})` },
+        { key: '고민·검토', label: `💭 고민·검토 (${all.filter(m => m.category === '고민·검토').length})` },
+        { key: 'done', label: `✅ 완료됨 (${doneCount})` }
+      ];
+
+      tabsEl.innerHTML = tabs.map(t => {
+        const active = filter === t.key;
+        return `<button type="button" onclick="window.setFeedbackFilter('${t.key}')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${active ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${t.label}</button>`;
+      }).join('');
+
+      const filtered = all.filter(m => {
+        if (filter === 'all') return true;
+        if (filter === 'done') return !!m.done;
+        return m.category === filter;
+      });
+
+      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const catBadge = (c) => {
+        if (c === '인수인계') return 'bg-rose-50 text-rose-700 border-rose-200';
+        if (c === '추후 반영') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        if (c === '고민·검토') return 'bg-purple-50 text-purple-700 border-purple-200';
+        return 'bg-slate-100 text-slate-700 border-slate-200';
+      };
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="text-center py-12 text-xs text-slate-400 font-medium">등록된 메모가 없습니다. 위 입력란에서 인수인계나 추후 반영할 내용을 작성해보세요.</div>';
+      } else {
+        listEl.innerHTML = filtered.map(m => `
+          <div class="p-3.5 rounded-2xl border ${m.done ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-white border-amber-200/80'} shadow-3xs flex items-start justify-between gap-3">
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+              <input type="checkbox" ${m.done ? 'checked' : ''} onchange="window.toggleFeedbackMemoDone('${m.id}')" class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0" title="완료 처리" />
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${catBadge(m.category)}">${esc(m.category)}</span>
+                  <span class="text-[10px] text-slate-400 font-medium">${esc(m.createdAt || '')}</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-800 font-medium whitespace-pre-wrap break-words ${m.done ? 'line-through text-slate-400' : ''}">${esc(m.content)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="window.editFeedbackMemo('${m.id}')" class="px-2 py-1 text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer">수정</button>
+              <button type="button" onclick="window.deleteFeedbackMemo('${m.id}')" class="px-2 py-1 text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition cursor-pointer">삭제</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      if (footerEl) {
+        footerEl.textContent = `전체 ${all.length}건 · 미완료 ${pendingCount}건 · 완료 ${doneCount}건`;
+      }
+    }
+    window.renderFeedbackMemoModal = renderFeedbackMemoModal;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      updateFeedbackBadge();
     });
 
     // ==========================================

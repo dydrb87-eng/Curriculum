@@ -114,6 +114,12 @@
           <span>🔄</span>
           <span>초기화</span>
         </button>
+
+        <button id="btnOpenFeedbackModal" type="button" onclick="window.openFeedbackMemoModal()" class="px-3.5 py-2 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors border border-amber-300/90 flex items-center space-x-1 cursor-pointer select-none shadow-2xs" title="인수인계 및 추후 작업 시 반영·고민할 내용을 메모합니다">
+          <span>📝</span>
+          <span>피드백</span>
+          <span id="feedbackCountBadge" class="hidden ml-0.5 px-1.5 py-0.2 text-[10px] font-black rounded-full bg-amber-600 text-white">0</span>
+        </button>
       </div>
     </div>
   </header>
@@ -251,17 +257,6 @@
                   <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
                     <span id="neisCurriculumCardTitle">[2학년] NEIS 입학생교육과정 편성표</span>
                     <span id="neisCurriculumStatusBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">미등록</span>
-                    <div class="relative group inline-block">
-                      <span class="w-4.5 h-4.5 rounded-full bg-slate-100 hover:bg-emerald-100 text-slate-500 hover:text-emerald-700 font-black text-xs flex items-center justify-center cursor-help transition">?</span>
-                      <div class="hidden group-hover:block absolute left-0 sm:left-full top-full sm:top-0 sm:ml-2 mt-1 sm:mt-0 w-84 p-3 bg-slate-900 text-white text-[11px] rounded-xl shadow-xl z-30 pointer-events-none">
-                        <div class="font-bold text-emerald-300 mb-1">📋 NEIS 입학생교육과정 편성표 안내</div>
-                        <ul class="list-disc list-inside space-y-0.5 text-slate-200">
-                          <li><strong>파일 양식</strong>: 나이스 [교육과정-편성및배정-입학생3개년편성표] 엑셀/CSV 원본 파일</li>
-                          <li><strong>자동 처리</strong>: 셀 병합 해제, 지정/선택 자동 분류, 1·2학기 시수(학점) 자동 산출</li>
-                          <li><strong>기준 데이터</strong>: 전체 시수종합, 1단계 과목명, 교과군 설정의 절대 기준 데이터로 작동</li>
-                        </ul>
-                      </div>
-                    </div>
                   </h3>
                   <p id="neisCurriculumCardDesc" class="hidden"></p>
                 </div>
@@ -341,19 +336,8 @@
                   <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                     <span id="priorCardTitle">[2학년] 사전데이터 등록</span>
                     <span id="priorCardGradeBadge" class="hidden"></span>
-                    <div class="relative group inline-block">
-                      <span class="w-4.5 h-4.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-500 hover:text-indigo-700 font-black text-xs flex items-center justify-center cursor-help transition">?</span>
-                      <div class="hidden group-hover:block absolute left-full top-0 ml-2 w-80 p-3 bg-slate-900 text-white text-[11px] rounded-xl shadow-xl z-30 pointer-events-none">
-                        <div class="font-bold text-amber-300 mb-1">📋 사전 데이터(명부/기이수) 엑셀 항목</div>
-                        <ul class="list-disc list-inside space-y-0.5 text-slate-200">
-                          <li><strong>필수 열</strong>: 학년, 학기, 반, 번호, 성명, 과목명, 단위수</li>
-                          <li><strong>자동 인식</strong>: NEIS '수강생편성-학생편성현황' 엑셀 원본 그대로 인식</li>
-                          <li><strong>정규화</strong>: 띄어쓰기 무관, 기이수 과목 자동 취합 대조</li>
-                        </ul>
-                      </div>
-                    </div>
                   </h3>
-                  <p id="priorCardDesc" class="text-[11px] text-slate-500 mt-0.5">NIES-학교생활기록부-교과학습발달상황-XLS data (반별 엑셀 파일 등록)</p>
+                  <p id="priorCardDesc" class="hidden"></p>
                 </div>
               </div>
               <div class="flex items-center gap-2">
@@ -418,27 +402,22 @@
 
               <!-- 3학년 모드: 듀얼 등록 존 (현 2학년: 1학기 교과학습발달상황 + 2학기 학생편성현황 좌우 분할) -->
               <div id="priorZoneG3" class="hidden space-y-3">
-                <div class="p-2.5 bg-amber-50/90 rounded-xl border border-amber-200 text-amber-900 text-[11px] leading-relaxed flex items-start gap-2 shadow-2xs">
-                  <span class="text-sm shrink-0">💡</span>
-                  <div>
-                    <strong class="font-bold text-amber-950">현 2학년 사전 데이터 등록 안내:</strong><br />
-                    2학년 1학기까지 수강한 과목(<strong>교과학습발달상황</strong>)과 현재 2학기 수강 중인 과목(<strong>학생편성현황</strong>)을 좌우 각 슬롯에 등록합니다.
-                  </div>
-                </div>
-
                 <!-- 1학기 & 2학기 좌우 2분할 그리드 -->
                 <div class="grid grid-cols-2 gap-3">
                   <!-- 슬롯 1: 1학기 기이수 과목 (교과학습발달상황) -->
                   <div class="p-3 bg-indigo-50/30 hover:bg-indigo-50/60 rounded-xl border-2 border-dashed border-indigo-200 hover:border-indigo-400 transition-all flex flex-col justify-between space-y-2">
                     <div class="space-y-1.5">
                       <div class="flex items-center justify-between gap-1 flex-wrap">
-                        <span class="inline-flex items-center gap-1.5 font-bold text-xs text-indigo-950">
-                          <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs shrink-0">1</span>
-                          <span>1학기 기이수 과목</span>
+                        <span class="inline-flex items-start gap-1.5 font-bold text-xs text-indigo-950">
+                          <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs shrink-0 mt-0.5">1</span>
+                          <span class="flex flex-col leading-tight">
+                            <span>교과학습발달상황 업로드</span>
+                            <span class="text-[10px] font-semibold text-sky-500 mt-0.5">1학기 기이수 과목 확인</span>
+                          </span>
                         </span>
                         <span id="badgeSem1Status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 shrink-0">미등록</span>
                       </div>
-                      <p class="text-[10px] text-slate-500 leading-tight">교과학습발달상황 (반별 다중 등록)</p>
+                      <p class="text-[10px] text-slate-500 leading-tight">반별 다중 등록 가능</p>
                     </div>
 
                     <!-- 1학기 드롭존 -->
@@ -472,13 +451,15 @@
                   <div class="p-3 bg-blue-50/30 hover:bg-blue-50/60 rounded-xl border-2 border-dashed border-blue-200 hover:border-blue-400 transition-all flex flex-col justify-between space-y-2">
                     <div class="space-y-1.5">
                       <div class="flex items-center justify-between gap-1 flex-wrap">
-                        <span class="inline-flex items-center gap-1.5 font-bold text-xs text-blue-950">
-                          <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs shrink-0">2</span>
-                          <span>2학기 수강 과목</span>
+                        <span class="inline-flex items-start gap-1.5 font-bold text-xs text-blue-950">
+                          <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs shrink-0 mt-0.5">2</span>
+                          <span class="flex flex-col leading-tight">
+                            <span>학생편성현황 업로드</span>
+                            <span class="text-[10px] font-semibold text-sky-500 mt-0.5">2학기 수강 과목 확인</span>
+                          </span>
                         </span>
                         <span id="badgeSem2Status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 shrink-0">미등록</span>
                       </div>
-                      <p class="text-[10px] text-slate-500 leading-tight">학생편성현황 (1~2행 헤더 엑셀)</p>
                     </div>
 
                     <!-- 2학기 드롭존 -->
@@ -542,22 +523,10 @@
                 <span class="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-black text-sm shadow-xs">3</span>
                 <div>
                   <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                    <span id="surveyCardTitle">[2학년] 수강신청 조사 엑셀 파일</span>
+                    <span id="surveyCardTitle">[2학년] 수강신청 조사 엑셀 파일 업로드</span>
                     <span id="surveyCardGradeBadge" class="hidden"></span>
-                    <div class="relative group inline-block">
-                      <span class="w-4.5 h-4.5 rounded-full bg-slate-100 hover:bg-blue-100 text-slate-500 hover:text-blue-700 font-black text-xs flex items-center justify-center cursor-help transition">?</span>
-                      <div class="hidden group-hover:block absolute left-full top-0 ml-2 w-80 p-3 bg-slate-900 text-white text-[11px] rounded-xl shadow-xl z-30 pointer-events-none">
-                        <div class="font-bold text-amber-300 mb-1">📋 수강신청 엑셀 틀(항목) 및 인식 규칙</div>
-                        <ul class="list-disc list-inside space-y-0.5 text-slate-200">
-                          <li><strong>필수 열 항목</strong>: 반, 번호, 이름(또는 성명), 1학기 과목열들, 2학기 과목열들</li>
-                          <li><strong>선택과목 열 인식</strong>: 열 제목에 '1학기', '2학기' 또는 '택1', '택2' 등이 적혀 있으면 자동 인식</li>
-                          <li><strong>자동 정규화</strong>: 띄어쓰기, 로마숫자(I, Ⅰ), 특수문자 무관하게 자동 매칭</li>
-                          <li><strong>결시 제외</strong>: 없음, 무, -, X 등은 수강생 집계에서 자동 제외</li>
-                        </ul>
-                      </div>
-                    </div>
                   </h3>
-                  <p class="text-[11px] text-slate-500 mt-0.5">학생들이 응답한 선택과목 신청 결과 엑셀 파일 (새 파일 업로드 시 교체)</p>
+                  <p class="text-[10px] font-semibold text-sky-500 mt-0.5">새 파일 업로드 시 교체</p>
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0">
@@ -2500,6 +2469,9 @@
           <button type="button" onclick="window.assignSubjectsByMasterData()" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300/90 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1 shadow-2xs" title="기준 데이터(2022 개정 192개 선택과목)에 따라 교과군에 과목을 자동 배정합니다">
             <span>📚 교과군별 과목 배정</span>
           </button>
+          <button type="button" onclick="window.openScmCategoryConfigModal()" class="px-2.5 py-1 bg-slate-50/70 hover:bg-slate-100 text-slate-500 hover:text-slate-700 border border-slate-200/80 rounded-lg text-[11px] font-medium transition cursor-pointer flex items-center gap-1" title="교과군별로 어떤 과목이 포함되도록 설정되어 있는지 확인합니다">
+            <span>⚙️ 교과군별 과목 설정</span>
+          </button>
           <button type="button" onclick="window.closeSubjectCategoryManagerModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
         </div>
       </div>
@@ -2700,6 +2672,59 @@
         </div>
       </div>
 
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: 교과군별 과목 설정 확인 모달 -->
+  <!-- ========================================================================= -->
+  <div id="scmCategoryConfigModal" onclick="if(event.target.id === 'scmCategoryConfigModal') window.closeScmCategoryConfigModal();" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200/90 overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Header -->
+      <div class="px-6 py-4 bg-gradient-to-r from-purple-50/70 via-white to-indigo-50/60 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg border border-purple-200">⚙️</div>
+          <div>
+            <h3 class="text-base font-black text-slate-800">교과군별 과목 설정 확인</h3>
+            <p class="text-xs text-slate-500 mt-0.5">각 교과군에 어떤 과목이 포함되도록 설정되어 있는지 기준 데이터와 현재 배정 내역을 한눈에 확인합니다.</p>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeScmCategoryConfigModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
+      </div>
+
+      <!-- Toolbar: Tabs + Search -->
+      <div class="px-6 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200 shadow-3xs">
+          <button type="button" id="scmConfigTabMaster" onclick="window.setScmCategoryConfigTab('master')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-purple-600 text-white transition cursor-pointer">
+            📋 자동 배정 기준 (2022 개정 마스터)
+          </button>
+          <button type="button" id="scmConfigTabCurrent" onclick="window.setScmCategoryConfigTab('current')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+            🏷️ 현재 배정된 과목 현황
+          </button>
+        </div>
+
+        <div class="relative min-w-[220px] flex-1 max-w-xs">
+          <input type="text" id="scmConfigSearchInput" oninput="window.renderScmCategoryConfigModal()" placeholder="과목명 또는 교과군 검색..." class="w-full text-xs bg-white border border-slate-300 rounded-xl pl-8 pr-7 py-1.5 font-medium focus:border-purple-400 focus:ring-1 focus:ring-purple-200 outline-none">
+          <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+          <button type="button" onclick="const inp=document.getElementById('scmConfigSearchInput'); if(inp){inp.value=''; window.renderScmCategoryConfigModal();}" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer" title="검색어 지우기">✕</button>
+        </div>
+      </div>
+
+      <!-- Group Filter Pills -->
+      <div id="scmConfigGroupPills" class="px-6 py-2.5 bg-white border-b border-slate-100 flex flex-wrap items-center gap-1.5 shrink-0">
+      </div>
+
+      <!-- Body -->
+      <div id="scmConfigBody" class="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/40 space-y-4 custom-scrollbar">
+      </div>
+
+      <!-- Footer -->
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <span id="scmConfigFooterSummary" class="text-xs font-medium text-slate-600"></span>
+        <button type="button" onclick="window.closeScmCategoryConfigModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer">
+          닫기
+        </button>
+      </div>
     </div>
   </div>
 
@@ -4651,6 +4676,60 @@
     </div>
   </div>
 
+  <!-- ========================================================================= -->
+  <!-- MODAL: 피드백 / 인수인계 메모 모달 -->
+  <!-- ========================================================================= -->
+  <div id="feedbackMemoModal" onclick="if(event.target.id === 'feedbackMemoModal') window.closeFeedbackMemoModal();" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Header -->
+      <div class="px-6 py-4 bg-gradient-to-r from-amber-50/80 via-white to-orange-50/50 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg border border-amber-200">📝</div>
+          <div>
+            <h3 class="text-base font-black text-slate-800">피드백 · 인수인계 메모</h3>
+            <p class="text-xs text-slate-500 mt-0.5">인수인계 사항이나 추후 작업 시 반영·고민할 내용을 기록합니다. (자동 저장 & 작업 저장 JSON 포함)</p>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeFeedbackMemoModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
+      </div>
+
+      <!-- New Memo Form -->
+      <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-200 space-y-2.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="feedbackCategoryInput" class="text-xs font-bold bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-slate-700 outline-none focus:border-amber-400">
+            <option value="인수인계">📌 인수인계</option>
+            <option value="추후 반영">🔧 추후 반영</option>
+            <option value="고민·검토">💭 고민·검토</option>
+            <option value="기타">🗒️ 기타</option>
+          </select>
+          <span class="text-[11px] text-slate-400 font-medium">분류를 선택하고 아래에 메모를 입력하세요.</span>
+        </div>
+        <div class="flex gap-2 items-end">
+          <textarea id="feedbackContentInput" rows="2" placeholder="예: 3학년 2학기 선택과목 중 교양 과목 학점 기준 재확인 필요..." class="flex-1 text-xs bg-white border border-slate-300 rounded-xl px-3 py-2 font-medium focus:border-amber-400 focus:ring-1 focus:ring-amber-200 outline-none resize-y min-h-[54px]"></textarea>
+          <button type="button" onclick="window.addFeedbackMemo()" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black transition cursor-pointer shrink-0 shadow-2xs">
+            + 메모 등록
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div id="feedbackFilterTabs" class="px-6 py-2.5 bg-white border-b border-slate-100 flex flex-wrap items-center gap-1.5 shrink-0">
+      </div>
+
+      <!-- Memo List -->
+      <div id="feedbackMemoList" class="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/40 space-y-2.5 custom-scrollbar">
+      </div>
+
+      <!-- Footer -->
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <span id="feedbackFooterSummary" class="text-xs font-medium text-slate-500"></span>
+        <button type="button" onclick="window.closeFeedbackMemoModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= APPLICATION JAVASCRIPT ================= -->
   <div id="curriculumHarmonizeModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 hidden p-3 sm:p-4">
     <div class="bg-white rounded-3xl shadow-2xl max-w-5xl w-full max-h-[92vh] flex flex-col border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -4857,6 +4936,60 @@
         </div>
       </div>
 
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: 피드백 / 인수인계 메모 모달 -->
+  <!-- ========================================================================= -->
+  <div id="feedbackMemoModal" onclick="if(event.target.id === 'feedbackMemoModal') window.closeFeedbackMemoModal();" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Header -->
+      <div class="px-6 py-4 bg-gradient-to-r from-amber-50/80 via-white to-orange-50/50 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg border border-amber-200">📝</div>
+          <div>
+            <h3 class="text-base font-black text-slate-800">피드백 · 인수인계 메모</h3>
+            <p class="text-xs text-slate-500 mt-0.5">인수인계 사항이나 추후 작업 시 반영·고민할 내용을 기록합니다. (자동 저장 & 작업 저장 JSON 포함)</p>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeFeedbackMemoModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
+      </div>
+
+      <!-- New Memo Form -->
+      <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-200 space-y-2.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="feedbackCategoryInput" class="text-xs font-bold bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-slate-700 outline-none focus:border-amber-400">
+            <option value="인수인계">📌 인수인계</option>
+            <option value="추후 반영">🔧 추후 반영</option>
+            <option value="고민·검토">💭 고민·검토</option>
+            <option value="기타">🗒️ 기타</option>
+          </select>
+          <span class="text-[11px] text-slate-400 font-medium">분류를 선택하고 아래에 메모를 입력하세요.</span>
+        </div>
+        <div class="flex gap-2 items-end">
+          <textarea id="feedbackContentInput" rows="2" placeholder="예: 3학년 2학기 선택과목 중 교양 과목 학점 기준 재확인 필요..." class="flex-1 text-xs bg-white border border-slate-300 rounded-xl px-3 py-2 font-medium focus:border-amber-400 focus:ring-1 focus:ring-amber-200 outline-none resize-y min-h-[54px]"></textarea>
+          <button type="button" onclick="window.addFeedbackMemo()" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black transition cursor-pointer shrink-0 shadow-2xs">
+            + 메모 등록
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div id="feedbackFilterTabs" class="px-6 py-2.5 bg-white border-b border-slate-100 flex flex-wrap items-center gap-1.5 shrink-0">
+      </div>
+
+      <!-- Memo List -->
+      <div id="feedbackMemoList" class="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/40 space-y-2.5 custom-scrollbar">
+      </div>
+
+      <!-- Footer -->
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <span id="feedbackFooterSummary" class="text-xs font-medium text-slate-500"></span>
+        <button type="button" onclick="window.closeFeedbackMemoModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer">
+          닫기
+        </button>
+      </div>
     </div>
   </div>
 

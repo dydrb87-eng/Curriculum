@@ -724,7 +724,9 @@
 
     // 2022 개정 교육과정 고교 선택과목 전체 목록 (192개 과목 기본 마스터 데이터)
     const DEFAULT_2022_ELECTIVE_MASTER = [
-      // 국어 (9)
+      // 국어 (11)
+      { group: '국어', subject: '기본국어1', subjectType: '공통' },
+      { group: '국어', subject: '기본국어2', subjectType: '공통' },
       { group: '국어', subject: '화법과 언어', subjectType: '일반 선택' },
       { group: '국어', subject: '독서와 작문', subjectType: '일반 선택' },
       { group: '국어', subject: '문학', subjectType: '일반 선택' },
@@ -736,8 +738,8 @@
       { group: '국어', subject: '언어생활 탐구', subjectType: '융합 선택' },
 
       // 수학 (18)
-      { group: '수학', subject: '기본수학1', subjectType: '공통대체' },
-      { group: '수학', subject: '기본수학2', subjectType: '공통대체' },
+      { group: '수학', subject: '기본수학1', subjectType: '공통' },
+      { group: '수학', subject: '기본수학2', subjectType: '공통' },
       { group: '수학', subject: '대수', subjectType: '일반 선택' },
       { group: '수학', subject: '미적분Ⅰ', subjectType: '일반 선택' },
       { group: '수학', subject: '확률과 통계', subjectType: '일반 선택' },
@@ -756,8 +758,8 @@
       { group: '수학', subject: '고급 미적분', subjectType: '진로 선택' },
 
       // 영어 (21)
-      { group: '영어', subject: '기본영어1', subjectType: '공통대체' },
-      { group: '영어', subject: '기본영어2', subjectType: '공통대체' },
+      { group: '영어', subject: '기본영어1', subjectType: '공통' },
+      { group: '영어', subject: '기본영어2', subjectType: '공통' },
       { group: '영어', subject: '영어Ⅰ', subjectType: '일반 선택' },
       { group: '영어', subject: '영어Ⅱ', subjectType: '일반 선택' },
       { group: '영어', subject: '영어 독해와 작문', subjectType: '일반 선택' },
@@ -948,7 +950,11 @@
       const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(raw) : raw.replace(/[\(\[].*?[\)\]]/g, '').trim();
       const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
 
+      if (/^공통국어[12ⅠⅡ]?$/.test(norm)) return '국어';
+      if (/^공통수학[12ⅠⅡ]?$/.test(norm)) return '수학';
+      if (/^공통영어[12ⅠⅡ]?$/.test(norm)) return '영어';
       if (/^통합사회[12ⅠⅡ]?$/.test(norm)) return '사회';
+      if (/^(통합과학|과학탐구실험)[12ⅠⅡ]?$/.test(norm)) return '과학';
 
       for (const item of DEFAULT_2022_ELECTIVE_MASTER) {
         if (item.subject === raw || item.subject === clean) return item.group;
@@ -979,8 +985,18 @@
       };
 
       const extraMasterItems = [
+        { group: '국어', subject: '공통국어1', subjectType: '공통' },
+        { group: '국어', subject: '공통국어2', subjectType: '공통' },
+        { group: '수학', subject: '공통수학1', subjectType: '공통' },
+        { group: '수학', subject: '공통수학2', subjectType: '공통' },
+        { group: '영어', subject: '공통영어1', subjectType: '공통' },
+        { group: '영어', subject: '공통영어2', subjectType: '공통' },
         { group: '사회', subject: '통합사회1', subjectType: '공통' },
-        { group: '사회', subject: '통합사회2', subjectType: '공통' }
+        { group: '사회', subject: '통합사회2', subjectType: '공통' },
+        { group: '과학', subject: '통합과학1', subjectType: '공통' },
+        { group: '과학', subject: '통합과학2', subjectType: '공통' },
+        { group: '과학', subject: '과학탐구실험1', subjectType: '공통' },
+        { group: '과학', subject: '과학탐구실험2', subjectType: '공통' }
       ];
 
       [...DEFAULT_2022_ELECTIVE_MASTER, ...extraMasterItems].forEach(item => {
@@ -1474,6 +1490,7 @@
           const gradeStr = s.gradeStr || `${s.grade}학년`;
           const sem = Number(s.semester) || 1;
           const subj = s.subject.trim();
+          if (!/[가-힣a-zA-Z]/.test(subj) || /^\d+(\.\d+)?\s*[\/~-]\s*\d+(\.\d+)?/.test(subj)) return;
           const key = `${gradeStr}::${sem}학기::${subj}`;
           if (!map.has(key)) {
             const isCommon = s.subjectType === '공통' || s.isCommon || s.grade === 1 || s.type === '학교지정' || (typeof isSubjectExcludedFromValidation === 'function' && isSubjectExcludedFromValidation(subj, gradeStr));
@@ -3485,43 +3502,282 @@
 
         // 전체 등록 교과군별 선택과목 마스터 배정표 시트 추가 (편제표 미등록 시에도 항상 다운로드 가능)
         const allPool = (typeof getAllCurriculumSubjectsForStep3 === 'function') ? getAllCurriculumSubjectsForStep3() : [];
-        const masterRows = [
-          [`[${acadYearStr}] 교과군별 선택과목 배정 현황 (2022 개정 기본 + 학교 개설 과목)`],
-          [`출력일시: ${new Date().toLocaleString()} | 총 등록 교과군: ${allCategories.length}개`],
-          [],
-          ['순번', '교과군', '과목명', '과목구분', '학년/학기', '교과군 이수조건', '출처']
-        ];
+        const masterTotalCols = 7;
+        const masterRows = [];
+        const masterMerges = [];
+        const masterRowHeights = [];
+
+        // Row 0: Title
+        const mTitleRow = [`[${acadYearStr}] 교과군별 선택과목 전체 목록`];
+        for (let c = 1; c < masterTotalCols; c++) mTitleRow.push('');
+        masterRows.push(mTitleRow);
+        masterMerges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: masterTotalCols - 1 } });
+        masterRowHeights.push({ hpt: 34 });
+
+        // Row 1: Subtitle
         const seenMasterSubj = new Set();
-        let mIdx = 1;
-        // 교과군 순서대로 정렬하여 깔끔하게 정리
+        // 교과군 순서대로 정렬하여 깔끔하게 정리 (미지정은 맨 뒤로)
         const sortedForExport = [...allPool].filter(item => {
           const cleanS = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(item.subject) : String(item.subject || '').trim();
           if (!cleanS || seenMasterSubj.has(cleanS)) return false;
           seenMasterSubj.add(cleanS);
           return true;
         }).sort((a, b) => {
-          const ca = (typeof getSubjectCategory === 'function') ? (allCategories.find(c => c.id === getSubjectCategory(a.subject, a.grade))?.name || '미지정') : '미지정';
-          const cb = (typeof getSubjectCategory === 'function') ? (allCategories.find(c => c.id === getSubjectCategory(b.subject, b.grade))?.name || '미지정') : '미지정';
+          const catA = (typeof getSubjectCategory === 'function') ? allCategories.find(c => c.id === getSubjectCategory(a.subject, a.grade)) : null;
+          const catB = (typeof getSubjectCategory === 'function') ? allCategories.find(c => c.id === getSubjectCategory(b.subject, b.grade)) : null;
+          if (catA && !catB) return -1;
+          if (!catA && catB) return 1;
+          const ca = catA ? catA.name : '미지정';
+          const cb = catB ? catB.name : '미지정';
           if (ca !== cb) return ca.localeCompare(cb, 'ko');
           return String(a.subject || '').localeCompare(String(b.subject || ''), 'ko');
         });
 
-        sortedForExport.forEach(item => {
-          const catId = (typeof getSubjectCategory === 'function') ? getSubjectCategory(item.subject, item.grade) : null;
-          const catObj = catId ? allCategories.find(c => c.id === catId) : null;
-          const srcLabel = item.source === 'curriculum' ? '전체시수종합' : (item.source === 'neisCurriculum' ? '편성표' : (item.source === 'master2022' ? '2022기본목록' : '기타'));
-          masterRows.push([
-            mIdx++,
-            catObj ? catObj.name : '미지정',
-            item.subject,
-            item.subjectType || '-',
-            item.grade === '선택과목' ? '선택과목' : `${item.grade} ${item.semester}학기`,
-            catObj ? formatStep3RuleDesc(catObj) : '-',
-            srcLabel
-          ]);
-        });
+        const mSubTitleRow = [`출력일시: ${new Date().toLocaleString()} | 총 등록 교과군: ${allCategories.length}개 | 총 과목 수: ${sortedForExport.length}과목`];
+        for (let c = 1; c < masterTotalCols; c++) mSubTitleRow.push('');
+        masterRows.push(mSubTitleRow);
+        masterMerges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: masterTotalCols - 1 } });
+        masterRowHeights.push({ hpt: 20 });
+
+        // Row 2: Spacer
+        masterRows.push([]);
+        masterRowHeights.push({ hpt: 10 });
+
+        // Row 3: Section Banner
+        const masterBannerR = masterRows.length;
+        const mBannerRow = [`📋 교과군별 선택과목 배정 현황 (2022 개정 교육과정 기본 + 학교 개설 과목)`];
+        for (let c = 1; c < masterTotalCols; c++) mBannerRow.push('');
+        masterRows.push(mBannerRow);
+        masterMerges.push({ s: { r: masterBannerR, c: 0 }, e: { r: masterBannerR, c: masterTotalCols - 1 } });
+        masterRowHeights.push({ hpt: 26 });
+
+        // Row 4: Table Header
+        const masterHeaderR = masterRows.length;
+        masterRows.push(['순번', '소속 교과군', '과목명', '과목 구분', '개설 학년·학기', '교과군 이수 조건', '데이터 출처']);
+        masterRowHeights.push({ hpt: 28 });
+
+        // Data Rows
+        const masterDataStartR = masterRows.length;
+        const masterRowMeta = [];
+        let mIdx = 1;
+
+        if (sortedForExport.length === 0) {
+          const emptyRow = ['(등록된 선택과목 데이터가 없습니다)', '', '', '', '', '', ''];
+          masterRows.push(emptyRow);
+          masterMerges.push({ s: { r: masterDataStartR, c: 0 }, e: { r: masterDataStartR, c: masterTotalCols - 1 } });
+          masterRowHeights.push({ hpt: 28 });
+          masterRowMeta.push({ isEmpty: true });
+        } else {
+          let prevCatKey = null;
+          sortedForExport.forEach(item => {
+            const catId = (typeof getSubjectCategory === 'function') ? getSubjectCategory(item.subject, item.grade) : null;
+            const catIndex = catId ? allCategories.findIndex(c => c.id === catId) : -1;
+            const catObj = catIndex >= 0 ? allCategories[catIndex] : null;
+            const catName = catObj ? catObj.name : '미지정';
+            const catKey = catObj ? catObj.id : '__unassigned__';
+            const isGroupStart = prevCatKey !== null && prevCatKey !== catKey;
+            prevCatKey = catKey;
+
+            const srcLabel = item.source === 'curriculum'
+              ? '전체 시수종합'
+              : (item.source === 'neisCurriculum'
+                ? 'NEIS 편성표'
+                : (item.source === 'master2022' ? '2022 개정 기본' : '사전 데이터/기타'));
+
+            const gradeSemLabel = item.grade === '선택과목'
+              ? '전체(선택과목)'
+              : (item.semester ? `${item.grade} ${item.semester}학기` : String(item.grade || '-'));
+
+            const ruleDesc = catObj ? formatStep3RuleDesc(catObj) : '이수 조건 미설정';
+
+            masterRows.push([
+              mIdx++,
+              catName,
+              item.subject,
+              item.subjectType || '-',
+              gradeSemLabel,
+              ruleDesc,
+              srcLabel
+            ]);
+            masterRowHeights.push({ hpt: ruleDesc.length > 28 ? 32 : 24 });
+            masterRowMeta.push({
+              catIndex,
+              isUnassigned: !catObj,
+              isGroupStart,
+              subjectType: item.subjectType || '-'
+            });
+          });
+        }
+
         const wsMaster = XLSX.utils.aoa_to_sheet(masterRows);
-        wsMaster['!cols'] = [{ wch: 7 }, { wch: 24 }, { wch: 26 }, { wch: 14 }, { wch: 16 }, { wch: 26 }, { wch: 14 }];
+        wsMaster['!merges'] = masterMerges;
+        wsMaster['!rows'] = masterRowHeights;
+
+        // AutoFilter on header + data
+        const masterEndR = masterDataStartR + Math.max(sortedForExport.length, 1) - 1;
+        if (sortedForExport.length > 0) {
+          wsMaster['!autofilter'] = {
+            ref: XLSX.utils.encode_range({ s: { r: masterHeaderR, c: 0 }, e: { r: masterEndR, c: masterTotalCols - 1 } })
+          };
+        }
+
+        // 열 너비 자동 계산 (한글 전각 2, 영문/숫자 1 기준)
+        const getMasterVisualWidth = (str) => {
+          if (!str) return 0;
+          const s = String(str);
+          let w = 0;
+          for (let i = 0; i < s.length; i++) {
+            w += s.charCodeAt(i) > 127 ? 2 : 1;
+          }
+          return w;
+        };
+        const minMasterColWidths = [8, 22, 26, 14, 18, 30, 16];
+        wsMaster['!cols'] = minMasterColWidths.map((minW, cIdx) => {
+          let maxW = getMasterVisualWidth(masterRows[masterHeaderR][cIdx]);
+          for (let r = masterDataStartR; r <= masterEndR; r++) {
+            maxW = Math.max(maxW, getMasterVisualWidth(masterRows[r]?.[cIdx]));
+          }
+          return { wch: Math.min(48, Math.max(minW, maxW + 5)) };
+        });
+
+        // Styling Title & Subtitle (다른 탭과 통일된 Indigo/Slate 톤)
+        ExcelStyler.setRange(wsMaster, 0, 0, 0, masterTotalCols - 1, {
+          font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: '1E3A8A' } },
+          fill: { fgColor: { rgb: 'EEF2FF' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: softBorder
+        });
+        ExcelStyler.setRange(wsMaster, 1, 0, 1, masterTotalCols - 1, {
+          font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: '64748B' } },
+          fill: { fgColor: { rgb: 'F8FAFC' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: softBorder
+        });
+
+        // Styling Section Banner
+        ExcelStyler.setRange(wsMaster, masterBannerR, 0, masterBannerR, masterTotalCols - 1, {
+          font: { name: ExcelStyler.fontFamily, sz: 11, bold: true, color: { rgb: '1E3A8A' } },
+          fill: { fgColor: { rgb: 'E0E7FF' } },
+          alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
+          border: softBorder
+        });
+
+        // Styling Table Header
+        for (let c = 0; c < masterTotalCols; c++) {
+          ExcelStyler.setCell(wsMaster, masterHeaderR, c, {
+            font: { name: ExcelStyler.fontFamily, sz: 10.5, bold: true, color: { rgb: '1E3A8A' } },
+            fill: { fgColor: { rgb: 'DBEAFE' } },
+            alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+            border: {
+              top: { style: 'medium', color: { rgb: '60A5FA' } },
+              bottom: { style: 'medium', color: { rgb: '1E40AF' } },
+              left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+              right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+            }
+          });
+        }
+
+        // Styling Data Rows
+        const unassignedTheme = { headerBg: 'F1F5F9', headerText: '64748B', subBg: 'F8FAFC', subText: '64748B', border: 'CBD5E1' };
+        masterRowMeta.forEach((meta, idx) => {
+          const r = masterDataStartR + idx;
+          const isLastRow = idx === masterRowMeta.length - 1;
+
+          if (meta.isEmpty) {
+            ExcelStyler.setRange(wsMaster, r, 0, r, masterTotalCols - 1, {
+              font: { name: ExcelStyler.fontFamily, sz: 10, color: { rgb: '94A3B8' } },
+              fill: { fgColor: { rgb: 'FFFFFF' } },
+              alignment: { horizontal: 'center', vertical: 'center' },
+              border: softBorder
+            });
+            return;
+          }
+
+          const isEven = idx % 2 === 1;
+          const rowBg = isEven ? 'F8FAFC' : 'FFFFFF';
+          const catTheme = meta.isUnassigned
+            ? unassignedTheme
+            : pastelGroupThemes[meta.catIndex % pastelGroupThemes.length];
+
+          const topBorder = meta.isGroupStart
+            ? { style: 'medium', color: { rgb: '94A3B8' } }
+            : { style: 'thin', color: { rgb: 'CBD5E1' } };
+          const bottomBorder = isLastRow
+            ? { style: 'medium', color: { rgb: '64748B' } }
+            : { style: 'thin', color: { rgb: 'CBD5E1' } };
+
+          for (let c = 0; c < masterTotalCols; c++) {
+            const cellBorder = {
+              top: topBorder,
+              bottom: bottomBorder,
+              left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+              right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+            };
+
+            if (c === 0) {
+              // 순번
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: '475569' } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'center', vertical: 'center' },
+                border: cellBorder
+              });
+            } else if (c === 1) {
+              // 소속 교과군 (파스텔 배지 톤)
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: catTheme.headerText } },
+                fill: { fgColor: { rgb: catTheme.subBg } },
+                alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+                border: cellBorder
+              });
+            } else if (c === 2) {
+              // 과목명
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '0F172A' } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
+                border: cellBorder
+              });
+            } else if (c === 3) {
+              // 과목 구분
+              const isCommonType = meta.subjectType === '공통';
+              const isCareerType = String(meta.subjectType).includes('진로');
+              const isFusionType = String(meta.subjectType).includes('융합');
+              const typeColor = isCommonType ? '475569' : (isCareerType ? '0F766E' : (isFusionType ? '6D28D9' : '1E40AF'));
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: !isCommonType, color: { rgb: typeColor } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'center', vertical: 'center' },
+                border: cellBorder
+              });
+            } else if (c === 4) {
+              // 개설 학년·학기
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: '334155' } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'center', vertical: 'center' },
+                border: cellBorder
+              });
+            } else if (c === 5) {
+              // 교과군 이수 조건
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: meta.isUnassigned ? '94A3B8' : '1E293B' } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'left', vertical: 'center', indent: 1, wrapText: true },
+                border: cellBorder
+              });
+            } else {
+              // 데이터 출처
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 9, color: { rgb: '64748B' } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'center', vertical: 'center' },
+                border: cellBorder
+              });
+            }
+          }
+        });
+
         XLSX.utils.book_append_sheet(wb, wsMaster, '교과군별_선택과목_전체목록');
 
         const fileName = buildExportFileName('교과군별 선택과목 편제표', 'xlsx');
@@ -5524,6 +5780,8 @@
         if (targetCatId) {
           sData.mappings[key] = targetCatId;
           sData.mappings[cs.subject] = targetCatId;
+          sData.manualMappings[key] = targetCatId;
+          sData.manualMappings[cs.subject] = targetCatId;
           assignedCount++;
         }
       });
@@ -5536,6 +5794,263 @@
       alert(`📚 사용자 수정 내역을 초기화하고, 기준 데이터에 해당하는 과목만 교과군별로 배정했습니다. (배정 ${assignedCount}건)`);
     }
     window.assignSubjectsByMasterData = assignSubjectsByMasterData;
+
+    function openScmCategoryConfigModal() {
+      const modal = document.getElementById('scmCategoryConfigModal');
+      if (!modal) return;
+      window._scmConfigActiveTab = 'master';
+      window._scmConfigSelectedGroup = 'all';
+      const searchInput = document.getElementById('scmConfigSearchInput');
+      if (searchInput) searchInput.value = '';
+      setScmCategoryConfigTab('master');
+      modal.classList.remove('hidden');
+    }
+    window.openScmCategoryConfigModal = openScmCategoryConfigModal;
+
+    function closeScmCategoryConfigModal() {
+      const modal = document.getElementById('scmCategoryConfigModal');
+      if (modal) modal.classList.add('hidden');
+    }
+    window.closeScmCategoryConfigModal = closeScmCategoryConfigModal;
+
+    function setScmCategoryConfigTab(tab) {
+      window._scmConfigActiveTab = tab === 'current' ? 'current' : 'master';
+      window._scmConfigSelectedGroup = 'all';
+
+      const btnMaster = document.getElementById('scmConfigTabMaster');
+      const btnCurrent = document.getElementById('scmConfigTabCurrent');
+      if (btnMaster && btnCurrent) {
+        if (window._scmConfigActiveTab === 'master') {
+          btnMaster.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-purple-600 text-white transition cursor-pointer';
+          btnCurrent.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer';
+        } else {
+          btnMaster.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer';
+          btnCurrent.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-purple-600 text-white transition cursor-pointer';
+        }
+      }
+      renderScmCategoryConfigModal();
+    }
+    window.setScmCategoryConfigTab = setScmCategoryConfigTab;
+
+    function setScmConfigGroupFilter(groupKey) {
+      window._scmConfigSelectedGroup = groupKey || 'all';
+      renderScmCategoryConfigModal();
+    }
+    window.setScmConfigGroupFilter = setScmConfigGroupFilter;
+
+    function renderScmCategoryConfigModal() {
+      const pillsEl = document.getElementById('scmConfigGroupPills');
+      const bodyEl = document.getElementById('scmConfigBody');
+      const footerEl = document.getElementById('scmConfigFooterSummary');
+      if (!pillsEl || !bodyEl) return;
+
+      const sData = getStep3Data();
+      const categories = (sData.categories || []).filter(c => !isCombinedKorEngMathExactName(c.name));
+      const query = (document.getElementById('scmConfigSearchInput')?.value || '').trim().toLowerCase();
+      const activeTab = window._scmConfigActiveTab || 'master';
+      const selectedGroup = window._scmConfigSelectedGroup || 'all';
+
+      const currSubjects = (typeof getAllCurriculumSubjectsForStep3 === 'function') ? getAllCurriculumSubjectsForStep3() : [];
+      const currNormSet = new Set(currSubjects.map(cs => {
+        const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(cs.subject) : cs.subject;
+        return (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+      }));
+
+      if (activeTab === 'master') {
+        const masterItems = [
+          ...(typeof DEFAULT_2022_ELECTIVE_MASTER !== 'undefined' ? DEFAULT_2022_ELECTIVE_MASTER : []),
+          { group: '국어', subject: '공통국어1', subjectType: '공통' },
+          { group: '국어', subject: '공통국어2', subjectType: '공통' },
+          { group: '수학', subject: '공통수학1', subjectType: '공통' },
+          { group: '수학', subject: '공통수학2', subjectType: '공통' },
+          { group: '영어', subject: '공통영어1', subjectType: '공통' },
+          { group: '영어', subject: '공통영어2', subjectType: '공통' },
+          { group: '사회', subject: '통합사회1', subjectType: '공통' },
+          { group: '사회', subject: '통합사회2', subjectType: '공통' },
+          { group: '과학', subject: '통합과학1', subjectType: '공통' },
+          { group: '과학', subject: '통합과학2', subjectType: '공통' },
+          { group: '과학', subject: '과학탐구실험1', subjectType: '공통' },
+          { group: '과학', subject: '과학탐구실험2', subjectType: '공통' },
+          { group: '한국사', subject: '한국사1 (한국사* 규칙)', subjectType: '공통' },
+          { group: '한국사', subject: '한국사2 (한국사* 규칙)', subjectType: '공통' }
+        ];
+
+        const groupOrder = [];
+        const groupMap = new Map();
+        masterItems.forEach(item => {
+          if (!groupMap.has(item.group)) {
+            groupMap.set(item.group, []);
+            groupOrder.push(item.group);
+          }
+          groupMap.get(item.group).push(item);
+        });
+
+        const resolveMappedCategory = (groupName) => {
+          if (groupName === '국어') return categories.find(c => c.name === '국어' || c.name.includes('국어'));
+          if (groupName === '수학') return categories.find(c => c.name === '수학' || c.name.includes('수학'));
+          if (groupName === '영어') return categories.find(c => c.name === '영어' || c.name.includes('영어'));
+          if (groupName === '사회') return categories.find(c => c.name.includes('사회'));
+          if (groupName === '과학') return categories.find(c => c.name.includes('과학'));
+          if (groupName === '체육') return categories.find(c => c.name.includes('체육'));
+          if (groupName === '예술') return categories.find(c => c.name.includes('예술'));
+          if (groupName === '한국사') return categories.find(c => c.name.includes('한국사'));
+          return categories.find(c => c.name.includes(groupName))
+            || categories.find(c => c.name.includes('생활') || c.name.includes('교양') || c.name.includes('기술') || c.name.includes('정보') || c.name.includes('제2외국어'));
+        };
+
+        // Pills
+        pillsEl.innerHTML = [
+          `<button type="button" onclick="window.setScmConfigGroupFilter('all')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${selectedGroup === 'all' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">전체 (${masterItems.length})</button>`,
+          ...groupOrder.map(g => {
+            const cnt = groupMap.get(g).length;
+            const active = selectedGroup === g;
+            return `<button type="button" onclick="window.setScmConfigGroupFilter('${escapeHtml(g)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${active ? 'bg-purple-600 text-white' : 'bg-purple-50 text-purple-800 hover:bg-purple-100 border border-purple-200/70'}">${escapeHtml(g)} (${cnt})</button>`;
+          })
+        ].join('');
+
+        let totalMatched = 0;
+        const sections = [];
+
+        groupOrder.forEach(g => {
+          if (selectedGroup !== 'all' && selectedGroup !== g) return;
+          const items = groupMap.get(g).filter(item => {
+            if (!query) return true;
+            return item.subject.toLowerCase().includes(query)
+              || g.toLowerCase().includes(query)
+              || (item.subjectType || '').toLowerCase().includes(query);
+          });
+          if (items.length === 0) return;
+
+          totalMatched += items.length;
+          const mappedCat = resolveMappedCategory(g);
+          const mappedBadge = mappedCat
+            ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">➔ 배정 대상 교과군: ${escapeHtml(mappedCat.name)}</span>`
+            : `<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-bold">⚠️ 매칭되는 등록 교과군 없음</span>`;
+
+          const typeBadgeClass = (t) => {
+            if (t === '일반 선택') return 'bg-sky-50 text-sky-700 border-sky-200';
+            if (t === '진로 선택') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+            if (t === '융합 선택') return 'bg-purple-50 text-purple-700 border-purple-200';
+            return 'bg-slate-100 text-slate-700 border-slate-200';
+          };
+
+          const chipsHtml = items.map(item => {
+            const cleanName = item.subject.replace(/\s*\(.*?\)\s*/g, '').trim();
+            const normName = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanName) : cleanName.replace(/\s+/g, '');
+            const inCurr = currNormSet.has(normName);
+            return `
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${inCurr ? 'bg-indigo-50/50 border-indigo-200' : 'bg-white border-slate-200'} shadow-3xs">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(item.subject)}</span>
+                  ${inCurr ? '<span class="shrink-0 text-[10px] px-1.5 py-0.2 rounded bg-indigo-600 text-white font-bold">편성됨</span>' : ''}
+                </div>
+                <span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded border font-bold ${typeBadgeClass(item.subjectType)}">${escapeHtml(item.subjectType || '')}</span>
+              </div>
+            `;
+          }).join('');
+
+          sections.push(`
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-black text-slate-800">📁 ${escapeHtml(g)}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold">${items.length}과목</span>
+                </div>
+                ${mappedBadge}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                ${chipsHtml}
+              </div>
+            </div>
+          `);
+        });
+
+        bodyEl.innerHTML = sections.length > 0
+          ? sections.join('')
+          : '<div class="text-center py-12 text-sm text-slate-400 font-medium">검색 조건에 맞는 기준 과목이 없습니다.</div>';
+
+        if (footerEl) {
+          footerEl.textContent = `기준 데이터 ${groupOrder.length}개 교과군 · 표시된 과목 ${totalMatched}개 (파란색 '편성됨' 표시는 현재 학교 편제에 포함된 과목)`;
+        }
+      } else {
+        // Current assigned subjects per registered category
+        const catGroups = categories.map(cat => ({ id: cat.id, name: cat.name, subjects: [] }));
+        const unmappedList = [];
+
+        currSubjects.forEach(cs => {
+          const catId = (typeof getSubjectCategory === 'function') ? getSubjectCategory(cs.subject, cs.grade) : null;
+          const target = catGroups.find(g => g.id === catId);
+          if (target) {
+            target.subjects.push(cs);
+          } else {
+            unmappedList.push(cs);
+          }
+        });
+
+        const allTabs = [
+          ...catGroups,
+          ...(unmappedList.length > 0 ? [{ id: '__unmapped__', name: '미배정 (대기)', subjects: unmappedList }] : [])
+        ];
+
+        pillsEl.innerHTML = [
+          `<button type="button" onclick="window.setScmConfigGroupFilter('all')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${selectedGroup === 'all' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">전체 (${currSubjects.length})</button>`,
+          ...allTabs.map(g => {
+            const active = selectedGroup === g.id;
+            return `<button type="button" onclick="window.setScmConfigGroupFilter('${escapeHtml(g.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${active ? 'bg-purple-600 text-white' : 'bg-purple-50 text-purple-800 hover:bg-purple-100 border border-purple-200/70'}">${escapeHtml(g.name)} (${g.subjects.length})</button>`;
+          })
+        ].join('');
+
+        let totalMatched = 0;
+        const sections = [];
+
+        allTabs.forEach(g => {
+          if (selectedGroup !== 'all' && selectedGroup !== g.id) return;
+          const items = g.subjects.filter(cs => {
+            if (!query) return true;
+            return (cs.subject || '').toLowerCase().includes(query)
+              || (g.name || '').toLowerCase().includes(query)
+              || (cs.grade || '').toLowerCase().includes(query);
+          });
+          if (items.length === 0 && query) return;
+          if (items.length === 0 && selectedGroup === 'all' && g.subjects.length === 0) {
+            // Still show empty registered categories when not searching
+          }
+
+          totalMatched += items.length;
+          const chipsHtml = items.length > 0
+            ? items.map(cs => `
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white shadow-3xs">
+                <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(cs.subject)}</span>
+                <span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 font-bold">${escapeHtml(cs.grade || '')}</span>
+              </div>
+            `).join('')
+            : '<div class="text-xs text-slate-400 italic py-1">배정된 과목이 없습니다.</div>';
+
+          sections.push(`
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
+              <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-black text-slate-800">🏷️ ${escapeHtml(g.name)}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full ${g.id === '__unmapped__' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-50 text-indigo-700'} font-bold">${items.length}과목</span>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                ${chipsHtml}
+              </div>
+            </div>
+          `);
+        });
+
+        bodyEl.innerHTML = sections.length > 0
+          ? sections.join('')
+          : '<div class="text-center py-12 text-sm text-slate-400 font-medium">표시할 교과군 또는 과목이 없습니다.</div>';
+
+        if (footerEl) {
+          footerEl.textContent = `등록된 교과군 ${categories.length}개 · 표시된 과목 ${totalMatched}개 (미배정 ${unmappedList.length}개)`;
+        }
+      }
+    }
+    window.renderScmCategoryConfigModal = renderScmCategoryConfigModal;
 
     function generateDefaultStep3Categories() {
       const sData = getStep3Data();
@@ -7742,23 +8257,19 @@
             const isMaxRule = isCombinedKorEngMathExactName(c.name);
 
             return `
-              <div class="p-3.5 rounded-2xl border border-slate-200 bg-white shadow-2xs flex flex-col gap-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-3 h-3 rounded-full shrink-0 ${col.dot}"></span>
-                    <span class="text-sm font-black text-slate-900 truncate">${escapeHtml(c.name)}</span>
-                  </div>
-                  <button type="button" onclick="window.deleteTransferCategory('${c.id}')" class="px-2 py-0.5 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 cursor-pointer shrink-0">삭제</button>
-                </div>
-                <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                  <label class="text-xs font-bold text-slate-600 shrink-0">${isMaxRule ? '전입생 최대 이수 제한:' : '전입생 필수 이수 학점:'}</label>
-                  <div class="flex items-center gap-1.5">
+              <div class="p-3 rounded-2xl border border-slate-200 bg-white shadow-2xs flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0 ${col.dot}"></span>
+                  <span class="text-sm font-black text-slate-900 truncate">${escapeHtml(c.name)}</span>
+                  <span class="text-xs font-bold text-slate-400">:</span>
+                  <div class="flex items-center gap-1.5 shrink-0">
                     <input type="number" min="0" max="200" step="1" value="${reqCr}"
                            onchange="window.updateTransferCategoryRequiredCredits('${c.id}', this.value)"
-                           class="w-20 px-2 py-1 text-xs font-black text-center border border-slate-300 rounded-xl bg-amber-50/40 text-amber-900 focus:ring-2 focus:ring-amber-400 outline-none" />
-                    <span class="text-xs font-bold ${isMaxRule ? 'text-purple-700' : 'text-slate-500'}">${isMaxRule ? '학점 이하' : '학점 이상'}</span>
+                           class="w-16 px-2 py-1 text-xs font-black text-center border border-slate-300 rounded-xl bg-amber-50/40 text-amber-900 focus:ring-2 focus:ring-amber-400 outline-none" />
+                    <span class="text-xs font-bold ${isMaxRule ? 'text-purple-700' : 'text-slate-600'}">${isMaxRule ? '학점 이하' : '학점 이상'}</span>
                   </div>
                 </div>
+                <button type="button" onclick="window.deleteTransferCategory('${c.id}')" class="px-2 py-1 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 cursor-pointer shrink-0">삭제</button>
               </div>
             `;
           }).join('');

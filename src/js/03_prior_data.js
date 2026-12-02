@@ -414,7 +414,7 @@
 
       if (priorCardTitle) priorCardTitle.textContent = `[${activeG}] 사전데이터 등록`;
       if (priorCardGradeBadge) { priorCardGradeBadge.textContent = ""; priorCardGradeBadge.classList.add("hidden"); }
-      if (surveyCardTitle) surveyCardTitle.textContent = `[${activeG}] 수강신청 조사 엑셀 파일`;
+      if (surveyCardTitle) surveyCardTitle.textContent = `[${activeG}] 수강신청 조사 엑셀 파일 업로드`;
       if (surveyCardGradeBadge) { surveyCardGradeBadge.textContent = ""; surveyCardGradeBadge.classList.add("hidden"); }
 
       const hasPrior = !!(AppState.priorData && AppState.priorData.students && AppState.priorData.students.length > 0);
@@ -424,50 +424,15 @@
         else priorStatusBadge.classList.add('hidden');
       }
 
-      if (activeG === '2학년') {
-        // [2학년 모드] 현 1학년 대상: 단일 등록 존 활성화 (명부 등록)
-        if (priorZoneG2) priorZoneG2.classList.remove('hidden');
-        if (priorZoneG3) priorZoneG3.classList.add('hidden');
-        if (priorCardDesc) {
-          priorCardDesc.textContent = 'NIES-학교생활기록부-교과학습발달상황-XLS data (반별 엑셀 파일 등록)';
-        }
+      // [2학년 & 3학년 공통] 듀얼 등록 존 활성화 (왼쪽: 1학기 기이수 과목 + 오른쪽: 2학기 수강 과목)
+      if (priorZoneG2) priorZoneG2.classList.add('hidden');
+      if (priorZoneG3) priorZoneG3.classList.remove('hidden');
+      if (priorCardDesc) {
+        priorCardDesc.textContent = '';
+        priorCardDesc.classList.add('hidden');
+      }
 
-        if (hasPrior) {
-          if (priorLoadedInfo) priorLoadedInfo.classList.remove('hidden');
-          const stCount = AppState.priorData.students.length;
-          if (priorLoadedSummary) {
-            priorLoadedSummary.textContent = `[2학년] 등록 학생(1학년 명부): 총 ${stCount}명`;
-          }
-          if (priorClassBadges) {
-            priorClassBadges.innerHTML = '';
-            const classCounts = AppState.priorData.classCounts || {};
-            const cKeys = Object.keys(classCounts).sort((a, b) => Number(a) - Number(b));
-            cKeys.forEach(c => {
-              const pill = document.createElement('span');
-              pill.className = 'px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 font-bold text-[10px] border border-indigo-200';
-              pill.textContent = `${c}반 ${classCounts[c]}명`;
-              priorClassBadges.appendChild(pill);
-            });
-          }
-          if (priorLoadedFileName) {
-            const fNames = (AppState.priorData.uploadedFiles && AppState.priorData.uploadedFiles.length > 0)
-              ? AppState.priorData.uploadedFiles.join(', ')
-              : (AppState.priorData.fileName || '1학년_명부.xlsx');
-            priorLoadedFileName.textContent = `📁 ${fNames}`;
-            priorLoadedFileName.title = fNames;
-          }
-        } else {
-          if (priorLoadedInfo) priorLoadedInfo.classList.add('hidden');
-          if (priorClassBadges) priorClassBadges.innerHTML = '';
-          if (pFileInput) pFileInput.value = '';
-        }
-      } else {
-        // [3학년 모드] 현 2학년 대상: 듀얼 등록 존 활성화 (1학기 이력 + 2학기 편성)
-        if (priorZoneG2) priorZoneG2.classList.add('hidden');
-        if (priorZoneG3) priorZoneG3.classList.remove('hidden');
-        if (priorCardDesc) {
-          priorCardDesc.textContent = '1학기 기이수(교과학습발달상황) + 2학기 수강중(학생편성현황) 2가지 등록';
-        }
+      if (true) {
 
         const stats = computePriorSemesterStats(AppState.priorData);
         const hasSem1 = stats.sem1RecCount > 0;
@@ -482,12 +447,14 @@
           if (priorDropZoneSem1) priorDropZoneSem1.classList.add('hidden');
           if (priorLoadedInfoSem1) priorLoadedInfoSem1.classList.remove('hidden');
           if (priorSummarySem1) {
-            priorSummarySem1.textContent = `1학기 이수: 학생 ${stats.sem1StCount}명 / ${stats.sem1RecCount}과목`;
+            priorSummarySem1.textContent = `1학기 ${stats.sem1StCount}명`;
           }
           if (priorFileNameSem1) {
-            const f1 = stats.sem1FileName || '1학기_교과학습발달상황.xlsx';
-            priorFileNameSem1.textContent = `📁 ${f1}`;
-            priorFileNameSem1.title = f1;
+            const f1List = (stats.sem1Files && stats.sem1Files.length > 0)
+              ? stats.sem1Files
+              : [(stats.sem1FileName || '1학기_교과학습발달상황.xlsx')];
+            priorFileNameSem1.innerHTML = f1List.map(fn => `<div class="truncate" title="${fn.replace(/"/g, '&quot;')}">📁 ${fn.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`).join('');
+            priorFileNameSem1.title = f1List.join(', ');
           }
         } else {
           if (badgeSem1Status) {
@@ -508,12 +475,14 @@
           if (priorDropZoneSem2) priorDropZoneSem2.classList.add('hidden');
           if (priorLoadedInfoSem2) priorLoadedInfoSem2.classList.remove('hidden');
           if (priorSummarySem2) {
-            priorSummarySem2.textContent = `2학기 편성: 학생 ${stats.sem2StCount}명 / ${stats.sem2RecCount}과목`;
+            priorSummarySem2.textContent = `2학기 편성: 학생 ${stats.sem2StCount}명`;
           }
           if (priorFileNameSem2) {
-            const f2 = stats.sem2FileName || '2학기_학생편성현황.xlsx';
-            priorFileNameSem2.textContent = `📁 ${f2}`;
-            priorFileNameSem2.title = f2;
+            const f2List = (stats.sem2Files && stats.sem2Files.length > 0)
+              ? stats.sem2Files
+              : [(stats.sem2FileName || '2학기_학생편성현황.xlsx')];
+            priorFileNameSem2.innerHTML = f2List.map(fn => `<div class="truncate" title="${fn.replace(/"/g, '&quot;')}">📁 ${fn.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`).join('');
+            priorFileNameSem2.title = f2List.join(', ');
           }
         } else {
           if (badgeSem2Status) {
@@ -531,7 +500,7 @@
           const stCount = AppState.priorData.students.length;
           const totalRec = AppState.priorData.totalRecords || (stats.sem1RecCount + stats.sem2RecCount);
           if (priorLoadedSummaryG3) {
-            priorLoadedSummaryG3.textContent = `[3학년] 통합 등록 학생: 총 ${stCount}명 | 과목 기록 ${totalRec}건 (1학기 ${stats.sem1RecCount}건 + 2학기 ${stats.sem2RecCount}건)`;
+            priorLoadedSummaryG3.textContent = `[${activeG}] 통합 등록 학생: 총 ${stCount}명`;
           }
           if (priorClassBadgesG3) {
             priorClassBadgesG3.innerHTML = '';

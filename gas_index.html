@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.30_00:16)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.11.11_16:15)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -113,6 +113,12 @@
         <button id="btnResetAll" type="button" class="hidden px-3.5 py-2 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors border border-rose-200 flex items-center space-x-1 cursor-pointer select-none" title="현재 학년 또는 전체 데이터를 초기화하여 빈 화면으로 되돌립니다">
           <span>🔄</span>
           <span>초기화</span>
+        </button>
+
+        <button id="btnOpenFeedbackModal" type="button" onclick="window.openFeedbackMemoModal()" class="px-3.5 py-2 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors border border-amber-300/90 flex items-center space-x-1 cursor-pointer select-none shadow-2xs" title="인수인계 및 추후 작업 시 반영·고민할 내용을 메모합니다">
+          <span>📝</span>
+          <span>피드백</span>
+          <span id="feedbackCountBadge" class="hidden ml-0.5 px-1.5 py-0.2 text-[10px] font-black rounded-full bg-amber-600 text-white">0</span>
         </button>
       </div>
     </div>
@@ -251,17 +257,6 @@
                   <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
                     <span id="neisCurriculumCardTitle">[2학년] NEIS 입학생교육과정 편성표</span>
                     <span id="neisCurriculumStatusBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">미등록</span>
-                    <div class="relative group inline-block">
-                      <span class="w-4.5 h-4.5 rounded-full bg-slate-100 hover:bg-emerald-100 text-slate-500 hover:text-emerald-700 font-black text-xs flex items-center justify-center cursor-help transition">?</span>
-                      <div class="hidden group-hover:block absolute left-0 sm:left-full top-full sm:top-0 sm:ml-2 mt-1 sm:mt-0 w-84 p-3 bg-slate-900 text-white text-[11px] rounded-xl shadow-xl z-30 pointer-events-none">
-                        <div class="font-bold text-emerald-300 mb-1">📋 NEIS 입학생교육과정 편성표 안내</div>
-                        <ul class="list-disc list-inside space-y-0.5 text-slate-200">
-                          <li><strong>파일 양식</strong>: 나이스 [교육과정-편성및배정-입학생3개년편성표] 엑셀/CSV 원본 파일</li>
-                          <li><strong>자동 처리</strong>: 셀 병합 해제, 지정/선택 자동 분류, 1·2학기 시수(학점) 자동 산출</li>
-                          <li><strong>기준 데이터</strong>: 전체 시수종합, 1단계 과목명, 교과군 설정의 절대 기준 데이터로 작동</li>
-                        </ul>
-                      </div>
-                    </div>
                   </h3>
                   <p id="neisCurriculumCardDesc" class="hidden"></p>
                 </div>
@@ -341,19 +336,8 @@
                   <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                     <span id="priorCardTitle">[2학년] 사전데이터 등록</span>
                     <span id="priorCardGradeBadge" class="hidden"></span>
-                    <div class="relative group inline-block">
-                      <span class="w-4.5 h-4.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-500 hover:text-indigo-700 font-black text-xs flex items-center justify-center cursor-help transition">?</span>
-                      <div class="hidden group-hover:block absolute left-full top-0 ml-2 w-80 p-3 bg-slate-900 text-white text-[11px] rounded-xl shadow-xl z-30 pointer-events-none">
-                        <div class="font-bold text-amber-300 mb-1">📋 사전 데이터(명부/기이수) 엑셀 항목</div>
-                        <ul class="list-disc list-inside space-y-0.5 text-slate-200">
-                          <li><strong>필수 열</strong>: 학년, 학기, 반, 번호, 성명, 과목명, 단위수</li>
-                          <li><strong>자동 인식</strong>: NEIS '수강생편성-학생편성현황' 엑셀 원본 그대로 인식</li>
-                          <li><strong>정규화</strong>: 띄어쓰기 무관, 기이수 과목 자동 취합 대조</li>
-                        </ul>
-                      </div>
-                    </div>
                   </h3>
-                  <p id="priorCardDesc" class="text-[11px] text-slate-500 mt-0.5">NIES-학교생활기록부-교과학습발달상황-XLS data (반별 엑셀 파일 등록)</p>
+                  <p id="priorCardDesc" class="hidden"></p>
                 </div>
               </div>
               <div class="flex items-center gap-2">
@@ -418,27 +402,22 @@
 
               <!-- 3학년 모드: 듀얼 등록 존 (현 2학년: 1학기 교과학습발달상황 + 2학기 학생편성현황 좌우 분할) -->
               <div id="priorZoneG3" class="hidden space-y-3">
-                <div class="p-2.5 bg-amber-50/90 rounded-xl border border-amber-200 text-amber-900 text-[11px] leading-relaxed flex items-start gap-2 shadow-2xs">
-                  <span class="text-sm shrink-0">💡</span>
-                  <div>
-                    <strong class="font-bold text-amber-950">현 2학년 사전 데이터 등록 안내:</strong><br />
-                    2학년 1학기까지 수강한 과목(<strong>교과학습발달상황</strong>)과 현재 2학기 수강 중인 과목(<strong>학생편성현황</strong>)을 좌우 각 슬롯에 등록합니다.
-                  </div>
-                </div>
-
                 <!-- 1학기 & 2학기 좌우 2분할 그리드 -->
                 <div class="grid grid-cols-2 gap-3">
                   <!-- 슬롯 1: 1학기 기이수 과목 (교과학습발달상황) -->
                   <div class="p-3 bg-indigo-50/30 hover:bg-indigo-50/60 rounded-xl border-2 border-dashed border-indigo-200 hover:border-indigo-400 transition-all flex flex-col justify-between space-y-2">
                     <div class="space-y-1.5">
                       <div class="flex items-center justify-between gap-1 flex-wrap">
-                        <span class="inline-flex items-center gap-1.5 font-bold text-xs text-indigo-950">
-                          <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs shrink-0">1</span>
-                          <span>1학기 기이수 과목</span>
+                        <span class="inline-flex items-start gap-1.5 font-bold text-xs text-indigo-950">
+                          <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs shrink-0 mt-0.5">1</span>
+                          <span class="flex flex-col leading-tight">
+                            <span>교과학습발달상황 업로드</span>
+                            <span class="text-[10px] font-semibold text-sky-500 mt-0.5">1학기 기이수 과목 확인</span>
+                          </span>
                         </span>
                         <span id="badgeSem1Status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 shrink-0">미등록</span>
                       </div>
-                      <p class="text-[10px] text-slate-500 leading-tight">교과학습발달상황 (반별 다중 등록)</p>
+                      <p class="text-[10px] text-slate-500 leading-tight">반별 다중 등록 가능</p>
                     </div>
 
                     <!-- 1학기 드롭존 -->
@@ -472,13 +451,15 @@
                   <div class="p-3 bg-blue-50/30 hover:bg-blue-50/60 rounded-xl border-2 border-dashed border-blue-200 hover:border-blue-400 transition-all flex flex-col justify-between space-y-2">
                     <div class="space-y-1.5">
                       <div class="flex items-center justify-between gap-1 flex-wrap">
-                        <span class="inline-flex items-center gap-1.5 font-bold text-xs text-blue-950">
-                          <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs shrink-0">2</span>
-                          <span>2학기 수강 과목</span>
+                        <span class="inline-flex items-start gap-1.5 font-bold text-xs text-blue-950">
+                          <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs shrink-0 mt-0.5">2</span>
+                          <span class="flex flex-col leading-tight">
+                            <span>학생편성현황 업로드</span>
+                            <span class="text-[10px] font-semibold text-sky-500 mt-0.5">2학기 수강 과목 확인</span>
+                          </span>
                         </span>
                         <span id="badgeSem2Status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 shrink-0">미등록</span>
                       </div>
-                      <p class="text-[10px] text-slate-500 leading-tight">학생편성현황 (1~2행 헤더 엑셀)</p>
                     </div>
 
                     <!-- 2학기 드롭존 -->
@@ -542,22 +523,10 @@
                 <span class="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-black text-sm shadow-xs">3</span>
                 <div>
                   <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                    <span id="surveyCardTitle">[2학년] 수강신청 조사 엑셀 파일</span>
+                    <span id="surveyCardTitle">[2학년] 수강신청 조사 엑셀 파일 업로드</span>
                     <span id="surveyCardGradeBadge" class="hidden"></span>
-                    <div class="relative group inline-block">
-                      <span class="w-4.5 h-4.5 rounded-full bg-slate-100 hover:bg-blue-100 text-slate-500 hover:text-blue-700 font-black text-xs flex items-center justify-center cursor-help transition">?</span>
-                      <div class="hidden group-hover:block absolute left-full top-0 ml-2 w-80 p-3 bg-slate-900 text-white text-[11px] rounded-xl shadow-xl z-30 pointer-events-none">
-                        <div class="font-bold text-amber-300 mb-1">📋 수강신청 엑셀 틀(항목) 및 인식 규칙</div>
-                        <ul class="list-disc list-inside space-y-0.5 text-slate-200">
-                          <li><strong>필수 열 항목</strong>: 반, 번호, 이름(또는 성명), 1학기 과목열들, 2학기 과목열들</li>
-                          <li><strong>선택과목 열 인식</strong>: 열 제목에 '1학기', '2학기' 또는 '택1', '택2' 등이 적혀 있으면 자동 인식</li>
-                          <li><strong>자동 정규화</strong>: 띄어쓰기, 로마숫자(I, Ⅰ), 특수문자 무관하게 자동 매칭</li>
-                          <li><strong>결시 제외</strong>: 없음, 무, -, X 등은 수강생 집계에서 자동 제외</li>
-                        </ul>
-                      </div>
-                    </div>
                   </h3>
-                  <p class="text-[11px] text-slate-500 mt-0.5">학생들이 응답한 선택과목 신청 결과 엑셀 파일 (새 파일 업로드 시 교체)</p>
+                  <p class="text-[10px] font-semibold text-sky-500 mt-0.5">새 파일 업로드 시 교체</p>
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0">
@@ -2500,6 +2469,9 @@
           <button type="button" onclick="window.assignSubjectsByMasterData()" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300/90 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1 shadow-2xs" title="기준 데이터(2022 개정 192개 선택과목)에 따라 교과군에 과목을 자동 배정합니다">
             <span>📚 교과군별 과목 배정</span>
           </button>
+          <button type="button" onclick="window.openScmCategoryConfigModal()" class="px-2.5 py-1 bg-slate-50/70 hover:bg-slate-100 text-slate-500 hover:text-slate-700 border border-slate-200/80 rounded-lg text-[11px] font-medium transition cursor-pointer flex items-center gap-1" title="교과군별로 어떤 과목이 포함되도록 설정되어 있는지 확인합니다">
+            <span>⚙️ 교과군별 과목 설정</span>
+          </button>
           <button type="button" onclick="window.closeSubjectCategoryManagerModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
         </div>
       </div>
@@ -2700,6 +2672,59 @@
         </div>
       </div>
 
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: 교과군별 과목 설정 확인 모달 -->
+  <!-- ========================================================================= -->
+  <div id="scmCategoryConfigModal" onclick="if(event.target.id === 'scmCategoryConfigModal') window.closeScmCategoryConfigModal();" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200/90 overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Header -->
+      <div class="px-6 py-4 bg-gradient-to-r from-purple-50/70 via-white to-indigo-50/60 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg border border-purple-200">⚙️</div>
+          <div>
+            <h3 class="text-base font-black text-slate-800">교과군별 과목 설정 확인</h3>
+            <p class="text-xs text-slate-500 mt-0.5">각 교과군에 어떤 과목이 포함되도록 설정되어 있는지 기준 데이터와 현재 배정 내역을 한눈에 확인합니다.</p>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeScmCategoryConfigModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
+      </div>
+
+      <!-- Toolbar: Tabs + Search -->
+      <div class="px-6 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200 shadow-3xs">
+          <button type="button" id="scmConfigTabMaster" onclick="window.setScmCategoryConfigTab('master')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-purple-600 text-white transition cursor-pointer">
+            📋 자동 배정 기준 (2022 개정 마스터)
+          </button>
+          <button type="button" id="scmConfigTabCurrent" onclick="window.setScmCategoryConfigTab('current')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+            🏷️ 현재 배정된 과목 현황
+          </button>
+        </div>
+
+        <div class="relative min-w-[220px] flex-1 max-w-xs">
+          <input type="text" id="scmConfigSearchInput" oninput="window.renderScmCategoryConfigModal()" placeholder="과목명 또는 교과군 검색..." class="w-full text-xs bg-white border border-slate-300 rounded-xl pl-8 pr-7 py-1.5 font-medium focus:border-purple-400 focus:ring-1 focus:ring-purple-200 outline-none">
+          <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+          <button type="button" onclick="const inp=document.getElementById('scmConfigSearchInput'); if(inp){inp.value=''; window.renderScmCategoryConfigModal();}" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer" title="검색어 지우기">✕</button>
+        </div>
+      </div>
+
+      <!-- Group Filter Pills -->
+      <div id="scmConfigGroupPills" class="px-6 py-2.5 bg-white border-b border-slate-100 flex flex-wrap items-center gap-1.5 shrink-0">
+      </div>
+
+      <!-- Body -->
+      <div id="scmConfigBody" class="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/40 space-y-4 custom-scrollbar">
+      </div>
+
+      <!-- Footer -->
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <span id="scmConfigFooterSummary" class="text-xs font-medium text-slate-600"></span>
+        <button type="button" onclick="window.closeScmCategoryConfigModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer">
+          닫기
+        </button>
+      </div>
     </div>
   </div>
 
@@ -4651,6 +4676,60 @@
     </div>
   </div>
 
+  <!-- ========================================================================= -->
+  <!-- MODAL: 피드백 / 인수인계 메모 모달 -->
+  <!-- ========================================================================= -->
+  <div id="feedbackMemoModal" onclick="if(event.target.id === 'feedbackMemoModal') window.closeFeedbackMemoModal();" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Header -->
+      <div class="px-6 py-4 bg-gradient-to-r from-amber-50/80 via-white to-orange-50/50 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg border border-amber-200">📝</div>
+          <div>
+            <h3 class="text-base font-black text-slate-800">피드백 · 인수인계 메모</h3>
+            <p class="text-xs text-slate-500 mt-0.5">인수인계 사항이나 추후 작업 시 반영·고민할 내용을 기록합니다. (자동 저장 & 작업 저장 JSON 포함)</p>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeFeedbackMemoModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
+      </div>
+
+      <!-- New Memo Form -->
+      <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-200 space-y-2.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="feedbackCategoryInput" class="text-xs font-bold bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-slate-700 outline-none focus:border-amber-400">
+            <option value="인수인계">📌 인수인계</option>
+            <option value="추후 반영">🔧 추후 반영</option>
+            <option value="고민·검토">💭 고민·검토</option>
+            <option value="기타">🗒️ 기타</option>
+          </select>
+          <span class="text-[11px] text-slate-400 font-medium">분류를 선택하고 아래에 메모를 입력하세요.</span>
+        </div>
+        <div class="flex gap-2 items-end">
+          <textarea id="feedbackContentInput" rows="2" placeholder="예: 3학년 2학기 선택과목 중 교양 과목 학점 기준 재확인 필요..." class="flex-1 text-xs bg-white border border-slate-300 rounded-xl px-3 py-2 font-medium focus:border-amber-400 focus:ring-1 focus:ring-amber-200 outline-none resize-y min-h-[54px]"></textarea>
+          <button type="button" onclick="window.addFeedbackMemo()" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black transition cursor-pointer shrink-0 shadow-2xs">
+            + 메모 등록
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div id="feedbackFilterTabs" class="px-6 py-2.5 bg-white border-b border-slate-100 flex flex-wrap items-center gap-1.5 shrink-0">
+      </div>
+
+      <!-- Memo List -->
+      <div id="feedbackMemoList" class="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/40 space-y-2.5 custom-scrollbar">
+      </div>
+
+      <!-- Footer -->
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <span id="feedbackFooterSummary" class="text-xs font-medium text-slate-500"></span>
+        <button type="button" onclick="window.closeFeedbackMemoModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= APPLICATION JAVASCRIPT ================= -->
   <div id="curriculumHarmonizeModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 hidden p-3 sm:p-4">
     <div class="bg-white rounded-3xl shadow-2xl max-w-5xl w-full max-h-[92vh] flex flex-col border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -4860,6 +4939,60 @@
     </div>
   </div>
 
+  <!-- ========================================================================= -->
+  <!-- MODAL: 피드백 / 인수인계 메모 모달 -->
+  <!-- ========================================================================= -->
+  <div id="feedbackMemoModal" onclick="if(event.target.id === 'feedbackMemoModal') window.closeFeedbackMemoModal();" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Header -->
+      <div class="px-6 py-4 bg-gradient-to-r from-amber-50/80 via-white to-orange-50/50 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg border border-amber-200">📝</div>
+          <div>
+            <h3 class="text-base font-black text-slate-800">피드백 · 인수인계 메모</h3>
+            <p class="text-xs text-slate-500 mt-0.5">인수인계 사항이나 추후 작업 시 반영·고민할 내용을 기록합니다. (자동 저장 & 작업 저장 JSON 포함)</p>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeFeedbackMemoModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
+      </div>
+
+      <!-- New Memo Form -->
+      <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-200 space-y-2.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="feedbackCategoryInput" class="text-xs font-bold bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-slate-700 outline-none focus:border-amber-400">
+            <option value="인수인계">📌 인수인계</option>
+            <option value="추후 반영">🔧 추후 반영</option>
+            <option value="고민·검토">💭 고민·검토</option>
+            <option value="기타">🗒️ 기타</option>
+          </select>
+          <span class="text-[11px] text-slate-400 font-medium">분류를 선택하고 아래에 메모를 입력하세요.</span>
+        </div>
+        <div class="flex gap-2 items-end">
+          <textarea id="feedbackContentInput" rows="2" placeholder="예: 3학년 2학기 선택과목 중 교양 과목 학점 기준 재확인 필요..." class="flex-1 text-xs bg-white border border-slate-300 rounded-xl px-3 py-2 font-medium focus:border-amber-400 focus:ring-1 focus:ring-amber-200 outline-none resize-y min-h-[54px]"></textarea>
+          <button type="button" onclick="window.addFeedbackMemo()" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black transition cursor-pointer shrink-0 shadow-2xs">
+            + 메모 등록
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div id="feedbackFilterTabs" class="px-6 py-2.5 bg-white border-b border-slate-100 flex flex-wrap items-center gap-1.5 shrink-0">
+      </div>
+
+      <!-- Memo List -->
+      <div id="feedbackMemoList" class="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/40 space-y-2.5 custom-scrollbar">
+      </div>
+
+      <!-- Footer -->
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+        <span id="feedbackFooterSummary" class="text-xs font-medium text-slate-500"></span>
+        <button type="button" onclick="window.closeFeedbackMemoModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= APPLICATION JAVASCRIPT ================= -->
   <script>
 
@@ -4989,6 +5122,7 @@
       autoRecommendSubjectRules: null, // [웹앱 공통] 과목명 기반 자동 추천 규칙 데이터 (교과군별 포함 과목명 키워드)
       subjectGroupsByAcademicYear: {}, // 교과군 설정 및 과목별 교과군 배정 데이터 (학년도별 영구 보존)
       customTeacherOrder: [], // 교사별 요약표 출력 순서 (모든 탭에서 영구 전역 공유)
+      feedbackMemos: [], // 인수인계 및 추후 작업·고민 메모 (전역 공유)
       activeYear: '2027.10.11.', // 하위: 현재 활성 기준 날짜
       activeGrade: '2학년', // 기본 2학년 ('2학년' | '3학년' | '전체')
       activeStep: 1, // 1: 1단계(수강신청 매트릭스), 2: 2단계(과목 그룹핑 & 분반)
@@ -5758,7 +5892,7 @@
 
       if (priorCardTitle) priorCardTitle.textContent = `[${activeG}] 사전데이터 등록`;
       if (priorCardGradeBadge) { priorCardGradeBadge.textContent = ""; priorCardGradeBadge.classList.add("hidden"); }
-      if (surveyCardTitle) surveyCardTitle.textContent = `[${activeG}] 수강신청 조사 엑셀 파일`;
+      if (surveyCardTitle) surveyCardTitle.textContent = `[${activeG}] 수강신청 조사 엑셀 파일 업로드`;
       if (surveyCardGradeBadge) { surveyCardGradeBadge.textContent = ""; surveyCardGradeBadge.classList.add("hidden"); }
 
       const hasPrior = !!(AppState.priorData && AppState.priorData.students && AppState.priorData.students.length > 0);
@@ -5768,50 +5902,15 @@
         else priorStatusBadge.classList.add('hidden');
       }
 
-      if (activeG === '2학년') {
-        // [2학년 모드] 현 1학년 대상: 단일 등록 존 활성화 (명부 등록)
-        if (priorZoneG2) priorZoneG2.classList.remove('hidden');
-        if (priorZoneG3) priorZoneG3.classList.add('hidden');
-        if (priorCardDesc) {
-          priorCardDesc.textContent = 'NIES-학교생활기록부-교과학습발달상황-XLS data (반별 엑셀 파일 등록)';
-        }
+      // [2학년 & 3학년 공통] 듀얼 등록 존 활성화 (왼쪽: 1학기 기이수 과목 + 오른쪽: 2학기 수강 과목)
+      if (priorZoneG2) priorZoneG2.classList.add('hidden');
+      if (priorZoneG3) priorZoneG3.classList.remove('hidden');
+      if (priorCardDesc) {
+        priorCardDesc.textContent = '';
+        priorCardDesc.classList.add('hidden');
+      }
 
-        if (hasPrior) {
-          if (priorLoadedInfo) priorLoadedInfo.classList.remove('hidden');
-          const stCount = AppState.priorData.students.length;
-          if (priorLoadedSummary) {
-            priorLoadedSummary.textContent = `[2학년] 등록 학생(1학년 명부): 총 ${stCount}명`;
-          }
-          if (priorClassBadges) {
-            priorClassBadges.innerHTML = '';
-            const classCounts = AppState.priorData.classCounts || {};
-            const cKeys = Object.keys(classCounts).sort((a, b) => Number(a) - Number(b));
-            cKeys.forEach(c => {
-              const pill = document.createElement('span');
-              pill.className = 'px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 font-bold text-[10px] border border-indigo-200';
-              pill.textContent = `${c}반 ${classCounts[c]}명`;
-              priorClassBadges.appendChild(pill);
-            });
-          }
-          if (priorLoadedFileName) {
-            const fNames = (AppState.priorData.uploadedFiles && AppState.priorData.uploadedFiles.length > 0)
-              ? AppState.priorData.uploadedFiles.join(', ')
-              : (AppState.priorData.fileName || '1학년_명부.xlsx');
-            priorLoadedFileName.textContent = `📁 ${fNames}`;
-            priorLoadedFileName.title = fNames;
-          }
-        } else {
-          if (priorLoadedInfo) priorLoadedInfo.classList.add('hidden');
-          if (priorClassBadges) priorClassBadges.innerHTML = '';
-          if (pFileInput) pFileInput.value = '';
-        }
-      } else {
-        // [3학년 모드] 현 2학년 대상: 듀얼 등록 존 활성화 (1학기 이력 + 2학기 편성)
-        if (priorZoneG2) priorZoneG2.classList.add('hidden');
-        if (priorZoneG3) priorZoneG3.classList.remove('hidden');
-        if (priorCardDesc) {
-          priorCardDesc.textContent = '1학기 기이수(교과학습발달상황) + 2학기 수강중(학생편성현황) 2가지 등록';
-        }
+      if (true) {
 
         const stats = computePriorSemesterStats(AppState.priorData);
         const hasSem1 = stats.sem1RecCount > 0;
@@ -5826,12 +5925,14 @@
           if (priorDropZoneSem1) priorDropZoneSem1.classList.add('hidden');
           if (priorLoadedInfoSem1) priorLoadedInfoSem1.classList.remove('hidden');
           if (priorSummarySem1) {
-            priorSummarySem1.textContent = `1학기 이수: 학생 ${stats.sem1StCount}명 / ${stats.sem1RecCount}과목`;
+            priorSummarySem1.textContent = `1학기 ${stats.sem1StCount}명`;
           }
           if (priorFileNameSem1) {
-            const f1 = stats.sem1FileName || '1학기_교과학습발달상황.xlsx';
-            priorFileNameSem1.textContent = `📁 ${f1}`;
-            priorFileNameSem1.title = f1;
+            const f1List = (stats.sem1Files && stats.sem1Files.length > 0)
+              ? stats.sem1Files
+              : [(stats.sem1FileName || '1학기_교과학습발달상황.xlsx')];
+            priorFileNameSem1.innerHTML = f1List.map(fn => `<div class="truncate" title="${fn.replace(/"/g, '&quot;')}">📁 ${fn.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`).join('');
+            priorFileNameSem1.title = f1List.join(', ');
           }
         } else {
           if (badgeSem1Status) {
@@ -5852,12 +5953,14 @@
           if (priorDropZoneSem2) priorDropZoneSem2.classList.add('hidden');
           if (priorLoadedInfoSem2) priorLoadedInfoSem2.classList.remove('hidden');
           if (priorSummarySem2) {
-            priorSummarySem2.textContent = `2학기 편성: 학생 ${stats.sem2StCount}명 / ${stats.sem2RecCount}과목`;
+            priorSummarySem2.textContent = `2학기 편성: 학생 ${stats.sem2StCount}명`;
           }
           if (priorFileNameSem2) {
-            const f2 = stats.sem2FileName || '2학기_학생편성현황.xlsx';
-            priorFileNameSem2.textContent = `📁 ${f2}`;
-            priorFileNameSem2.title = f2;
+            const f2List = (stats.sem2Files && stats.sem2Files.length > 0)
+              ? stats.sem2Files
+              : [(stats.sem2FileName || '2학기_학생편성현황.xlsx')];
+            priorFileNameSem2.innerHTML = f2List.map(fn => `<div class="truncate" title="${fn.replace(/"/g, '&quot;')}">📁 ${fn.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`).join('');
+            priorFileNameSem2.title = f2List.join(', ');
           }
         } else {
           if (badgeSem2Status) {
@@ -5875,7 +5978,7 @@
           const stCount = AppState.priorData.students.length;
           const totalRec = AppState.priorData.totalRecords || (stats.sem1RecCount + stats.sem2RecCount);
           if (priorLoadedSummaryG3) {
-            priorLoadedSummaryG3.textContent = `[3학년] 통합 등록 학생: 총 ${stCount}명 | 과목 기록 ${totalRec}건 (1학기 ${stats.sem1RecCount}건 + 2학기 ${stats.sem2RecCount}건)`;
+            priorLoadedSummaryG3.textContent = `[${activeG}] 통합 등록 학생: 총 ${stCount}명`;
           }
           if (priorClassBadgesG3) {
             priorClassBadgesG3.innerHTML = '';
@@ -11337,10 +11440,11 @@
         }
 
         // 1. 페이지 머리글, 문서 제목, 학교명, 날짜, 페이지 번호, 서브헤더(1학기/2학기) 및 소계/합계 필터링
+        const compactRowStr = rowStr.replace(/\s+/g, '');
         if (rowStr.includes('교육과정 편성표') || rowStr.includes('상지대관령고등학교')) continue;
         if (/^\d{4}\.\d{1,2}\.\d{1,2}\.?$/.test(rowStr.trim())) continue;
-        if (/^\d+\s*\/\s*\d+/.test(rowStr.replace(/\s+/g, ''))) continue;
-        if (/소계|합계|총이수학점|필수이수학점|선택이수학점/.test(rowStr.replace(/\s+/g, ''))) continue;
+        if (/^\d+\s*\/\s*\d+/.test(compactRowStr)) continue;
+        if (/소계|합계|총계|총이수학점|필수이수학점|선택이수학점|이수학점비율|교과\(군\)별|창의적체험활동/.test(compactRowStr)) continue;
         if (/^(1학기|2학기|\d학년|\s)+$/.test(rowStr)) continue;
 
         const rawGubun = (colMap.gubun >= 0 && colMap.gubun < row.length) ? String(row[colMap.gubun] || '').trim() : '';
@@ -11411,15 +11515,17 @@
           currentSubjType = rawSType;
         }
 
-        // 6. 유효 과목명 검증
+        // 6. 유효 과목명 검증 (숫자/비율/슬래시 표기 예: 100/64.0 등 비과목 텍스트 차단)
         if (!rawSName || rawSName.includes('선택과목') || /^과목명$|^과목$/.test(rawSName.replace(/\s+/g, ''))) continue;
         if (['공통', '일반 선택', '진로 선택', '융합 선택', '보통교과', '학교지정', '학생선택'].includes(rawSName)) continue;
+        if (/^(소계|합계|총계|비율|학점|이수학점|창의적\s*체험활동|자율활동|동아리활동|진로활동|봉사활동)$/.test(rawSName.replace(/\s+/g, ''))) continue;
 
         const cleanSubj = (typeof window.getBaseSubjectName === 'function')
           ? window.getBaseSubjectName(rawSName)
           : rawSName.replace(/[\(\[].*?[\)\]]/g, '').trim();
 
-        if (!cleanSubj) continue;
+        if (!cleanSubj || !/[가-힣a-zA-Z]/.test(cleanSubj)) continue;
+        if (/^\d+(\.\d+)?\s*[\/~-]\s*\d+(\.\d+)?/.test(cleanSubj)) continue;
 
         const pdfGroup = (typeof window.getDefault2022GroupForSubject === 'function')
           ? window.getDefault2022GroupForSubject(cleanSubj)
@@ -21122,7 +21228,9 @@ function createSangjiCourseSelectionForm() {
 
     // 2022 개정 교육과정 고교 선택과목 전체 목록 (192개 과목 기본 마스터 데이터)
     const DEFAULT_2022_ELECTIVE_MASTER = [
-      // 국어 (9)
+      // 국어 (11)
+      { group: '국어', subject: '기본국어1', subjectType: '공통' },
+      { group: '국어', subject: '기본국어2', subjectType: '공통' },
       { group: '국어', subject: '화법과 언어', subjectType: '일반 선택' },
       { group: '국어', subject: '독서와 작문', subjectType: '일반 선택' },
       { group: '국어', subject: '문학', subjectType: '일반 선택' },
@@ -21134,8 +21242,8 @@ function createSangjiCourseSelectionForm() {
       { group: '국어', subject: '언어생활 탐구', subjectType: '융합 선택' },
 
       // 수학 (18)
-      { group: '수학', subject: '기본수학1', subjectType: '공통대체' },
-      { group: '수학', subject: '기본수학2', subjectType: '공통대체' },
+      { group: '수학', subject: '기본수학1', subjectType: '공통' },
+      { group: '수학', subject: '기본수학2', subjectType: '공통' },
       { group: '수학', subject: '대수', subjectType: '일반 선택' },
       { group: '수학', subject: '미적분Ⅰ', subjectType: '일반 선택' },
       { group: '수학', subject: '확률과 통계', subjectType: '일반 선택' },
@@ -21154,8 +21262,8 @@ function createSangjiCourseSelectionForm() {
       { group: '수학', subject: '고급 미적분', subjectType: '진로 선택' },
 
       // 영어 (21)
-      { group: '영어', subject: '기본영어1', subjectType: '공통대체' },
-      { group: '영어', subject: '기본영어2', subjectType: '공통대체' },
+      { group: '영어', subject: '기본영어1', subjectType: '공통' },
+      { group: '영어', subject: '기본영어2', subjectType: '공통' },
       { group: '영어', subject: '영어Ⅰ', subjectType: '일반 선택' },
       { group: '영어', subject: '영어Ⅱ', subjectType: '일반 선택' },
       { group: '영어', subject: '영어 독해와 작문', subjectType: '일반 선택' },
@@ -21346,7 +21454,11 @@ function createSangjiCourseSelectionForm() {
       const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(raw) : raw.replace(/[\(\[].*?[\)\]]/g, '').trim();
       const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
 
+      if (/^공통국어[12ⅠⅡ]?$/.test(norm)) return '국어';
+      if (/^공통수학[12ⅠⅡ]?$/.test(norm)) return '수학';
+      if (/^공통영어[12ⅠⅡ]?$/.test(norm)) return '영어';
       if (/^통합사회[12ⅠⅡ]?$/.test(norm)) return '사회';
+      if (/^(통합과학|과학탐구실험)[12ⅠⅡ]?$/.test(norm)) return '과학';
 
       for (const item of DEFAULT_2022_ELECTIVE_MASTER) {
         if (item.subject === raw || item.subject === clean) return item.group;
@@ -21377,8 +21489,18 @@ function createSangjiCourseSelectionForm() {
       };
 
       const extraMasterItems = [
+        { group: '국어', subject: '공통국어1', subjectType: '공통' },
+        { group: '국어', subject: '공통국어2', subjectType: '공통' },
+        { group: '수학', subject: '공통수학1', subjectType: '공통' },
+        { group: '수학', subject: '공통수학2', subjectType: '공통' },
+        { group: '영어', subject: '공통영어1', subjectType: '공통' },
+        { group: '영어', subject: '공통영어2', subjectType: '공통' },
         { group: '사회', subject: '통합사회1', subjectType: '공통' },
-        { group: '사회', subject: '통합사회2', subjectType: '공통' }
+        { group: '사회', subject: '통합사회2', subjectType: '공통' },
+        { group: '과학', subject: '통합과학1', subjectType: '공통' },
+        { group: '과학', subject: '통합과학2', subjectType: '공통' },
+        { group: '과학', subject: '과학탐구실험1', subjectType: '공통' },
+        { group: '과학', subject: '과학탐구실험2', subjectType: '공통' }
       ];
 
       [...DEFAULT_2022_ELECTIVE_MASTER, ...extraMasterItems].forEach(item => {
@@ -21872,6 +21994,7 @@ function createSangjiCourseSelectionForm() {
           const gradeStr = s.gradeStr || `${s.grade}학년`;
           const sem = Number(s.semester) || 1;
           const subj = s.subject.trim();
+          if (!/[가-힣a-zA-Z]/.test(subj) || /^\d+(\.\d+)?\s*[\/~-]\s*\d+(\.\d+)?/.test(subj)) return;
           const key = `${gradeStr}::${sem}학기::${subj}`;
           if (!map.has(key)) {
             const isCommon = s.subjectType === '공통' || s.isCommon || s.grade === 1 || s.type === '학교지정' || (typeof isSubjectExcludedFromValidation === 'function' && isSubjectExcludedFromValidation(subj, gradeStr));
@@ -23883,43 +24006,282 @@ function createSangjiCourseSelectionForm() {
 
         // 전체 등록 교과군별 선택과목 마스터 배정표 시트 추가 (편제표 미등록 시에도 항상 다운로드 가능)
         const allPool = (typeof getAllCurriculumSubjectsForStep3 === 'function') ? getAllCurriculumSubjectsForStep3() : [];
-        const masterRows = [
-          [`[${acadYearStr}] 교과군별 선택과목 배정 현황 (2022 개정 기본 + 학교 개설 과목)`],
-          [`출력일시: ${new Date().toLocaleString()} | 총 등록 교과군: ${allCategories.length}개`],
-          [],
-          ['순번', '교과군', '과목명', '과목구분', '학년/학기', '교과군 이수조건', '출처']
-        ];
+        const masterTotalCols = 7;
+        const masterRows = [];
+        const masterMerges = [];
+        const masterRowHeights = [];
+
+        // Row 0: Title
+        const mTitleRow = [`[${acadYearStr}] 교과군별 선택과목 전체 목록`];
+        for (let c = 1; c < masterTotalCols; c++) mTitleRow.push('');
+        masterRows.push(mTitleRow);
+        masterMerges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: masterTotalCols - 1 } });
+        masterRowHeights.push({ hpt: 34 });
+
+        // Row 1: Subtitle
         const seenMasterSubj = new Set();
-        let mIdx = 1;
-        // 교과군 순서대로 정렬하여 깔끔하게 정리
+        // 교과군 순서대로 정렬하여 깔끔하게 정리 (미지정은 맨 뒤로)
         const sortedForExport = [...allPool].filter(item => {
           const cleanS = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(item.subject) : String(item.subject || '').trim();
           if (!cleanS || seenMasterSubj.has(cleanS)) return false;
           seenMasterSubj.add(cleanS);
           return true;
         }).sort((a, b) => {
-          const ca = (typeof getSubjectCategory === 'function') ? (allCategories.find(c => c.id === getSubjectCategory(a.subject, a.grade))?.name || '미지정') : '미지정';
-          const cb = (typeof getSubjectCategory === 'function') ? (allCategories.find(c => c.id === getSubjectCategory(b.subject, b.grade))?.name || '미지정') : '미지정';
+          const catA = (typeof getSubjectCategory === 'function') ? allCategories.find(c => c.id === getSubjectCategory(a.subject, a.grade)) : null;
+          const catB = (typeof getSubjectCategory === 'function') ? allCategories.find(c => c.id === getSubjectCategory(b.subject, b.grade)) : null;
+          if (catA && !catB) return -1;
+          if (!catA && catB) return 1;
+          const ca = catA ? catA.name : '미지정';
+          const cb = catB ? catB.name : '미지정';
           if (ca !== cb) return ca.localeCompare(cb, 'ko');
           return String(a.subject || '').localeCompare(String(b.subject || ''), 'ko');
         });
 
-        sortedForExport.forEach(item => {
-          const catId = (typeof getSubjectCategory === 'function') ? getSubjectCategory(item.subject, item.grade) : null;
-          const catObj = catId ? allCategories.find(c => c.id === catId) : null;
-          const srcLabel = item.source === 'curriculum' ? '전체시수종합' : (item.source === 'neisCurriculum' ? '편성표' : (item.source === 'master2022' ? '2022기본목록' : '기타'));
-          masterRows.push([
-            mIdx++,
-            catObj ? catObj.name : '미지정',
-            item.subject,
-            item.subjectType || '-',
-            item.grade === '선택과목' ? '선택과목' : `${item.grade} ${item.semester}학기`,
-            catObj ? formatStep3RuleDesc(catObj) : '-',
-            srcLabel
-          ]);
-        });
+        const mSubTitleRow = [`출력일시: ${new Date().toLocaleString()} | 총 등록 교과군: ${allCategories.length}개 | 총 과목 수: ${sortedForExport.length}과목`];
+        for (let c = 1; c < masterTotalCols; c++) mSubTitleRow.push('');
+        masterRows.push(mSubTitleRow);
+        masterMerges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: masterTotalCols - 1 } });
+        masterRowHeights.push({ hpt: 20 });
+
+        // Row 2: Spacer
+        masterRows.push([]);
+        masterRowHeights.push({ hpt: 10 });
+
+        // Row 3: Section Banner
+        const masterBannerR = masterRows.length;
+        const mBannerRow = [`📋 교과군별 선택과목 배정 현황 (2022 개정 교육과정 기본 + 학교 개설 과목)`];
+        for (let c = 1; c < masterTotalCols; c++) mBannerRow.push('');
+        masterRows.push(mBannerRow);
+        masterMerges.push({ s: { r: masterBannerR, c: 0 }, e: { r: masterBannerR, c: masterTotalCols - 1 } });
+        masterRowHeights.push({ hpt: 26 });
+
+        // Row 4: Table Header
+        const masterHeaderR = masterRows.length;
+        masterRows.push(['순번', '소속 교과군', '과목명', '과목 구분', '개설 학년·학기', '교과군 이수 조건', '데이터 출처']);
+        masterRowHeights.push({ hpt: 28 });
+
+        // Data Rows
+        const masterDataStartR = masterRows.length;
+        const masterRowMeta = [];
+        let mIdx = 1;
+
+        if (sortedForExport.length === 0) {
+          const emptyRow = ['(등록된 선택과목 데이터가 없습니다)', '', '', '', '', '', ''];
+          masterRows.push(emptyRow);
+          masterMerges.push({ s: { r: masterDataStartR, c: 0 }, e: { r: masterDataStartR, c: masterTotalCols - 1 } });
+          masterRowHeights.push({ hpt: 28 });
+          masterRowMeta.push({ isEmpty: true });
+        } else {
+          let prevCatKey = null;
+          sortedForExport.forEach(item => {
+            const catId = (typeof getSubjectCategory === 'function') ? getSubjectCategory(item.subject, item.grade) : null;
+            const catIndex = catId ? allCategories.findIndex(c => c.id === catId) : -1;
+            const catObj = catIndex >= 0 ? allCategories[catIndex] : null;
+            const catName = catObj ? catObj.name : '미지정';
+            const catKey = catObj ? catObj.id : '__unassigned__';
+            const isGroupStart = prevCatKey !== null && prevCatKey !== catKey;
+            prevCatKey = catKey;
+
+            const srcLabel = item.source === 'curriculum'
+              ? '전체 시수종합'
+              : (item.source === 'neisCurriculum'
+                ? 'NEIS 편성표'
+                : (item.source === 'master2022' ? '2022 개정 기본' : '사전 데이터/기타'));
+
+            const gradeSemLabel = item.grade === '선택과목'
+              ? '전체(선택과목)'
+              : (item.semester ? `${item.grade} ${item.semester}학기` : String(item.grade || '-'));
+
+            const ruleDesc = catObj ? formatStep3RuleDesc(catObj) : '이수 조건 미설정';
+
+            masterRows.push([
+              mIdx++,
+              catName,
+              item.subject,
+              item.subjectType || '-',
+              gradeSemLabel,
+              ruleDesc,
+              srcLabel
+            ]);
+            masterRowHeights.push({ hpt: ruleDesc.length > 28 ? 32 : 24 });
+            masterRowMeta.push({
+              catIndex,
+              isUnassigned: !catObj,
+              isGroupStart,
+              subjectType: item.subjectType || '-'
+            });
+          });
+        }
+
         const wsMaster = XLSX.utils.aoa_to_sheet(masterRows);
-        wsMaster['!cols'] = [{ wch: 7 }, { wch: 24 }, { wch: 26 }, { wch: 14 }, { wch: 16 }, { wch: 26 }, { wch: 14 }];
+        wsMaster['!merges'] = masterMerges;
+        wsMaster['!rows'] = masterRowHeights;
+
+        // AutoFilter on header + data
+        const masterEndR = masterDataStartR + Math.max(sortedForExport.length, 1) - 1;
+        if (sortedForExport.length > 0) {
+          wsMaster['!autofilter'] = {
+            ref: XLSX.utils.encode_range({ s: { r: masterHeaderR, c: 0 }, e: { r: masterEndR, c: masterTotalCols - 1 } })
+          };
+        }
+
+        // 열 너비 자동 계산 (한글 전각 2, 영문/숫자 1 기준)
+        const getMasterVisualWidth = (str) => {
+          if (!str) return 0;
+          const s = String(str);
+          let w = 0;
+          for (let i = 0; i < s.length; i++) {
+            w += s.charCodeAt(i) > 127 ? 2 : 1;
+          }
+          return w;
+        };
+        const minMasterColWidths = [8, 22, 26, 14, 18, 30, 16];
+        wsMaster['!cols'] = minMasterColWidths.map((minW, cIdx) => {
+          let maxW = getMasterVisualWidth(masterRows[masterHeaderR][cIdx]);
+          for (let r = masterDataStartR; r <= masterEndR; r++) {
+            maxW = Math.max(maxW, getMasterVisualWidth(masterRows[r]?.[cIdx]));
+          }
+          return { wch: Math.min(48, Math.max(minW, maxW + 5)) };
+        });
+
+        // Styling Title & Subtitle (다른 탭과 통일된 Indigo/Slate 톤)
+        ExcelStyler.setRange(wsMaster, 0, 0, 0, masterTotalCols - 1, {
+          font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: '1E3A8A' } },
+          fill: { fgColor: { rgb: 'EEF2FF' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: softBorder
+        });
+        ExcelStyler.setRange(wsMaster, 1, 0, 1, masterTotalCols - 1, {
+          font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: '64748B' } },
+          fill: { fgColor: { rgb: 'F8FAFC' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: softBorder
+        });
+
+        // Styling Section Banner
+        ExcelStyler.setRange(wsMaster, masterBannerR, 0, masterBannerR, masterTotalCols - 1, {
+          font: { name: ExcelStyler.fontFamily, sz: 11, bold: true, color: { rgb: '1E3A8A' } },
+          fill: { fgColor: { rgb: 'E0E7FF' } },
+          alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
+          border: softBorder
+        });
+
+        // Styling Table Header
+        for (let c = 0; c < masterTotalCols; c++) {
+          ExcelStyler.setCell(wsMaster, masterHeaderR, c, {
+            font: { name: ExcelStyler.fontFamily, sz: 10.5, bold: true, color: { rgb: '1E3A8A' } },
+            fill: { fgColor: { rgb: 'DBEAFE' } },
+            alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+            border: {
+              top: { style: 'medium', color: { rgb: '60A5FA' } },
+              bottom: { style: 'medium', color: { rgb: '1E40AF' } },
+              left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+              right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+            }
+          });
+        }
+
+        // Styling Data Rows
+        const unassignedTheme = { headerBg: 'F1F5F9', headerText: '64748B', subBg: 'F8FAFC', subText: '64748B', border: 'CBD5E1' };
+        masterRowMeta.forEach((meta, idx) => {
+          const r = masterDataStartR + idx;
+          const isLastRow = idx === masterRowMeta.length - 1;
+
+          if (meta.isEmpty) {
+            ExcelStyler.setRange(wsMaster, r, 0, r, masterTotalCols - 1, {
+              font: { name: ExcelStyler.fontFamily, sz: 10, color: { rgb: '94A3B8' } },
+              fill: { fgColor: { rgb: 'FFFFFF' } },
+              alignment: { horizontal: 'center', vertical: 'center' },
+              border: softBorder
+            });
+            return;
+          }
+
+          const isEven = idx % 2 === 1;
+          const rowBg = isEven ? 'F8FAFC' : 'FFFFFF';
+          const catTheme = meta.isUnassigned
+            ? unassignedTheme
+            : pastelGroupThemes[meta.catIndex % pastelGroupThemes.length];
+
+          const topBorder = meta.isGroupStart
+            ? { style: 'medium', color: { rgb: '94A3B8' } }
+            : { style: 'thin', color: { rgb: 'CBD5E1' } };
+          const bottomBorder = isLastRow
+            ? { style: 'medium', color: { rgb: '64748B' } }
+            : { style: 'thin', color: { rgb: 'CBD5E1' } };
+
+          for (let c = 0; c < masterTotalCols; c++) {
+            const cellBorder = {
+              top: topBorder,
+              bottom: bottomBorder,
+              left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+              right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+            };
+
+            if (c === 0) {
+              // 순번
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: '475569' } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'center', vertical: 'center' },
+                border: cellBorder
+              });
+            } else if (c === 1) {
+              // 소속 교과군 (파스텔 배지 톤)
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: catTheme.headerText } },
+                fill: { fgColor: { rgb: catTheme.subBg } },
+                alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+                border: cellBorder
+              });
+            } else if (c === 2) {
+              // 과목명
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '0F172A' } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
+                border: cellBorder
+              });
+            } else if (c === 3) {
+              // 과목 구분
+              const isCommonType = meta.subjectType === '공통';
+              const isCareerType = String(meta.subjectType).includes('진로');
+              const isFusionType = String(meta.subjectType).includes('융합');
+              const typeColor = isCommonType ? '475569' : (isCareerType ? '0F766E' : (isFusionType ? '6D28D9' : '1E40AF'));
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: !isCommonType, color: { rgb: typeColor } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'center', vertical: 'center' },
+                border: cellBorder
+              });
+            } else if (c === 4) {
+              // 개설 학년·학기
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: '334155' } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'center', vertical: 'center' },
+                border: cellBorder
+              });
+            } else if (c === 5) {
+              // 교과군 이수 조건
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: meta.isUnassigned ? '94A3B8' : '1E293B' } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'left', vertical: 'center', indent: 1, wrapText: true },
+                border: cellBorder
+              });
+            } else {
+              // 데이터 출처
+              ExcelStyler.setCell(wsMaster, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 9, color: { rgb: '64748B' } },
+                fill: { fgColor: { rgb: rowBg } },
+                alignment: { horizontal: 'center', vertical: 'center' },
+                border: cellBorder
+              });
+            }
+          }
+        });
+
         XLSX.utils.book_append_sheet(wb, wsMaster, '교과군별_선택과목_전체목록');
 
         const fileName = buildExportFileName('교과군별 선택과목 편제표', 'xlsx');
@@ -25922,6 +26284,8 @@ function createSangjiCourseSelectionForm() {
         if (targetCatId) {
           sData.mappings[key] = targetCatId;
           sData.mappings[cs.subject] = targetCatId;
+          sData.manualMappings[key] = targetCatId;
+          sData.manualMappings[cs.subject] = targetCatId;
           assignedCount++;
         }
       });
@@ -25934,6 +26298,263 @@ function createSangjiCourseSelectionForm() {
       alert(`📚 사용자 수정 내역을 초기화하고, 기준 데이터에 해당하는 과목만 교과군별로 배정했습니다. (배정 ${assignedCount}건)`);
     }
     window.assignSubjectsByMasterData = assignSubjectsByMasterData;
+
+    function openScmCategoryConfigModal() {
+      const modal = document.getElementById('scmCategoryConfigModal');
+      if (!modal) return;
+      window._scmConfigActiveTab = 'master';
+      window._scmConfigSelectedGroup = 'all';
+      const searchInput = document.getElementById('scmConfigSearchInput');
+      if (searchInput) searchInput.value = '';
+      setScmCategoryConfigTab('master');
+      modal.classList.remove('hidden');
+    }
+    window.openScmCategoryConfigModal = openScmCategoryConfigModal;
+
+    function closeScmCategoryConfigModal() {
+      const modal = document.getElementById('scmCategoryConfigModal');
+      if (modal) modal.classList.add('hidden');
+    }
+    window.closeScmCategoryConfigModal = closeScmCategoryConfigModal;
+
+    function setScmCategoryConfigTab(tab) {
+      window._scmConfigActiveTab = tab === 'current' ? 'current' : 'master';
+      window._scmConfigSelectedGroup = 'all';
+
+      const btnMaster = document.getElementById('scmConfigTabMaster');
+      const btnCurrent = document.getElementById('scmConfigTabCurrent');
+      if (btnMaster && btnCurrent) {
+        if (window._scmConfigActiveTab === 'master') {
+          btnMaster.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-purple-600 text-white transition cursor-pointer';
+          btnCurrent.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer';
+        } else {
+          btnMaster.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer';
+          btnCurrent.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-purple-600 text-white transition cursor-pointer';
+        }
+      }
+      renderScmCategoryConfigModal();
+    }
+    window.setScmCategoryConfigTab = setScmCategoryConfigTab;
+
+    function setScmConfigGroupFilter(groupKey) {
+      window._scmConfigSelectedGroup = groupKey || 'all';
+      renderScmCategoryConfigModal();
+    }
+    window.setScmConfigGroupFilter = setScmConfigGroupFilter;
+
+    function renderScmCategoryConfigModal() {
+      const pillsEl = document.getElementById('scmConfigGroupPills');
+      const bodyEl = document.getElementById('scmConfigBody');
+      const footerEl = document.getElementById('scmConfigFooterSummary');
+      if (!pillsEl || !bodyEl) return;
+
+      const sData = getStep3Data();
+      const categories = (sData.categories || []).filter(c => !isCombinedKorEngMathExactName(c.name));
+      const query = (document.getElementById('scmConfigSearchInput')?.value || '').trim().toLowerCase();
+      const activeTab = window._scmConfigActiveTab || 'master';
+      const selectedGroup = window._scmConfigSelectedGroup || 'all';
+
+      const currSubjects = (typeof getAllCurriculumSubjectsForStep3 === 'function') ? getAllCurriculumSubjectsForStep3() : [];
+      const currNormSet = new Set(currSubjects.map(cs => {
+        const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(cs.subject) : cs.subject;
+        return (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+      }));
+
+      if (activeTab === 'master') {
+        const masterItems = [
+          ...(typeof DEFAULT_2022_ELECTIVE_MASTER !== 'undefined' ? DEFAULT_2022_ELECTIVE_MASTER : []),
+          { group: '국어', subject: '공통국어1', subjectType: '공통' },
+          { group: '국어', subject: '공통국어2', subjectType: '공통' },
+          { group: '수학', subject: '공통수학1', subjectType: '공통' },
+          { group: '수학', subject: '공통수학2', subjectType: '공통' },
+          { group: '영어', subject: '공통영어1', subjectType: '공통' },
+          { group: '영어', subject: '공통영어2', subjectType: '공통' },
+          { group: '사회', subject: '통합사회1', subjectType: '공통' },
+          { group: '사회', subject: '통합사회2', subjectType: '공통' },
+          { group: '과학', subject: '통합과학1', subjectType: '공통' },
+          { group: '과학', subject: '통합과학2', subjectType: '공통' },
+          { group: '과학', subject: '과학탐구실험1', subjectType: '공통' },
+          { group: '과학', subject: '과학탐구실험2', subjectType: '공통' },
+          { group: '한국사', subject: '한국사1 (한국사* 규칙)', subjectType: '공통' },
+          { group: '한국사', subject: '한국사2 (한국사* 규칙)', subjectType: '공통' }
+        ];
+
+        const groupOrder = [];
+        const groupMap = new Map();
+        masterItems.forEach(item => {
+          if (!groupMap.has(item.group)) {
+            groupMap.set(item.group, []);
+            groupOrder.push(item.group);
+          }
+          groupMap.get(item.group).push(item);
+        });
+
+        const resolveMappedCategory = (groupName) => {
+          if (groupName === '국어') return categories.find(c => c.name === '국어' || c.name.includes('국어'));
+          if (groupName === '수학') return categories.find(c => c.name === '수학' || c.name.includes('수학'));
+          if (groupName === '영어') return categories.find(c => c.name === '영어' || c.name.includes('영어'));
+          if (groupName === '사회') return categories.find(c => c.name.includes('사회'));
+          if (groupName === '과학') return categories.find(c => c.name.includes('과학'));
+          if (groupName === '체육') return categories.find(c => c.name.includes('체육'));
+          if (groupName === '예술') return categories.find(c => c.name.includes('예술'));
+          if (groupName === '한국사') return categories.find(c => c.name.includes('한국사'));
+          return categories.find(c => c.name.includes(groupName))
+            || categories.find(c => c.name.includes('생활') || c.name.includes('교양') || c.name.includes('기술') || c.name.includes('정보') || c.name.includes('제2외국어'));
+        };
+
+        // Pills
+        pillsEl.innerHTML = [
+          `<button type="button" onclick="window.setScmConfigGroupFilter('all')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${selectedGroup === 'all' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">전체 (${masterItems.length})</button>`,
+          ...groupOrder.map(g => {
+            const cnt = groupMap.get(g).length;
+            const active = selectedGroup === g;
+            return `<button type="button" onclick="window.setScmConfigGroupFilter('${escapeHtml(g)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${active ? 'bg-purple-600 text-white' : 'bg-purple-50 text-purple-800 hover:bg-purple-100 border border-purple-200/70'}">${escapeHtml(g)} (${cnt})</button>`;
+          })
+        ].join('');
+
+        let totalMatched = 0;
+        const sections = [];
+
+        groupOrder.forEach(g => {
+          if (selectedGroup !== 'all' && selectedGroup !== g) return;
+          const items = groupMap.get(g).filter(item => {
+            if (!query) return true;
+            return item.subject.toLowerCase().includes(query)
+              || g.toLowerCase().includes(query)
+              || (item.subjectType || '').toLowerCase().includes(query);
+          });
+          if (items.length === 0) return;
+
+          totalMatched += items.length;
+          const mappedCat = resolveMappedCategory(g);
+          const mappedBadge = mappedCat
+            ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">➔ 배정 대상 교과군: ${escapeHtml(mappedCat.name)}</span>`
+            : `<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-bold">⚠️ 매칭되는 등록 교과군 없음</span>`;
+
+          const typeBadgeClass = (t) => {
+            if (t === '일반 선택') return 'bg-sky-50 text-sky-700 border-sky-200';
+            if (t === '진로 선택') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+            if (t === '융합 선택') return 'bg-purple-50 text-purple-700 border-purple-200';
+            return 'bg-slate-100 text-slate-700 border-slate-200';
+          };
+
+          const chipsHtml = items.map(item => {
+            const cleanName = item.subject.replace(/\s*\(.*?\)\s*/g, '').trim();
+            const normName = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanName) : cleanName.replace(/\s+/g, '');
+            const inCurr = currNormSet.has(normName);
+            return `
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${inCurr ? 'bg-indigo-50/50 border-indigo-200' : 'bg-white border-slate-200'} shadow-3xs">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(item.subject)}</span>
+                  ${inCurr ? '<span class="shrink-0 text-[10px] px-1.5 py-0.2 rounded bg-indigo-600 text-white font-bold">편성됨</span>' : ''}
+                </div>
+                <span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded border font-bold ${typeBadgeClass(item.subjectType)}">${escapeHtml(item.subjectType || '')}</span>
+              </div>
+            `;
+          }).join('');
+
+          sections.push(`
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-black text-slate-800">📁 ${escapeHtml(g)}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold">${items.length}과목</span>
+                </div>
+                ${mappedBadge}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                ${chipsHtml}
+              </div>
+            </div>
+          `);
+        });
+
+        bodyEl.innerHTML = sections.length > 0
+          ? sections.join('')
+          : '<div class="text-center py-12 text-sm text-slate-400 font-medium">검색 조건에 맞는 기준 과목이 없습니다.</div>';
+
+        if (footerEl) {
+          footerEl.textContent = `기준 데이터 ${groupOrder.length}개 교과군 · 표시된 과목 ${totalMatched}개 (파란색 '편성됨' 표시는 현재 학교 편제에 포함된 과목)`;
+        }
+      } else {
+        // Current assigned subjects per registered category
+        const catGroups = categories.map(cat => ({ id: cat.id, name: cat.name, subjects: [] }));
+        const unmappedList = [];
+
+        currSubjects.forEach(cs => {
+          const catId = (typeof getSubjectCategory === 'function') ? getSubjectCategory(cs.subject, cs.grade) : null;
+          const target = catGroups.find(g => g.id === catId);
+          if (target) {
+            target.subjects.push(cs);
+          } else {
+            unmappedList.push(cs);
+          }
+        });
+
+        const allTabs = [
+          ...catGroups,
+          ...(unmappedList.length > 0 ? [{ id: '__unmapped__', name: '미배정 (대기)', subjects: unmappedList }] : [])
+        ];
+
+        pillsEl.innerHTML = [
+          `<button type="button" onclick="window.setScmConfigGroupFilter('all')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${selectedGroup === 'all' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">전체 (${currSubjects.length})</button>`,
+          ...allTabs.map(g => {
+            const active = selectedGroup === g.id;
+            return `<button type="button" onclick="window.setScmConfigGroupFilter('${escapeHtml(g.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${active ? 'bg-purple-600 text-white' : 'bg-purple-50 text-purple-800 hover:bg-purple-100 border border-purple-200/70'}">${escapeHtml(g.name)} (${g.subjects.length})</button>`;
+          })
+        ].join('');
+
+        let totalMatched = 0;
+        const sections = [];
+
+        allTabs.forEach(g => {
+          if (selectedGroup !== 'all' && selectedGroup !== g.id) return;
+          const items = g.subjects.filter(cs => {
+            if (!query) return true;
+            return (cs.subject || '').toLowerCase().includes(query)
+              || (g.name || '').toLowerCase().includes(query)
+              || (cs.grade || '').toLowerCase().includes(query);
+          });
+          if (items.length === 0 && query) return;
+          if (items.length === 0 && selectedGroup === 'all' && g.subjects.length === 0) {
+            // Still show empty registered categories when not searching
+          }
+
+          totalMatched += items.length;
+          const chipsHtml = items.length > 0
+            ? items.map(cs => `
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white shadow-3xs">
+                <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(cs.subject)}</span>
+                <span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 font-bold">${escapeHtml(cs.grade || '')}</span>
+              </div>
+            `).join('')
+            : '<div class="text-xs text-slate-400 italic py-1">배정된 과목이 없습니다.</div>';
+
+          sections.push(`
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
+              <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-black text-slate-800">🏷️ ${escapeHtml(g.name)}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full ${g.id === '__unmapped__' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-50 text-indigo-700'} font-bold">${items.length}과목</span>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                ${chipsHtml}
+              </div>
+            </div>
+          `);
+        });
+
+        bodyEl.innerHTML = sections.length > 0
+          ? sections.join('')
+          : '<div class="text-center py-12 text-sm text-slate-400 font-medium">표시할 교과군 또는 과목이 없습니다.</div>';
+
+        if (footerEl) {
+          footerEl.textContent = `등록된 교과군 ${categories.length}개 · 표시된 과목 ${totalMatched}개 (미배정 ${unmappedList.length}개)`;
+        }
+      }
+    }
+    window.renderScmCategoryConfigModal = renderScmCategoryConfigModal;
 
     function generateDefaultStep3Categories() {
       const sData = getStep3Data();
@@ -28140,23 +28761,19 @@ function createSangjiCourseSelectionForm() {
             const isMaxRule = isCombinedKorEngMathExactName(c.name);
 
             return `
-              <div class="p-3.5 rounded-2xl border border-slate-200 bg-white shadow-2xs flex flex-col gap-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-3 h-3 rounded-full shrink-0 ${col.dot}"></span>
-                    <span class="text-sm font-black text-slate-900 truncate">${escapeHtml(c.name)}</span>
-                  </div>
-                  <button type="button" onclick="window.deleteTransferCategory('${c.id}')" class="px-2 py-0.5 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 cursor-pointer shrink-0">삭제</button>
-                </div>
-                <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                  <label class="text-xs font-bold text-slate-600 shrink-0">${isMaxRule ? '전입생 최대 이수 제한:' : '전입생 필수 이수 학점:'}</label>
-                  <div class="flex items-center gap-1.5">
+              <div class="p-3 rounded-2xl border border-slate-200 bg-white shadow-2xs flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0 ${col.dot}"></span>
+                  <span class="text-sm font-black text-slate-900 truncate">${escapeHtml(c.name)}</span>
+                  <span class="text-xs font-bold text-slate-400">:</span>
+                  <div class="flex items-center gap-1.5 shrink-0">
                     <input type="number" min="0" max="200" step="1" value="${reqCr}"
                            onchange="window.updateTransferCategoryRequiredCredits('${c.id}', this.value)"
-                           class="w-20 px-2 py-1 text-xs font-black text-center border border-slate-300 rounded-xl bg-amber-50/40 text-amber-900 focus:ring-2 focus:ring-amber-400 outline-none" />
-                    <span class="text-xs font-bold ${isMaxRule ? 'text-purple-700' : 'text-slate-500'}">${isMaxRule ? '학점 이하' : '학점 이상'}</span>
+                           class="w-16 px-2 py-1 text-xs font-black text-center border border-slate-300 rounded-xl bg-amber-50/40 text-amber-900 focus:ring-2 focus:ring-amber-400 outline-none" />
+                    <span class="text-xs font-bold ${isMaxRule ? 'text-purple-700' : 'text-slate-600'}">${isMaxRule ? '학점 이하' : '학점 이상'}</span>
                   </div>
                 </div>
+                <button type="button" onclick="window.deleteTransferCategory('${c.id}')" class="px-2 py-1 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 cursor-pointer shrink-0">삭제</button>
               </div>
             `;
           }).join('');
@@ -30211,9 +30828,14 @@ window.renderYearGradeNav = renderYearGradeNav;
         MultiState.activeGrade = '2학년';
       }
 
-      // 6. 교사 순서, 교육과정, 출판사, 교과군 복원
+      // 6. 교사 순서, 피드백 메모, 교육과정, 출판사, 교과군 복원
       if (Array.isArray(externalData.customTeacherOrder)) {
         MultiState.customTeacherOrder = [...externalData.customTeacherOrder];
+      }
+      if (Array.isArray(externalData.feedbackMemos)) {
+        MultiState.feedbackMemos = JSON.parse(JSON.stringify(externalData.feedbackMemos));
+        try { localStorage.setItem('sg_curriculum_feedback_memos', JSON.stringify(MultiState.feedbackMemos)); } catch (e) {}
+        if (typeof window.updateFeedbackBadge === 'function') window.updateFeedbackBadge();
       }
       if (externalData.curriculumByAcademicYear && typeof externalData.curriculumByAcademicYear === 'object') {
         MultiState.curriculumByAcademicYear = {};
@@ -31077,6 +31699,202 @@ window.renderYearGradeNav = renderYearGradeNav;
       window.resetCurrentGradeClean(MultiState.activeGrade);
       closeCloudModal();
       alert(`[${MultiState.activeGrade}] 데이터가 완전히 초기화되었습니다.`);
+    });
+
+    // ==========================================
+    // 📝 피드백 / 인수인계 메모 관리
+    // ==========================================
+    const FEEDBACK_STORAGE_KEY = 'sg_curriculum_feedback_memos';
+    window._feedbackActiveFilter = 'all';
+
+    function loadFeedbackMemos() {
+      if (Array.isArray(MultiState?.feedbackMemos) && MultiState.feedbackMemos.length > 0) {
+        return MultiState.feedbackMemos;
+      }
+      try {
+        const raw = localStorage.getItem(FEEDBACK_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            if (MultiState) MultiState.feedbackMemos = parsed;
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      if (MultiState && !Array.isArray(MultiState.feedbackMemos)) MultiState.feedbackMemos = [];
+      return MultiState?.feedbackMemos || [];
+    }
+
+    function saveFeedbackMemos(list) {
+      if (MultiState) MultiState.feedbackMemos = list;
+      try { localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(list)); } catch (e) {}
+      if (typeof saveMultiStateToStorage === 'function') {
+        try { saveMultiStateToStorage(); } catch (e) {}
+      }
+      updateFeedbackBadge();
+    }
+
+    function updateFeedbackBadge() {
+      const badge = document.getElementById('feedbackCountBadge');
+      if (!badge) return;
+      const list = loadFeedbackMemos();
+      const pendingCnt = list.filter(m => !m.done).length;
+      if (pendingCnt > 0) {
+        badge.textContent = String(pendingCnt);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+    window.updateFeedbackBadge = updateFeedbackBadge;
+
+    function openFeedbackMemoModal() {
+      const modal = document.getElementById('feedbackMemoModal');
+      if (!modal) return;
+      renderFeedbackMemoModal();
+      modal.classList.remove('hidden');
+    }
+    window.openFeedbackMemoModal = openFeedbackMemoModal;
+
+    function closeFeedbackMemoModal() {
+      const modal = document.getElementById('feedbackMemoModal');
+      if (modal) modal.classList.add('hidden');
+    }
+    window.closeFeedbackMemoModal = closeFeedbackMemoModal;
+
+    function setFeedbackFilter(filterKey) {
+      window._feedbackActiveFilter = filterKey || 'all';
+      renderFeedbackMemoModal();
+    }
+    window.setFeedbackFilter = setFeedbackFilter;
+
+    function addFeedbackMemo() {
+      const catEl = document.getElementById('feedbackCategoryInput');
+      const txtEl = document.getElementById('feedbackContentInput');
+      if (!txtEl) return;
+      const content = txtEl.value.trim();
+      if (!content) {
+        alert('메모 내용을 입력해주세요.');
+        txtEl.focus();
+        return;
+      }
+      const category = catEl ? catEl.value : '인수인계';
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const dateStr = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+      const list = [...loadFeedbackMemos()];
+      list.unshift({
+        id: 'fb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        category,
+        content,
+        done: false,
+        createdAt: dateStr
+      });
+      saveFeedbackMemos(list);
+      txtEl.value = '';
+      renderFeedbackMemoModal();
+    }
+    window.addFeedbackMemo = addFeedbackMemo;
+
+    function toggleFeedbackMemoDone(id) {
+      const list = loadFeedbackMemos().map(m => m.id === id ? { ...m, done: !m.done } : m);
+      saveFeedbackMemos(list);
+      renderFeedbackMemoModal();
+    }
+    window.toggleFeedbackMemoDone = toggleFeedbackMemoDone;
+
+    function editFeedbackMemo(id) {
+      const list = loadFeedbackMemos();
+      const target = list.find(m => m.id === id);
+      if (!target) return;
+      const next = prompt('메모 내용을 수정하세요:', target.content);
+      if (next === null) return;
+      const trimmed = next.trim();
+      if (!trimmed) return;
+      const updated = list.map(m => m.id === id ? { ...m, content: trimmed } : m);
+      saveFeedbackMemos(updated);
+      renderFeedbackMemoModal();
+    }
+    window.editFeedbackMemo = editFeedbackMemo;
+
+    function deleteFeedbackMemo(id) {
+      if (!confirm('이 메모를 삭제하시겠습니까?')) return;
+      const list = loadFeedbackMemos().filter(m => m.id !== id);
+      saveFeedbackMemos(list);
+      renderFeedbackMemoModal();
+    }
+    window.deleteFeedbackMemo = deleteFeedbackMemo;
+
+    function renderFeedbackMemoModal() {
+      const tabsEl = document.getElementById('feedbackFilterTabs');
+      const listEl = document.getElementById('feedbackMemoList');
+      const footerEl = document.getElementById('feedbackFooterSummary');
+      if (!tabsEl || !listEl) return;
+
+      const all = loadFeedbackMemos();
+      const filter = window._feedbackActiveFilter || 'all';
+      const pendingCount = all.filter(m => !m.done).length;
+      const doneCount = all.filter(m => m.done).length;
+
+      const tabs = [
+        { key: 'all', label: `전체 (${all.length})` },
+        { key: '인수인계', label: `📌 인수인계 (${all.filter(m => m.category === '인수인계').length})` },
+        { key: '추후 반영', label: `🔧 추후 반영 (${all.filter(m => m.category === '추후 반영').length})` },
+        { key: '고민·검토', label: `💭 고민·검토 (${all.filter(m => m.category === '고민·검토').length})` },
+        { key: 'done', label: `✅ 완료됨 (${doneCount})` }
+      ];
+
+      tabsEl.innerHTML = tabs.map(t => {
+        const active = filter === t.key;
+        return `<button type="button" onclick="window.setFeedbackFilter('${t.key}')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${active ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${t.label}</button>`;
+      }).join('');
+
+      const filtered = all.filter(m => {
+        if (filter === 'all') return true;
+        if (filter === 'done') return !!m.done;
+        return m.category === filter;
+      });
+
+      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const catBadge = (c) => {
+        if (c === '인수인계') return 'bg-rose-50 text-rose-700 border-rose-200';
+        if (c === '추후 반영') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        if (c === '고민·검토') return 'bg-purple-50 text-purple-700 border-purple-200';
+        return 'bg-slate-100 text-slate-700 border-slate-200';
+      };
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="text-center py-12 text-xs text-slate-400 font-medium">등록된 메모가 없습니다. 위 입력란에서 인수인계나 추후 반영할 내용을 작성해보세요.</div>';
+      } else {
+        listEl.innerHTML = filtered.map(m => `
+          <div class="p-3.5 rounded-2xl border ${m.done ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-white border-amber-200/80'} shadow-3xs flex items-start justify-between gap-3">
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+              <input type="checkbox" ${m.done ? 'checked' : ''} onchange="window.toggleFeedbackMemoDone('${m.id}')" class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0" title="완료 처리" />
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${catBadge(m.category)}">${esc(m.category)}</span>
+                  <span class="text-[10px] text-slate-400 font-medium">${esc(m.createdAt || '')}</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-800 font-medium whitespace-pre-wrap break-words ${m.done ? 'line-through text-slate-400' : ''}">${esc(m.content)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="window.editFeedbackMemo('${m.id}')" class="px-2 py-1 text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer">수정</button>
+              <button type="button" onclick="window.deleteFeedbackMemo('${m.id}')" class="px-2 py-1 text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition cursor-pointer">삭제</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      if (footerEl) {
+        footerEl.textContent = `전체 ${all.length}건 · 미완료 ${pendingCount}건 · 완료 ${doneCount}건`;
+      }
+    }
+    window.renderFeedbackMemoModal = renderFeedbackMemoModal;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      updateFeedbackBadge();
     });
 
     // ==========================================
