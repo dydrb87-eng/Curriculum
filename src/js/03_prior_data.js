@@ -246,7 +246,7 @@
       }
     };
 
-    function processPriorDataFiles(fileList, targetSemester = null) {
+    function processPriorDataFiles(fileList, targetSemester = null, replaceSlot = false) {
       if (!fileList || fileList.length === 0) return;
       if (typeof XLSX === 'undefined') {
         alert('엑셀 처리 라이브러리를 준비 중입니다. 잠시 후 다시 시도해주세요.');
@@ -292,7 +292,7 @@
               return;
             }
 
-            mergeAndSavePriorData(allParsedStudents, fileNames, activeG, targetSemester);
+            mergeAndSavePriorData(allParsedStudents, fileNames, activeG, targetSemester, replaceSlot);
           } catch (err) {
             console.error(err);
             alert('사전 데이터 엑셀 파일을 읽는 도중 오류가 발생했습니다: ' + err.message);
@@ -413,6 +413,17 @@
       const surveyCardGradeBadge = document.getElementById('surveyCardGradeBadge');
 
       if (priorCardTitle) priorCardTitle.textContent = `[${activeG}] 사전데이터 등록`;
+      const curAcadYearNum = parseInt(String(MultiState?.activeAcademicYear || '2027').replace(/[^0-9]/g, ''), 10) || 2027;
+      const prevAcadYearNum = curAcadYearNum - 1;
+      const prevGradeNum = (activeG === '3학년') ? 2 : 1;
+      const priorDropZoneSem1Title = document.getElementById('priorDropZoneSem1Title');
+      if (priorDropZoneSem1Title) {
+        priorDropZoneSem1Title.textContent = `교과학습발달상황_${prevGradeNum}학년(모든 학급)`;
+      }
+      const priorDropZoneSem2Title = document.getElementById('priorDropZoneSem2Title');
+      if (priorDropZoneSem2Title) {
+        priorDropZoneSem2Title.textContent = `학생편성현황(${prevAcadYearNum}학년도 2학기 ${prevGradeNum})`;
+      }
       if (priorCardGradeBadge) { priorCardGradeBadge.textContent = ""; priorCardGradeBadge.classList.add("hidden"); }
       if (surveyCardTitle) surveyCardTitle.textContent = `[${activeG}] 수강신청 조사 엑셀 파일 업로드`;
       if (surveyCardGradeBadge) { surveyCardGradeBadge.textContent = ""; surveyCardGradeBadge.classList.add("hidden"); }
@@ -713,7 +724,7 @@
         else if (/^학기$|^학기\s*\(/.test(cleanH)) colSem = idx;
         else if (/^학년$|^학년\s*\(/.test(cleanH)) colGrade = idx;
         else if (/편제명|편제/.test(cleanH)) colOrg = idx;
-        else if (/개설과목|과목명|^과목$/.test(cleanH)) colSubject = idx;
+        else if (/개설과목|과목명|^과목$/.test(cleanH) && colSubject === -1) colSubject = idx;
         else if (/개설강의실|강의실/.test(cleanH)) colClassroom = idx;
         else if (/계열.*학과|계열|학과/.test(cleanH)) colGradeDept = idx;
         else if (/^반$|^반\s*\(/.test(cleanH)) colClass = idx;
@@ -791,7 +802,7 @@
             semester: semVal,
             uploadSem: 2, // 2학기 편성 데이터 식별자
             source: '학생편성현황',
-            grade: gradeVal ? (gradeVal.includes('학년') ? gradeVal : `${gradeVal}학년`) : '2학년',
+            grade: gradeVal ? (gradeVal.includes('학년') ? gradeVal : `${gradeVal}학년`) : (activeG === '3학년' ? '2학년' : '1학년'),
             organization: orgVal,
             classroom: roomVal,
             year: yearVal,
@@ -898,7 +909,11 @@
             else if (/^반$|^학급$|^반\(|학급반/.test(h)) tempClass = idx;
             else if (/^학년$|^학년\(|이수학년/.test(h)) tempGrade = idx;
             else if (/^학기$|^학기\(|이수학기/.test(h)) tempSem = idx;
-            else if (/과목|교과목|개설과목|이수과목/.test(h) && !/과목구분|선택과목수/.test(h)) tempSubj = idx;
+            else if (
+              (/^과목$|^과목명$|^교과목$|^개설과목$|^이수과목$/.test(h) ||
+                (/과목|교과목|개설과목|이수과목/.test(h) && !/과목구분|선택과목수|과목평균|원점수|표준편차|성취도|석차|등급|코드|과목수/.test(h))) &&
+              (tempSubj === -1 || /^과목$|^과목명$|^교과목$|^개설과목$|^이수과목$/.test(h))
+            ) tempSubj = idx;
             else if (/학점|단위수|^단위$|이수학점|이수단위|시수|단위\(학점\)/.test(h)) tempCredit = idx;
             else if (/^교과$|^교과군$|교과\(군\)|교과구분|이수교과/.test(h)) tempCat = idx;
           });
@@ -907,7 +922,10 @@
           if (tempNum !== -1 && tempName !== -1 && tempSubj === -1 && r + 1 < rows.length) {
             const nextRow = (rows[r + 1] || []).map(c => String(c || '').replace(/\s+/g, ''));
             nextRow.forEach((h, idx) => {
-              if (tempSubj === -1 && (/과목|교과목|개설과목|이수과목/.test(h) && !/과목구분|선택과목수/.test(h))) tempSubj = idx;
+              if (tempSubj === -1 && (
+                /^과목$|^과목명$|^교과목$|^개설과목$|^이수과목$/.test(h) ||
+                (/과목|교과목|개설과목|이수과목/.test(h) && !/과목구분|선택과목수|과목평균|원점수|표준편차|성취도|석차|등급|코드|과목수/.test(h))
+              )) tempSubj = idx;
               if (tempCredit === -1 && /학점|단위수|^단위$|이수학점|이수단위|시수|단위\(학점\)/.test(h)) tempCredit = idx;
               if (tempSem === -1 && /^학기$|^학기\(|이수학기/.test(h)) tempSem = idx;
               if (tempGrade === -1 && /^학년$|^학년\(|이수학년/.test(h)) tempGrade = idx;
@@ -971,7 +989,7 @@
             row.forEach((h, idx) => {
               if (/번호|학번|순번/.test(h) && !/주민|전화/.test(h)) tempNum = idx;
               else if (/성명|이름/.test(h)) tempName = idx;
-              else if (/교과목|^과목$|과목명|개설과목/.test(h)) tempSubj = idx;
+              else if (tempSubj === -1 && /교과목|^과목$|^과목명$|개설과목|이수과목/.test(h) && !/과목구분|과목평균|원점수|성취도|석차|등급/.test(h)) tempSubj = idx;
               else if (/학점|단위수|^단위$|이수학점|이수단위|시수/.test(h)) tempCredit = idx;
             });
             if (tempNum !== -1 && tempName !== -1) {
@@ -1066,7 +1084,7 @@
           // 기이수 과목/이수 과목 취합 (과목 열이 존재하는 경우)
           if (colSubj !== -1 && row[colSubj] !== undefined) {
             const rawSubj = String(row[colSubj]).trim();
-            if (!rawSubj || /합계|소계|평균|총점/.test(rawSubj)) return;
+            if (!rawSubj || /합계|소계|평균|총점/.test(rawSubj) || /^[A-Za-z]$/.test(rawSubj) || /^[\d\s.,\/~%-]+$/.test(rawSubj)) return;
 
             let creditVal = 0;
             if (colCredit !== -1 && row[colCredit] !== undefined) {
@@ -1110,7 +1128,7 @@
     }
 
     // 신규 파싱 데이터와 기존 사전데이터 병합 및 저장
-    function mergeAndSavePriorData(allParsedStudents, fileNames, activeG, targetSemester = null) {
+    function mergeAndSavePriorData(allParsedStudents, fileNames, activeG, targetSemester = null, replaceSlot = false) {
       const activeYear = MultiState.activeYear || '2027';
       const curAcadData = getAcadData();
       if (!curAcadData[activeYear]) curAcadData[activeYear] = {};
@@ -1145,8 +1163,17 @@
           const key = oldSt.key || `${oldSt.classNum}_${oldSt.studentNum}_${oldSt.name}`;
           const stClone = JSON.parse(JSON.stringify(oldSt));
 
-          if (activeG === '3학년') {
-            // 3학년 모드:
+          // 2·3학년 공통:
+          // 드래그 교체(replaceSlot) 시 해당 학기 전체를 비우고 새 파일로 교체 (다른 학기 데이터는 보존)
+          if (replaceSlot && containsSem1 && !containsSem2) {
+            stClone.courseDetails = (stClone.courseDetails || []).filter(isSem2Course);
+            stClone.sem1Courses = [];
+            if (stClone.courseDetails.length === 0) return;
+          } else if (replaceSlot && containsSem2 && !containsSem1) {
+            stClone.courseDetails = (stClone.courseDetails || []).filter(isSem1Course);
+            stClone.sem2Courses = [];
+            if (stClone.courseDetails.length === 0) return;
+          } else {
             // 1학기 업로드 시 해당 반의 기존 1학기 이력만 교체하고 2학기 편성은 완벽 보존! (업로드되지 않은 반은 1·2학기 모두 온전 보존!)
             if (containsSem1 && !containsSem2 && uploadedClasses.has(String(stClone.classNum))) {
               stClone.courseDetails = (stClone.courseDetails || []).filter(isSem2Course);
@@ -1159,11 +1186,6 @@
             }
             // 1·2학기 동시 업로드된 경우: 해당 반의 1·2학기 모두 교체
             if (containsSem1 && containsSem2 && uploadedClasses.has(String(stClone.classNum))) {
-              return;
-            }
-          } else {
-            // 2학년 모드: 이번에 업로드된 반이면 새 데이터로 교체
-            if (uploadedClasses.has(String(stClone.classNum))) {
               return;
             }
           }
@@ -1241,22 +1263,23 @@
       let sem2Files = existingPrior?.sem2Files || (existingPrior?.sem2FileName ? [existingPrior.sem2FileName] : []);
 
       if (containsSem1) {
-        sem1Files = Array.from(new Set([...sem1Files, ...fileNames])).filter(Boolean);
+        sem1Files = replaceSlot
+          ? Array.from(new Set(fileNames)).filter(Boolean)
+          : Array.from(new Set([...sem1Files, ...fileNames])).filter(Boolean);
       }
       if (containsSem2) {
-        sem2Files = Array.from(new Set([...sem2Files, ...fileNames])).filter(Boolean);
+        sem2Files = replaceSlot
+          ? Array.from(new Set(fileNames)).filter(Boolean)
+          : Array.from(new Set([...sem2Files, ...fileNames])).filter(Boolean);
       }
 
-      const combinedFiles = Array.from(new Set([...(existingPrior?.uploadedFiles || []), ...fileNames])).filter(Boolean);
-      let fileNameStr = '';
-      if (activeG === '3학년') {
-        const fileParts = [];
-        if (sem1Files.length > 0) fileParts.push(`[1학기] ${sem1Files.join(', ')}`);
-        if (sem2Files.length > 0) fileParts.push(`[2학기] ${sem2Files.join(', ')}`);
-        fileNameStr = fileParts.join(' + ') || combinedFiles.join(', ') || `${activeG}_사전데이터.xlsx`;
-      } else {
-        fileNameStr = combinedFiles.join(', ') || `${activeG}_1학년_학생명부.xlsx`;
-      }
+      const combinedFiles = replaceSlot
+        ? Array.from(new Set([...sem1Files, ...sem2Files])).filter(Boolean)
+        : Array.from(new Set([...(existingPrior?.uploadedFiles || []), ...fileNames])).filter(Boolean);
+      const fileParts = [];
+      if (sem1Files.length > 0) fileParts.push(`[1학기] ${sem1Files.join(', ')}`);
+      if (sem2Files.length > 0) fileParts.push(`[2학기] ${sem2Files.join(', ')}`);
+      const fileNameStr = fileParts.join(' + ') || combinedFiles.join(', ') || `${activeG}_사전데이터.xlsx`;
 
       const meta = {
         fileName: fileNameStr,
@@ -1312,12 +1335,8 @@
 
       let msg = `✅ [${activeG}] 사전 데이터가 반영되었습니다!\n\n` +
         `• 등록 파일: ${fileNames.join(', ')}\n` +
-        `• 총 학생: ${finalStudentList.length}명 (${classSummaryStr})`;
-      if (activeG === '3학년') {
-        msg += `\n• 누적 과목 기록: ${totalRecords}건 (1학기 이수 ${s1Records}건 + 2학기 편성 ${s2Records}건)`;
-      } else {
-        msg += `\n• 1학년 공통과목 학생 명부 등록 완료`;
-      }
+        `• 총 학생: ${finalStudentList.length}명 (${classSummaryStr})\n` +
+        `• 누적 과목 기록: ${totalRecords}건 (1학기 이수 ${s1Records}건 + 2학기 편성 ${s2Records}건)`;
       alert(msg);
     }
 
@@ -2379,9 +2398,10 @@
       }
     });
 
-    // 2) 3학년 전용 슬롯 1 (1학기 이력: 교과학습발달상황)
+    // 2) 슬롯 1 (1학기 이력: 교과학습발달상황)
     const priorFileInputSem1 = document.getElementById('priorFileInputSem1');
     const priorDropZoneSem1 = document.getElementById('priorDropZoneSem1');
+    const priorLoadedInfoSem1 = document.getElementById('priorLoadedInfoSem1');
     const btnAddMoreSem1 = document.getElementById('btnAddMoreSem1');
     const btnClearPriorSem1 = document.getElementById('btnClearPriorSem1');
 
@@ -2391,7 +2411,7 @@
       });
       priorFileInputSem1.addEventListener('change', (e) => {
         if (e.target.files && e.target.files.length > 0) {
-          processPriorDataFiles(e.target.files, 1);
+          processPriorDataFiles(e.target.files, 1, false);
         }
       });
       priorFileInputSem1.addEventListener('dragenter', (e) => {
@@ -2411,7 +2431,30 @@
         e.stopPropagation();
         priorDropZoneSem1?.classList.remove('border-indigo-600', 'bg-indigo-100/60');
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-          processPriorDataFiles(e.dataTransfer.files, 1);
+          processPriorDataFiles(e.dataTransfer.files, 1, true);
+        }
+      });
+    }
+
+    if (priorLoadedInfoSem1) {
+      priorLoadedInfoSem1.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        priorLoadedInfoSem1.classList.add('ring-2', 'ring-indigo-500', 'bg-indigo-50');
+      });
+      priorLoadedInfoSem1.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        priorLoadedInfoSem1.classList.add('ring-2', 'ring-indigo-500', 'bg-indigo-50');
+      });
+      priorLoadedInfoSem1.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        priorLoadedInfoSem1.classList.remove('ring-2', 'ring-indigo-500', 'bg-indigo-50');
+      });
+      priorLoadedInfoSem1.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        priorLoadedInfoSem1.classList.remove('ring-2', 'ring-indigo-500', 'bg-indigo-50');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          processPriorDataFiles(e.dataTransfer.files, 1, true);
         }
       });
     }
@@ -2432,10 +2475,10 @@
       });
     }
 
-    // 3) 3학년 전용 슬롯 2 (2학기 편성: 수강생편성-학생편성현황)
+    // 3) 슬롯 2 (2학기 편성: 수강생편성-학생편성현황)
     const priorFileInputSem2 = document.getElementById('priorFileInputSem2');
     const priorDropZoneSem2 = document.getElementById('priorDropZoneSem2');
-    const btnChangeSem2 = document.getElementById('btnChangeSem2');
+    const priorLoadedInfoSem2 = document.getElementById('priorLoadedInfoSem2');
     const btnClearPriorSem2 = document.getElementById('btnClearPriorSem2');
 
     if (priorFileInputSem2) {
@@ -2444,7 +2487,7 @@
       });
       priorFileInputSem2.addEventListener('change', (e) => {
         if (e.target.files && e.target.files.length > 0) {
-          processPriorDataFiles(e.target.files, 2);
+          processPriorDataFiles(e.target.files, 2, false);
         }
       });
       priorFileInputSem2.addEventListener('dragenter', (e) => {
@@ -2464,14 +2507,31 @@
         e.stopPropagation();
         priorDropZoneSem2?.classList.remove('border-blue-600', 'bg-blue-100/60');
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-          processPriorDataFiles(e.dataTransfer.files, 2);
+          processPriorDataFiles(e.dataTransfer.files, 2, true);
         }
       });
     }
 
-    if (btnChangeSem2) {
-      btnChangeSem2.addEventListener('click', () => {
-        priorFileInputSem2?.click();
+    if (priorLoadedInfoSem2) {
+      priorLoadedInfoSem2.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        priorLoadedInfoSem2.classList.add('ring-2', 'ring-blue-500', 'bg-blue-50');
+      });
+      priorLoadedInfoSem2.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        priorLoadedInfoSem2.classList.add('ring-2', 'ring-blue-500', 'bg-blue-50');
+      });
+      priorLoadedInfoSem2.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        priorLoadedInfoSem2.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-50');
+      });
+      priorLoadedInfoSem2.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        priorLoadedInfoSem2.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-50');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          processPriorDataFiles(e.dataTransfer.files, 2, true);
+        }
       });
     }
     if (btnClearPriorSem2) {

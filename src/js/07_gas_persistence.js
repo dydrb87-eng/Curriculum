@@ -1085,6 +1085,16 @@ window.renderYearGradeNav = renderYearGradeNav;
         MultiState.registeredTransferStudents = [];
       }
       MultiState.transferAnalysisApplied = !!externalData.transferAnalysisApplied;
+      MultiState.creditAuditStudents = Array.isArray(externalData.creditAuditStudents)
+        ? JSON.parse(JSON.stringify(externalData.creditAuditStudents))
+        : [];
+      MultiState.creditAuditRequired = (externalData.creditAuditRequired && typeof externalData.creditAuditRequired === 'object')
+        ? JSON.parse(JSON.stringify(externalData.creditAuditRequired))
+        : null;
+      MultiState.creditAuditFileSummary = externalData.creditAuditFileSummary || '';
+      if (typeof restoreCreditAuditStateFromMulti === 'function') {
+        restoreCreditAuditStateFromMulti();
+      }
       if (externalData.autoRecommendSubjectRules && typeof externalData.autoRecommendSubjectRules === 'object') {
         MultiState.autoRecommendSubjectRules = JSON.parse(JSON.stringify(externalData.autoRecommendSubjectRules));
       }

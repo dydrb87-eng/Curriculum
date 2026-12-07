@@ -425,7 +425,7 @@
                       <input type="file" id="priorFileInputSem1" multiple accept=".xlsx, .xls, .csv" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" title="1학기 교과학습발달상황 엑셀 파일 선택 (다중 선택 가능)" />
                       <div class="pointer-events-none flex flex-col items-center justify-center gap-1">
                         <span class="text-base">📂</span>
-                        <span class="text-xs font-bold text-indigo-700">1학기 파일 선택 / 드래그</span>
+                        <span id="priorDropZoneSem1Title" class="text-xs font-bold text-indigo-700">교과학습발달상황_1학년(모든 학급)</span>
                         <span class="text-[10px] text-slate-400">교과학습발달상황 (반별 다중)</span>
                       </div>
                     </div>
@@ -438,7 +438,7 @@
                       </div>
                       <div class="flex items-center justify-end gap-1.5 shrink-0 pt-1 border-t border-emerald-200/60">
                         <button id="btnAddMoreSem1" type="button" class="px-2 py-1 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded text-[10px] font-bold transition-colors cursor-pointer">
-                          + 반별 추가
+                          + 추가
                         </button>
                         <button id="btnClearPriorSem1" type="button" class="px-2 py-1 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded text-[10px] font-bold transition-colors cursor-pointer">
                           삭제
@@ -467,7 +467,7 @@
                       <input type="file" id="priorFileInputSem2" accept=".xlsx, .xls, .csv" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" title="2학기 학생편성현황 엑셀 파일 선택" />
                       <div class="pointer-events-none flex flex-col items-center justify-center gap-1">
                         <span class="text-base">📋</span>
-                        <span class="text-xs font-bold text-blue-700">2학기 파일 선택 / 드래그</span>
+                        <span id="priorDropZoneSem2Title" class="text-xs font-bold text-blue-700">학생편성현황(2026학년도 2학기 1)</span>
                         <span class="text-[10px] text-slate-400">수강생편성-학생편성현황</span>
                       </div>
                     </div>
@@ -479,9 +479,6 @@
                         <p id="priorFileNameSem2" class="text-[10px] text-emerald-700 truncate mt-0.5" title=""></p>
                       </div>
                       <div class="flex items-center justify-end gap-1.5 shrink-0 pt-1 border-t border-emerald-200/60">
-                        <button id="btnChangeSem2" type="button" class="px-2 py-1 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded text-[10px] font-bold transition-colors cursor-pointer">
-                          파일 교체
-                        </button>
                         <button id="btnClearPriorSem2" type="button" class="px-2 py-1 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded text-[10px] font-bold transition-colors cursor-pointer">
                           삭제
                         </button>
@@ -1841,7 +1838,7 @@
             </button>
             <button type="button" id="step3MainTabBtnCreditAudit" onclick="window.switchStep3MainTab('creditAudit')"
                     class="px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-black transition cursor-pointer flex items-center gap-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs hover:shadow-xs">
-              <span>📊 학기별 이수학점 점검 전입생</span>
+              <span>📊 [전입생 대상] 이수학점 점검</span>
             </button>
           </div>
           <div class="text-[11px] text-slate-500 hidden sm:flex items-center gap-1.5">
@@ -2016,7 +2013,7 @@
                     <th class="py-3 px-2 w-24 text-center shrink-0">검증 상태</th>
                     <th class="py-3 px-3 min-w-[280px] max-w-[340px]">점검 필요 내역 (위반·중복)</th>
                     <th class="py-3 px-3 min-w-[260px] max-w-[340px]">해당 교과군 선택 과목</th>
-                    <th class="py-3 px-4 min-w-[340px]">전체 선택 과목 (1학기 / 2학기)</th>
+                    <th class="py-3 px-3 min-w-[380px]">전체 선택 과목 (1학기 / 2학기)</th>
                     <th class="py-3 px-2 w-24 text-center shrink-0">기이수 관리</th>
                   </tr>
                 </thead>
@@ -2159,35 +2156,8 @@
     </div>
   </div>
 
-<!-- ================= MAIN TAB 2: 학기별 이수학점 점검 (전입생·전학년 신규 시스템) ================= -->
+<!-- ================= MAIN TAB 2: [전입생 대상] 이수학점 점검 ================= -->
         <div id="step3MainTabViewCreditAudit" class="hidden space-y-6">
-          
-          <!-- Banner Header -->
-          <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 shadow-md border border-slate-700">
-            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-              <div>
-                <div class="flex items-center gap-2 mb-1.5">
-                  <span class="px-2.5 py-0.5 bg-amber-500/30 text-amber-200 border border-amber-400/40 rounded-full text-xs font-black tracking-wide">학기별 이수학점 점검 엔진</span>
-                  <span class="px-2.5 py-0.5 bg-white/10 text-slate-200 rounded-full text-xs font-bold">전입생 전용</span>
-                </div>
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                  <h2 class="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2.5">
-                    <span>📊 학기별 이수학점 점검 전입생</span>
-                  </h2>
-                  <button type="button" onclick="window.switchStepView(1)" class="px-3.5 py-1.5 bg-white/15 hover:bg-white/25 text-white border border-white/30 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 shadow-sm" title="1단계 수강신청 매트릭스 화면으로 돌아갑니다">
-                    <span>✕</span>
-                    <span>1·2단계 시간표 작업으로 복귀</span>
-                  </button>
-                </div>
-                <p class="text-slate-300 text-xs sm:text-sm mt-1 max-w-3xl leading-relaxed">
-                  1학년 1학기부터 3학년 2학기까지 6개 학기 동안 필수 이수 학점(기본 29학점) 및 전입생 교과군별 이수 학점을 정밀 점검합니다.
-                  전입생의 교과학습발달상황 엑셀을 업로드하여 바로 검증할 수 있습니다.
-                </p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2 shrink-0">
-              </div>
-            </div>
-          </div>
 
           <!-- 1. 학기별 필수 이수 학점 기준 설정 (좌) & 이수조건 설정(전입생 대상) (중) & 전입생 이름 등록 (우) -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -2250,7 +2220,8 @@
               <div class="relative flex items-center gap-1.5">
                 <div class="relative flex-1 min-w-0">
                   <input type="text" id="caTransferStudentNameInput" placeholder="이름 입력 후 [조회]를 누르세요..." autocomplete="off"
-                         onkeydown="if(event.key==='Enter'){ event.preventDefault(); window.searchTransferStudentCandidates(); }"
+                         oninput="window.onTransferStudentInputReset()"
+                         onkeydown="window.handleTransferStudentInputKeydown(event)"
                          class="w-full px-2.5 py-1.5 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-400 text-slate-900" />
                   <div id="caTransferStudentSuggestList" class="hidden absolute left-0 right-0 top-full mt-1 max-h-56 overflow-y-auto bg-white border border-slate-300 rounded-xl shadow-xl z-30 divide-y divide-slate-100 custom-scrollbar"></div>
                 </div>
@@ -2846,7 +2817,7 @@
       <!-- Modal Footer -->
       <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div class="flex items-center gap-3 text-xs text-slate-600">
-          <span class="font-medium">💡 이수조건은 [학기별 이수학점 점검 전입생] 탭에서만 독립적으로 작동합니다.</span>
+          <span class="font-medium">💡 이수조건은 [[전입생 대상] 이수학점 점검] 탭에서만 독립적으로 작동합니다.</span>
         </div>
 
         <div class="flex items-center gap-2">
@@ -2918,6 +2889,9 @@
           💡 <span>조건 수정 후 아래 <strong>[💾 이수조건 저장]</strong> 버튼을 누르면 즉시 저장됩니다.</span>
         </div>
         <div class="flex items-center gap-2">
+          <button type="button" onclick="window.resetStep3ConditionSettingsToDefaults()" class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold transition cursor-pointer">
+            🔄 기본값 복원
+          </button>
           <button type="button" onclick="window.closeStep3ConditionSettingsModal()" class="px-4 py-2 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-xl text-xs font-bold transition cursor-pointer">
             닫기
           </button>
@@ -4318,7 +4292,7 @@
 
   
   <!-- ================= [3단계] 학생별 교과군 선택 과목 예외(카운트 제외) 관리 모달 ================= -->
-  <div id="studentCategoryExceptionModal" onclick="if(event.target.id === 'studentCategoryExceptionModal') window.closeStudentCategoryExceptionModal();" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-5">
+  <div id="studentCategoryExceptionModal" onclick="if(event.target.id === 'studentCategoryExceptionModal') window.cancelStudentCategoryExceptionModal();" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-5">
     <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] flex flex-col space-y-4">
       <!-- Modal Header -->
       <div class="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
@@ -4334,7 +4308,7 @@
             <p class="text-xs text-slate-500 mt-0.5">체크된 과목은 이 학생의 해당 교과군 이수 인정 카운트에서 제외(예외처리)됩니다.</p>
           </div>
         </div>
-        <button type="button" onclick="window.closeStudentCategoryExceptionModal();" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center transition cursor-pointer font-bold text-base">
+        <button type="button" onclick="window.cancelStudentCategoryExceptionModal();" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center transition cursor-pointer font-bold text-base" title="취소 및 닫기">
           ✕
         </button>
       </div>

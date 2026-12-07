@@ -205,6 +205,20 @@
         });
       }
 
+      if (!data._defaultRulesSyncedV2 && typeof applyDefaultRulesToCategories === 'function') {
+        applyDefaultRulesToCategories(data.categories);
+        data._defaultRulesSyncedV2 = true;
+        if (typeof window !== 'undefined' && window._step3LastValidationResult && !window._step3ResyncScheduled) {
+          window._step3ResyncScheduled = true;
+          setTimeout(() => {
+            window._step3ResyncScheduled = false;
+            if (typeof runStep3Validation === 'function') {
+              runStep3Validation(false);
+            }
+          }, 0);
+        }
+      }
+
       return data;
     }
 
@@ -310,6 +324,23 @@
     }
     window.getStudentExceptionKey = getStudentExceptionKey;
 
+    function getLinkedExceptionCatIds(catId) {
+      if (!catId) return [];
+      const sData = getStep3Data();
+      const cats = sData.categories || [];
+      const cat = cats.find(c => c.id === catId);
+      if (!cat) return [catId];
+      if (isCombinedKorEngMathExactName(cat.name)) {
+        const subIds = cats.filter(c => isKorOrEngOrMathCategoryName(c.name)).map(c => c.id);
+        return [catId, ...subIds];
+      }
+      if (isKorOrEngOrMathCategoryName(cat.name)) {
+        const kemCat = cats.find(c => isCombinedKorEngMathExactName(c.name));
+        return kemCat ? [catId, kemCat.id] : [catId];
+      }
+      return [catId];
+    }
+
     function isStudentCategorySubjectExcluded(grade, classNum, studentNum, name, catId, subj) {
       if (!subj) return false;
       const sData = getStep3Data();
@@ -318,11 +349,12 @@
       const cleanSubj = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(subj) : subj;
       const normSubj = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanSubj) : String(cleanSubj || '').replace(/\s+/g, '').toLowerCase();
 
-      // 1. 카테고리별 예외 확인 (정규화 과목명, 기본 과목명, 원본 과목명 모두 확인)
-      if (catId) {
-        if (sData.studentCategoryExceptions[`${stKey}::${catId}::${normSubj}`] === true) return true;
-        if (sData.studentCategoryExceptions[`${stKey}::${catId}::${cleanSubj}`] === true) return true;
-        if (sData.studentCategoryExceptions[`${stKey}::${catId}::${subj}`] === true) return true;
+      // 1. 카테고리별 예외 확인 (국어/수학/영어 <-> 국어/영어/수학 연동 포함)
+      const targetCatIds = getLinkedExceptionCatIds(catId);
+      for (const cid of targetCatIds) {
+        if (sData.studentCategoryExceptions[`${stKey}::${cid}::${normSubj}`] === true) return true;
+        if (sData.studentCategoryExceptions[`${stKey}::${cid}::${cleanSubj}`] === true) return true;
+        if (sData.studentCategoryExceptions[`${stKey}::${cid}::${subj}`] === true) return true;
       }
       // 2. 학생 전체 교과군 공통 예외 확인 (* 와일드카드)
       if (sData.studentCategoryExceptions[`${stKey}::*::${normSubj}`] === true) return true;
@@ -332,6 +364,9 @@
       return false;
     }
     window.isStudentCategorySubjectExcluded = isStudentCategorySubjectExcluded;
+
+    let _exceptionModalDirty = false;
+    let _exceptionModalBackup = null;
 
     function toggleStudentCategorySubjectException(grade, classNum, studentNum, name, catId, subj, isExcluded) {
       const sData = getStep3Data();
@@ -345,20 +380,19 @@
       if (isExcluded) {
         sData.studentCategoryExceptions[catKey] = true;
       } else {
-        delete sData.studentCategoryExceptions[catKey];
-        delete sData.studentCategoryExceptions[`${stKey}::${targetCatId}::${cleanSubj}`];
-        delete sData.studentCategoryExceptions[`${stKey}::${targetCatId}::${subj}`];
+        const targetCatIds = catId ? getLinkedExceptionCatIds(catId) : ['*'];
+        targetCatIds.forEach(cid => {
+          delete sData.studentCategoryExceptions[`${stKey}::${cid}::${normSubj}`];
+          delete sData.studentCategoryExceptions[`${stKey}::${cid}::${cleanSubj}`];
+          delete sData.studentCategoryExceptions[`${stKey}::${cid}::${subj}`];
+        });
       }
 
-      saveStep3Data(sData);
+      _exceptionModalDirty = true;
 
-      // 모달 내부 상태 갱신
-      renderStudentCategoryExceptionModal(grade, classNum, studentNum, name, catId);
-
-      // ★ 핵심: 즉시 검증을 다시 실행하여 메인 화면 테이블과 학생의 교과군 과목 수, 위반 상태를 실시간 반영!
-      if (typeof runStep3Validation === 'function') {
-        runStep3Validation(false);
-      }
+      // 모달 열었을 때의 교과군 보기 상태(전체 또는 특정 교과군) 유지 + 스크롤 유지
+      const focusCatId = _currentExceptionEditingStudent ? _currentExceptionEditingStudent.catId : null;
+      renderStudentCategoryExceptionModal(grade, classNum, studentNum, name, focusCatId);
     }
     window.toggleStudentCategorySubjectException = toggleStudentCategorySubjectException;
 
@@ -376,18 +410,16 @@
         }
       });
 
-      saveStep3Data(sData);
+      _exceptionModalDirty = true;
       renderStudentCategoryExceptionModal(grade, classNum, studentNum, name, catId);
-
-      // 초기화 시에도 즉시 재검증 및 화면 반영
-      if (typeof runStep3Validation === 'function') {
-        runStep3Validation(false);
-      }
     }
     window.resetCurrentStudentExceptions = resetCurrentStudentExceptions;
 
     function openStudentCategoryExceptionModal(grade, classNum, studentNum, name, focusCatId = null) {
+      const sData = getStep3Data();
+      _exceptionModalBackup = JSON.parse(JSON.stringify(sData.studentCategoryExceptions || {}));
       _currentExceptionEditingStudent = { grade, classNum, studentNum, name, catId: focusCatId };
+      _exceptionModalDirty = false;
       const modal = document.getElementById('studentCategoryExceptionModal');
       if (!modal) return;
 
@@ -401,14 +433,34 @@
     }
     window.openStudentCategoryExceptionModal = openStudentCategoryExceptionModal;
 
+    function cancelStudentCategoryExceptionModal() {
+      if (_exceptionModalDirty && _exceptionModalBackup !== null) {
+        const sData = getStep3Data();
+        sData.studentCategoryExceptions = JSON.parse(JSON.stringify(_exceptionModalBackup));
+      }
+      _exceptionModalDirty = false;
+      _exceptionModalBackup = null;
+      _currentExceptionEditingStudent = null;
+      const modal = document.getElementById('studentCategoryExceptionModal');
+      if (modal) modal.classList.add('hidden');
+    }
+    window.cancelStudentCategoryExceptionModal = cancelStudentCategoryExceptionModal;
+
     function closeStudentCategoryExceptionModal() {
       const modal = document.getElementById('studentCategoryExceptionModal');
       if (modal) modal.classList.add('hidden');
       _currentExceptionEditingStudent = null;
+      _exceptionModalBackup = null;
 
-      // 모달 닫힐 때 최신 검증 결과를 메인 화면에 갱신
-      if (typeof renderStep3UI === 'function') {
-        renderStep3UI();
+      // '확인 및 닫기' 클릭 시 변경 사항이 있을 때만 저장 및 전체 재검증 실행
+      if (_exceptionModalDirty) {
+        _exceptionModalDirty = false;
+        saveStep3Data(getStep3Data());
+        if (typeof runStep3Validation === 'function') {
+          runStep3Validation(false);
+        } else if (typeof renderStep3UI === 'function') {
+          renderStep3UI();
+        }
       }
     }
     window.closeStudentCategoryExceptionModal = closeStudentCategoryExceptionModal;
@@ -416,6 +468,7 @@
     function renderStudentCategoryExceptionModal(grade, classNum, studentNum, name, focusCatId = null) {
       const body = document.getElementById('scmExceptionModalBody');
       if (!body) return;
+      const prevScrollTop = body.scrollTop;
 
       const sData = getStep3Data();
       const categories = sData.categories || [];
@@ -467,6 +520,7 @@
       }
 
       let html = '';
+      let renderedCatCount = 0;
       activeCats.forEach(cat => {
         const cColor = STEP3_COLOR_SCHEMES[cat.color] || STEP3_COLOR_SCHEMES.blue;
         const ruleDesc = formatStep3RuleDesc(cat);
@@ -506,6 +560,11 @@
             uniqueMatching.push({ ...m, cleanSubj: clean });
           }
         });
+
+        if (uniqueMatching.length === 0 && !focusCatId) {
+          return;
+        }
+        renderedCatCount++;
 
         html += `
           <div class="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5 shadow-2xs">
@@ -555,7 +614,10 @@
         html += '</div>';
       });
 
-      body.innerHTML = html;
+      body.innerHTML = renderedCatCount > 0
+        ? html
+        : '<div class="p-8 text-center text-slate-400">이 학생에게 배정된 교과군 선택/기이수 과목이 없습니다.</div>';
+      body.scrollTop = prevScrollTop;
     }
     window.renderStudentCategoryExceptionModal = renderStudentCategoryExceptionModal;
 
@@ -577,8 +639,8 @@
     }
 
     function isCombinedKorEngMathExactName(name) {
-      const n = String(name || '').replace(/\s+/g, '');
-      return n === '국어/수학/영어' || n === '국어/영어/수학';
+      const compact = String(name || '').replace(/[\s·\/,&+()-]+/g, '');
+      return compact === '국어수학영어' || compact === '국어영어수학' || compact === '국영수' || compact === '국수영';
     }
 
     function isKorOrEngOrMathCategoryName(name) {
@@ -720,6 +782,34 @@
           exactCount: 0
         }
       ];
+    }
+
+    function applyDefaultRulesToCategories(categories) {
+      if (!Array.isArray(categories)) return [];
+      const defaults = createDefaultStep3Categories();
+      defaults.forEach(def => {
+        const match = categories.find(c => {
+          if (!c || !c.name) return false;
+          if (isCombinedKorEngMathExactName(def.name) && isCombinedKorEngMathExactName(c.name)) return true;
+          return normalizeTransferCategoryDisplayName(c.name) === def.name;
+        });
+        if (match) {
+          match.name = def.name;
+          match.color = def.color;
+          match.targetGrade = def.targetGrade;
+          match.targetSemester = def.targetSemester;
+          match.ruleType = def.ruleType;
+          match.minCredits = def.minCredits;
+          match.maxCredits = def.maxCredits;
+          match.minCount = def.minCount;
+          match.maxCount = def.maxCount;
+          match.exactCount = def.exactCount;
+          match.exactCredits = def.exactCount || 0;
+        } else {
+          categories.push(JSON.parse(JSON.stringify(def)));
+        }
+      });
+      return categories;
     }
 
     // 2022 개정 교육과정 고교 선택과목 전체 목록 (192개 과목 기본 마스터 데이터)
@@ -1451,6 +1541,15 @@
       return dupList;
     }
 
+    function isValidStep3SubjectName(name) {
+      const s = String(name || '').trim();
+      if (!s) return false;
+      if (/^[A-Za-z]$/.test(s)) return false; // 성취도/그룹 코드(A, B, C...) 제외
+      if (/^[\d\s.,\/~%-]+$/.test(s)) return false;
+      if (!/[가-힣a-zA-Z]/.test(s)) return false;
+      return true;
+    }
+
     function getAllCurriculumSubjectsForStep3() {
       const acadYear = MultiState?.activeAcademicYear || '2027학년도';
       const curriculum = (typeof getAllGradesCurriculum === 'function') ? getAllGradesCurriculum() : [];
@@ -1552,7 +1651,7 @@
       priorCoursesCollected.forEach(pItem => {
         if (!pItem || !pItem.subject) return;
         const subj = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(pItem.subject) : pItem.subject.trim();
-        if (!subj) return;
+        if (!isValidStep3SubjectName(subj)) return;
 
         const pGrade = pItem.grade || '기이수';
         const pSem = pItem.semester || 1;
@@ -1584,7 +1683,7 @@
         const addSubjFromSurvey = (subj, sem) => {
           if (!subj) return;
           const cleanSubj = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(subj) : subj.trim();
-          if (!cleanSubj) return;
+          if (!isValidStep3SubjectName(cleanSubj)) return;
           const key = `${sGrade}::${sem}학기::${cleanSubj}`;
           const existingSameSubj = Array.from(map.values()).some(item => 
             (typeof getBaseSubjectName === 'function' ? getBaseSubjectName(item.subject) : item.subject.trim()) === cleanSubj
@@ -4198,18 +4297,9 @@
               ).join(' ');
 
               chosenInCatHtml += `
-                <div class="py-0.5 px-1.5 rounded bg-white/80 border border-slate-200 text-[10px] flex items-center justify-between gap-1 flex-wrap">
-                  <div class="flex items-center gap-1 flex-wrap">
-                    <span class="font-black text-slate-700 mr-1">[${cat ? cat.name : ''}] 총 ${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목):</span>
-                    ${chosenPills} ${priorPills} ${excludedPills}
-                  </div>
-                  <button type="button" 
-                          onclick="window.openStudentCategoryExceptionModal('${item.grade}', '${item.classNum}', '${item.studentNum}', decodeURIComponent('${encodeURIComponent(item.name || '')}'), '${cat ? cat.id : ''}')" 
-                          class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer shadow-3xs shrink-0 select-none" 
-                          title="${item.name} 학생의 [${cat ? cat.name : ''}] 선택 과목 예외(카운트 제외) 관리">
-                    <span>✏️</span>
-                    <span>예외</span>
-                  </button>
+                <div class="py-0.5 px-1.5 rounded bg-white/80 border border-slate-200 text-[10px] flex items-center gap-1 flex-wrap">
+                  <span class="font-black text-slate-700 mr-1">[${cat ? cat.name : ''}] 총 ${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목):</span>
+                  ${chosenPills} ${priorPills} ${excludedPills}
                 </div>
               `;
             });
@@ -4227,18 +4317,9 @@
               ).join(' ');
 
               chosenInCatHtml += `
-                <div class="py-1 px-2 rounded-lg bg-slate-100/80 border border-slate-200 text-slate-500 text-xs flex items-center justify-between gap-1 flex-wrap">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="italic text-slate-400">[${cat ? cat.name : ''}] 해당 교과군 인정 과목 없음 (0개)</span>
-                    ${excludedPills}
-                  </div>
-                  <button type="button" 
-                          onclick="window.openStudentCategoryExceptionModal('${item.grade}', '${item.classNum}', '${item.studentNum}', decodeURIComponent('${encodeURIComponent(item.name || '')}'), '${cat ? cat.id : ''}')" 
-                          class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer shadow-3xs select-none" 
-                          title="${item.name} 학생의 [${cat ? cat.name : ''}] 선택 과목 예외(카운트 제외) 관리">
-                    <span>✏️</span>
-                    <span>예외</span>
-                  </button>
+                <div class="py-1 px-2 rounded-lg bg-slate-100/80 border border-slate-200 text-slate-500 text-xs flex items-center gap-1.5 flex-wrap">
+                  <span class="italic text-slate-400">[${cat ? cat.name : ''}] 해당 교과군 인정 과목 없음 (0개)</span>
+                  ${excludedPills}
                 </div>
               `;
             } else {
@@ -4261,16 +4342,7 @@
               chosenInCatHtml += `
                 <div class="py-1 px-2 rounded-lg bg-white border border-slate-200 shadow-2xs space-y-1">
                   <div class="flex items-center justify-between text-[10px] font-black text-slate-600">
-                    <div class="flex items-center gap-1.5">
-                      <span>[${cat ? cat.name : ''}] 총 인정 ${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목)</span>
-                      <button type="button" 
-                              onclick="window.openStudentCategoryExceptionModal('${item.grade}', '${item.classNum}', '${item.studentNum}', decodeURIComponent('${encodeURIComponent(item.name || '')}'), '${cat ? cat.id : ''}')" 
-                              class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer shadow-3xs select-none" 
-                              title="${item.name} 학생의 [${cat ? cat.name : ''}] 선택 과목 예외(카운트 제외) 관리">
-                        <span>✏️</span>
-                        <span>예외</span>
-                      </button>
-                    </div>
+                    <span>[${cat ? cat.name : ''}] 총 인정 ${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목)</span>
                     ${v.priorCount > 0 ? `<span class="text-indigo-600 font-bold">(선택 ${v.chosenCount} + 기이수/수강 ${v.priorCount})</span>` : ''}
                   </div>
                   <div class="flex flex-wrap gap-1 items-center">
@@ -4294,11 +4366,86 @@
           return `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded ${tagClass} border" title="${title}">${subj}</span>`;
         };
 
-        const sem1Tags = (item.sem1 || []).map(s => renderSubjTag(s)).join('');
-        const sem2Tags = (item.sem2 || []).map(s => renderSubjTag(s)).join('');
+        const orderedCatsForGrouping = categories.filter(c => !(typeof isCombinedKorEngMathExactName === 'function' && isCombinedKorEngMathExactName(c.name)));
+        const buildSubjectMatrixTableHtml = () => {
+          const semCols = [
+            { key: 's21', label: '2-1', list: item.priorSem1 || [], optClass: 'bg-sky-50 text-sky-800 border-sky-300' },
+            { key: 's22', label: '2-2', list: item.priorSem2 || [], optClass: 'bg-emerald-50 text-emerald-800 border-emerald-300' },
+            { key: 's31', label: '3-1', list: item.sem1 || [], optClass: '' },
+            { key: 's32', label: '3-2', list: item.sem2 || [], optClass: '' }
+          ];
 
-        const priorSem1Tags = (item.priorSem1 || []).map(s => renderSubjTag(s, 'bg-sky-50 text-sky-800 border-sky-300')).join('');
-        const priorSem2Tags = (item.priorSem2 || []).map(s => renderSubjTag(s, 'bg-emerald-50 text-emerald-800 border-emerald-300')).join('');
+          const buckets = new Map();
+          const ensureBucket = (cat) => {
+            const key = cat ? cat.id : '__unassigned__';
+            if (!buckets.has(key)) {
+              buckets.set(key, { cat, s21: [], s22: [], s31: [], s32: [] });
+            }
+            return buckets.get(key);
+          };
+
+          semCols.forEach(col => {
+            col.list.forEach(subj => {
+              const cId = getSubjectCategory(subj, item.grade);
+              const cat = cId ? orderedCatsForGrouping.find(c => c.id === cId) : null;
+              ensureBucket(cat)[col.key].push(subj);
+            });
+          });
+
+          const orderedKeys = [
+            ...orderedCatsForGrouping.map(c => c.id).filter(id => buckets.has(id)),
+            ...(buckets.has('__unassigned__') ? ['__unassigned__'] : [])
+          ];
+
+          if (orderedKeys.length === 0) {
+            return '<div class="text-[10px] text-slate-400 py-2 text-center bg-slate-50 rounded-lg border border-slate-200">선택/이수 과목 없음</div>';
+          }
+
+          const rowsHtml = orderedKeys.map((key, rIdx) => {
+            const b = buckets.get(key);
+            const cat = b.cat;
+            const catName = cat ? cat.name : '미지정';
+            const cColor = cat ? (STEP3_COLOR_SCHEMES[cat.color] || STEP3_COLOR_SCHEMES.blue) : null;
+            const catBadgeClass = cColor ? `${cColor.badge} border` : 'bg-slate-100 text-slate-500 border border-slate-200';
+            const rowBgClass = rIdx % 2 === 1 ? 'bg-slate-50/60' : 'bg-white';
+
+            const cellsHtml = semCols.map(col => {
+              const list = b[col.key];
+              if (!list || list.length === 0) {
+                return '<td class="border border-slate-200 px-1.5 py-1 text-center text-slate-300 text-[10px]">-</td>';
+              }
+              const tags = list.map(s => renderSubjTag(s, col.optClass)).join(' ');
+              return `<td class="border border-slate-200 px-1.5 py-1 align-middle"><div class="flex flex-wrap gap-1 justify-center">${tags}</div></td>`;
+            }).join('');
+
+            return `
+              <tr class="${rowBgClass}">
+                <td class="border border-slate-200 px-1.5 py-1 text-center align-middle whitespace-nowrap">
+                  <span class="inline-block text-[9.5px] font-black px-1.5 py-0.5 rounded ${catBadgeClass}">${catName}</span>
+                </td>
+                ${cellsHtml}
+              </tr>
+            `;
+          }).join('');
+
+          return `
+            <table class="w-full border-collapse text-[10px] rounded-lg overflow-hidden border border-slate-200 bg-white shadow-2xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 font-black">
+                  <th class="border border-slate-200 px-2 py-1 text-center whitespace-nowrap">교과군</th>
+                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-sky-50/70 text-sky-900">2-1</th>
+                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-emerald-50/70 text-emerald-900">2-2</th>
+                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-blue-50/70 text-blue-900">3-1</th>
+                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-indigo-50/70 text-indigo-900">3-2</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+            </table>
+          `;
+        };
+        const allCoursesMatrixHtml = buildSubjectMatrixTableHtml();
 
         let statusBadgeHtml = '';
         if (isPass) {
@@ -4382,54 +4529,15 @@
             </td>
             <td class="py-3 px-3 align-top min-w-[280px] max-w-[340px]">${issueDetailsHtml}</td>
             <td class="py-3 px-3 align-top min-w-[260px] max-w-[340px]">${chosenInCatHtml}</td>
-            <td class="py-3 px-4 align-top min-w-[340px]">
-              <div class="space-y-1.5">
-                <!-- 3학년 수강신청 조사 과목 -->
-                <div class="p-1 rounded bg-slate-50/90 border border-slate-200/90 space-y-1">
-                  <div class="flex items-center justify-between text-[10px] font-black text-slate-600">
-                    <span>[3학년 수강신청 조사]</span>
-                  </div>
-                  <div class="flex items-start gap-1.5">
-                    <span class="text-[10px] font-black text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded shrink-0">1학기:</span>
-                    <div class="flex items-center gap-1 flex-wrap flex-1">
-                      ${sem1Tags || '<span class="text-slate-400 text-[10px]">선택 없음</span>'}
-                    </div>
-                  </div>
-                  <div class="flex items-start gap-1.5">
-                    <span class="text-[10px] font-black text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded shrink-0">2학기:</span>
-                    <div class="flex items-center gap-1 flex-wrap flex-1">
-                      ${sem2Tags || '<span class="text-slate-400 text-[10px]">선택 없음</span>'}
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 1단계 사전데이터 (1학기 기이수 + 2학기 수강 과목) -->
-                <div class="p-1 rounded bg-amber-50/40 border border-amber-200/70 space-y-1">
-                  <div class="flex items-center justify-between text-[10px] font-black text-amber-900">
-                    <span>[1단계 사전데이터 연동]</span>
-                    <span class="text-[9px] text-amber-700 font-bold">2학년 1학기 선택 + 2학기 수강</span>
-                  </div>
-                  <div class="flex items-start gap-1.5">
-                    <span class="text-[10px] font-black text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded shrink-0">1학기 기이수(선택):</span>
-                    <div class="flex items-center gap-1 flex-wrap flex-1">
-                      ${priorSem1Tags || '<span class="text-slate-400 text-[10px]">기록 없음</span>'}
-                    </div>
-                  </div>
-                  <div class="flex items-start gap-1.5">
-                    <span class="text-[10px] font-black text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded shrink-0">2학기 수강중:</span>
-                    <div class="flex items-center gap-1 flex-wrap flex-1">
-                      ${priorSem2Tags || '<span class="text-slate-400 text-[10px]">기록 없음</span>'}
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <td class="py-3 px-3 align-top min-w-[380px]">
+              ${allCoursesMatrixHtml}
             </td>
             <td class="py-3 px-2 text-center whitespace-nowrap shrink-0 w-24 align-top">
               <button type="button"
-                onclick="window.openStudentPriorSubjectModal('${item.grade}', '${item.classNum}', '${item.studentNum}', decodeURIComponent('${encodeURIComponent(item.name || '')}'))"
+                onclick="window.openStudentCategoryExceptionModal('${item.grade}', '${item.classNum}', '${item.studentNum}', decodeURIComponent('${encodeURIComponent(item.name || '')}'))"
                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-black bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition shadow-2xs cursor-pointer"
-                title="${item.name} 학생의 사전 기이수 과목 직접 추가/관리">
-                <span>✏️ 과목 관리</span>
+                title="${item.name} 학생의 교과군별 선택 과목 예외처리 편집">
+                <span>✏️ 편집</span>
               </button>
             </td>
           </tr>
@@ -4487,6 +4595,8 @@
       const sNum = String(studentNum || '').replace(/[^0-9]/g, '');
       const sName = (name || '').trim();
       const stGrade = grade || MultiState.activeGrade || '3학년';
+      const targetPriorGrade = (stGrade === '2학년') ? '1학년' : '2학년';
+      const targetPriorGradeNum = (stGrade === '2학년') ? '1' : '2';
 
       const priorDataG3 = getPriorDataForGrade('3학년');
       const priorDataG2 = getPriorDataForGrade('2학년');
@@ -4514,16 +4624,16 @@
                   subject: cleanS,
                   semester: semVal,
                   uploadSem: semVal,
-                  grade: '2학년',
+                  grade: targetPriorGrade,
                   source: '학생편성현황'
                 });
               }
             } else {
-              // 1학기 기이수 과목 (교과학습발달상황): 2학년 1학기 과목만 포함
+              // 1학기 기이수 과목 (교과학습발달상황): 대상 직전 학년(2학년->1학년, 3학년->2학년) 1학기 과목 포함
               if (cd.grade) {
                 const gStr = String(cd.grade).trim();
-                if (gStr.includes('1') && !gStr.includes('2')) return;
-                if (gStr.includes('3') && !gStr.includes('2')) return;
+                const hasOtherGrade = ['1', '2', '3'].some(g => g !== targetPriorGradeNum && gStr.includes(g));
+                if (hasOtherGrade && !gStr.includes(targetPriorGradeNum)) return;
               }
               if (cd.semester !== undefined && cd.semester !== null) {
                 const semNum = parseInt(String(cd.semester).replace(/[^0-9]/g, ''), 10);
@@ -4539,7 +4649,7 @@
                   subject: cleanS,
                   semester: semVal,
                   uploadSem: semVal,
-                  grade: '2학년',
+                  grade: targetPriorGrade,
                   source: '교과학습발달상황'
                 });
               }
@@ -4561,7 +4671,7 @@
                 credit: creditVal,
                 semester: 1,
                 uploadSem: 1,
-                grade: '2학년',
+                grade: targetPriorGrade,
                 organization: '',
                 classroom: '',
                 source: '교과학습발달상황'
@@ -6238,9 +6348,30 @@
             }).join('\n');
           }
 
-          // 4) 전체 선택 과목 (1학기 / 2학기)
-          const sem1Str = (st.sem1 && st.sem1.length > 0) ? st.sem1.join(', ') : '선택 없음';
-          const sem2Str = (st.sem2 && st.sem2.length > 0) ? st.sem2.join(', ') : '선택 없음';
+          // 4) 전체 선택 과목 (1학기 / 2학기) - 교과군별 분류 표시
+          const formatGroupedCoursesForExcel = (subjList) => {
+            if (!Array.isArray(subjList) || subjList.length === 0) return '선택 없음';
+            const sDataExcel = (typeof getStep3Data === 'function') ? getStep3Data() : { categories: [] };
+            const catsExcel = (sDataExcel.categories || []).filter(c => !(typeof isCombinedKorEngMathExactName === 'function' && isCombinedKorEngMathExactName(c.name)));
+            const buckets = new Map();
+            subjList.forEach(s => {
+              const cId = (typeof getSubjectCategory === 'function') ? getSubjectCategory(s, st.grade) : null;
+              const cat = cId ? catsExcel.find(c => c.id === cId) : null;
+              const key = cat ? cat.id : '__unassigned__';
+              if (!buckets.has(key)) buckets.set(key, { name: cat ? cat.name : '미지정', subjects: [] });
+              buckets.get(key).subjects.push(s);
+            });
+            const orderedKeys = [
+              ...catsExcel.map(c => c.id).filter(id => buckets.has(id)),
+              ...(buckets.has('__unassigned__') ? ['__unassigned__'] : [])
+            ];
+            return orderedKeys.map(k => {
+              const b = buckets.get(k);
+              return `[${b.name}] ${b.subjects.join(', ')}`;
+            }).join(' / ');
+          };
+          const sem1Str = formatGroupedCoursesForExcel(st.sem1);
+          const sem2Str = formatGroupedCoursesForExcel(st.sem2);
           const allCoursesText = `1학기: ${sem1Str}\n2학기: ${sem2Str}`;
 
           rows.push([
@@ -6642,11 +6773,25 @@
         if (viewAudit) viewAudit.classList.remove('hidden');
         if (viewCat) viewCat.classList.add('hidden');
 
-        // 학기별 점검 탭 진입: 사용자 요청에 따라 업로드/탭 진입 시 자동 실행하지 않고, [점검] 버튼 클릭 시 수동 실행
-        if (window._creditAuditStudents && window._creditAuditStudents.length > 0) {
-          renderCreditAuditTable();
-        } else if (MultiState.transferAnalysisApplied && Array.isArray(MultiState.registeredTransferStudents) && MultiState.registeredTransferStudents.length > 0) {
+        // 학기별 점검 탭 진입: 기준 학점 복원 후, 전입생 적용 상태면 최신 1단계 데이터로 즉시 재계산
+        if (MultiState.creditAuditRequired && typeof restoreCreditAuditStateFromMulti === 'function') {
+          if (!(MultiState.transferAnalysisApplied && Array.isArray(MultiState.registeredTransferStudents) && MultiState.registeredTransferStudents.length > 0)) {
+            restoreCreditAuditStateFromMulti();
+          } else {
+            ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'].forEach(k => {
+              const inp = document.getElementById('caCredit-' + k);
+              if (inp && MultiState.creditAuditRequired[k] !== undefined) {
+                inp.value = String(MultiState.creditAuditRequired[k]);
+              }
+            });
+          }
+        }
+        if (MultiState.transferAnalysisApplied && Array.isArray(MultiState.registeredTransferStudents) && MultiState.registeredTransferStudents.length > 0) {
           applyTransferStudentAnalysis();
+        } else if (window._creditAuditStudents && window._creditAuditStudents.length > 0) {
+          renderCreditAuditTable();
+        } else if (Array.isArray(MultiState.creditAuditStudents) && MultiState.creditAuditStudents.length > 0) {
+          restoreCreditAuditStateFromMulti();
         } else if (typeof renderTransferCategorySummaryTable === 'function') {
           renderTransferCategorySummaryTable();
         }
@@ -6659,6 +6804,58 @@
     // =========================================================================
     window._creditAuditStudents = [];
     window._creditAuditFilter = 'all';
+
+    function saveCreditAuditStateToMulti() {
+      if (typeof MultiState === 'undefined' || !MultiState) return;
+      try {
+        MultiState.creditAuditRequired = getCreditAuditRequired();
+        MultiState.creditAuditStudents = (window._creditAuditStudents || []).map(st => {
+          const clone = { ...st };
+          delete clone.seenCourses; // Set 객체는 JSON 직렬화 제외
+          return clone;
+        });
+        const fileInfo = document.getElementById('creditAuditFileInfo');
+        const fileNameSpan = document.getElementById('creditAuditFileName');
+        if (fileInfo && !fileInfo.classList.contains('hidden') && fileNameSpan) {
+          MultiState.creditAuditFileSummary = fileNameSpan.textContent || '';
+        } else {
+          MultiState.creditAuditFileSummary = '';
+        }
+        if (typeof saveAllState === 'function') saveAllState();
+      } catch (e) {
+        console.warn('saveCreditAuditStateToMulti skipped:', e);
+      }
+    }
+    window.saveCreditAuditStateToMulti = saveCreditAuditStateToMulti;
+
+    function restoreCreditAuditStateFromMulti() {
+      if (typeof MultiState === 'undefined' || !MultiState) return;
+      try {
+        if (MultiState.creditAuditRequired && typeof MultiState.creditAuditRequired === 'object') {
+          ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'].forEach(k => {
+            const inp = document.getElementById('caCredit-' + k);
+            if (inp && MultiState.creditAuditRequired[k] !== undefined) {
+              inp.value = String(MultiState.creditAuditRequired[k]);
+            }
+          });
+        }
+        if (Array.isArray(MultiState.creditAuditStudents) && MultiState.creditAuditStudents.length > 0) {
+          window._creditAuditStudents = JSON.parse(JSON.stringify(MultiState.creditAuditStudents));
+        }
+        if (MultiState.creditAuditFileSummary) {
+          const fileInfo = document.getElementById('creditAuditFileInfo');
+          const fileNameSpan = document.getElementById('creditAuditFileName');
+          if (fileInfo && fileNameSpan) {
+            fileNameSpan.textContent = MultiState.creditAuditFileSummary;
+            fileInfo.classList.remove('hidden');
+          }
+        }
+        recalculateCreditAudit(false);
+      } catch (e) {
+        console.warn('restoreCreditAuditStateFromMulti skipped:', e);
+      }
+    }
+    window.restoreCreditAuditStateFromMulti = restoreCreditAuditStateFromMulti;
 
     function getCreditAuditRequired() {
       return {
@@ -6693,7 +6890,7 @@
     }
     window.closeCreditAuditSettingsModal = closeCreditAuditSettingsModal;
 
-    function recalculateCreditAudit() {
+    function recalculateCreditAudit(shouldSave = true) {
       const req = getCreditAuditRequired();
       ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'].forEach(k => {
         const th = document.getElementById('caTh-' + k);
@@ -6711,6 +6908,7 @@
       }
 
       renderCreditAuditTable();
+      if (shouldSave) saveCreditAuditStateToMulti();
     }
     window.recalculateCreditAudit = recalculateCreditAudit;
 
@@ -6807,23 +7005,26 @@
 
             if (sGrade === '2학년') {
               // 현 1학년 (시스템상 '2학년'):
-              // 사용자 요구사항: 현 1학년은 생활기록부에 1학년 1학기('1-1') 정보만 존재하므로 무조건 '1-1'로 매핑!
-              semKey = '1-1';
+              // 학생편성현황(2학기 수강 슬롯)으로 업로드된 과목은 '1-2', 교과학습발달상황(1학기)은 '1-1'로 매핑
+              const isExplicitSem2Placement = (cd.source === '학생편성현황' || Number(cd.uploadSem) === 2 || Number(cd.semester) === 2);
+              semKey = isExplicitSem2Placement ? '1-2' : '1-1';
             } else {
               // 현 2학년 (시스템상 '3학년'):
-              // 사용자 요구사항: 교과학습발달상황에는 1-1, 1-2, 2-1만 존재하며, 2-2는 존재하지 않음!
-              const isGrade1 = cd.grade && String(cd.grade).includes('1');
-              if (isGrade1) {
-                // 1학년 과목: 1학기 / 2학기 정밀 판별 (연도 '2026'의 2와 혼동 방지)
-                const semRawStr = String(cd.semester || cd.uploadSem || '').trim();
-                const isSem2 = /2\s*학기|(?:^|[^\d])2(?:$|[^\d])/.test(semRawStr) || cd.uploadSem === 2;
-                semKey = isSem2 ? '1-2' : '1-1';
+              // 1단계 '학생편성현황'(현재 진행중인 2학기) 데이터는 '2-2'로 매핑
+              const isExplicitSem2Placement = (cd.source === '학생편성현황' || Number(cd.uploadSem) === 2);
+              if (isExplicitSem2Placement) {
+                semKey = '2-2';
               } else {
-                // 2학년 과목:
-                // 교과학습발달상황의 2학년 과목은 현재 2학년 1학기('2-1')만 이수한 상태이므로 기본 '2-1'!
-                // 단, 사용자가 명시적으로 '학생편성현황'(2학기 수강 슬롯)을 업로드한 경우에만 '2-2'로 인정
-                const isExplicitSem2Placement = (cd.source === '학생편성현황');
-                semKey = isExplicitSem2Placement ? '2-2' : '2-1';
+                const isGrade1 = cd.grade && String(cd.grade).includes('1');
+                if (isGrade1) {
+                  // 1학년 과목: 1학기 / 2학기 정밀 판별 (연도 '2026'의 2와 혼동 방지)
+                  const semRawStr = String(cd.semester || cd.uploadSem || '').trim();
+                  const isSem2 = /2\s*학기|(?:^|[^\d])2(?:$|[^\d])/.test(semRawStr) || cd.uploadSem === 2;
+                  semKey = isSem2 ? '1-2' : '1-1';
+                } else {
+                  // 2학년 교과학습발달상황 과목은 2학년 1학기('2-1')
+                  semKey = '2-1';
+                }
               }
             }
 
@@ -6857,6 +7058,7 @@
 
       window._creditAuditStudents = auditList;
       renderCreditAuditTable();
+      saveCreditAuditStateToMulti();
     }
     window.runCreditAuditFromCurrentSystem = runCreditAuditFromCurrentSystem;
     // 학년별 이수학점 점검 명시적 실행 함수
@@ -7015,6 +7217,7 @@
         window._creditAuditGradeFilter = targetGrade;
       }
       renderCreditAuditTable();
+      saveCreditAuditStateToMulti();
 
       const gLabel = targetGrade === '2학년' ? '2학년' : (targetGrade === '3학년' ? '3학년' : '2·3학년 전체');
       if (typeof showToast === 'function') {
@@ -7139,6 +7342,7 @@
         fileNameSpan.textContent = `📄 로드된 파일: ${namesSummary} (총 ${combinedStudents.length}명 추출)`;
         fileInfo.classList.remove('hidden');
       }
+      saveCreditAuditStateToMulti();
 
       alert(`🎉 총 ${fileNames.length}개 엑셀 파일에서 총 ${combinedStudents.length}명의 학기별 이수 학점을 성공적으로 병합·분석했습니다!`);
     }
@@ -7439,17 +7643,13 @@
     }
     window.setCreditAuditGradeFilter = setCreditAuditGradeFilter;
 
-    // 학년별 이수 도래 학기 판별 (2학년: 1-1, 1-2(데이터 있을시) / 3학년: 1-1, 1-2, 2-1, 2-2(데이터 있을시))
+    // 학년별 이수 도래 학기 판별 (2학년: 1-1, 1-2(현재 2학기 학생편성현황) / 3학년: 1-1, 1-2, 2-1, 2-2(현재 2학기 학생편성현황))
     function isApplicableCreditSemester(st, semKey) {
       const g = st.grade || '2학년';
       if (g === '2학년') {
-        if (semKey === '1-1') return true;
-        if (semKey === '1-2') return (st.credits['1-2'] || 0) > 0;
-        return false;
+        return semKey === '1-1' || semKey === '1-2';
       } else {
-        if (semKey === '1-1' || semKey === '1-2' || semKey === '2-1') return true;
-        if (semKey === '2-2') return (st.credits['2-2'] || 0) > 0;
-        return false;
+        return semKey === '1-1' || semKey === '1-2' || semKey === '2-1' || semKey === '2-2';
       }
     }
     window.isApplicableCreditSemester = isApplicableCreditSemester;
@@ -7540,6 +7740,17 @@
           return ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'].some(k => isApplicableCreditSemester(st, k) && (st.credits[k] || 0) < req[k]);
         }
         return isApplicableCreditSemester(st, filter) && (st.credits[filter] || 0) < req[filter];
+      }).sort((a, b) => {
+        const gA = parseInt(String(a.grade || '99').replace(/[^0-9]/g, ''), 10) || 99;
+        const gB = parseInt(String(b.grade || '99').replace(/[^0-9]/g, ''), 10) || 99;
+        if (gA !== gB) return gA - gB;
+        const cA = parseInt(String(a.classNum || '0').replace(/[^0-9]/g, ''), 10) || 0;
+        const cB = parseInt(String(b.classNum || '0').replace(/[^0-9]/g, ''), 10) || 0;
+        if (cA !== cB) return cA - cB;
+        const nA = parseInt(String(a.studentNum || '0').replace(/[^0-9]/g, ''), 10) || 0;
+        const nB = parseInt(String(b.studentNum || '0').replace(/[^0-9]/g, ''), 10) || 0;
+        if (nA !== nB) return nA - nB;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
       });
 
       const countBadge = document.getElementById('caResultCountBadge');
@@ -7854,6 +8065,34 @@
         { id: 'tcat_art_' + (now + 9), name: '예술', color: 'purple', requiredCredits: 10 },
         { id: 'tcat_life_' + (now + 10), name: '생활·교양·기술·가정·정보·제2외국어', color: 'cyan', requiredCredits: 16 }
       ];
+    }
+
+    function applyDefaultRulesToCategories(categories) {
+      if (!Array.isArray(categories)) return [];
+      const defaults = createDefaultStep3Categories();
+      defaults.forEach(def => {
+        const match = categories.find(c => {
+          if (!c || !c.name) return false;
+          if (isCombinedKorEngMathExactName(def.name) && isCombinedKorEngMathExactName(c.name)) return true;
+          return normalizeTransferCategoryDisplayName(c.name) === def.name;
+        });
+        if (match) {
+          match.name = def.name;
+          match.color = def.color;
+          match.targetGrade = def.targetGrade;
+          match.targetSemester = def.targetSemester;
+          match.ruleType = def.ruleType;
+          match.minCredits = def.minCredits;
+          match.maxCredits = def.maxCredits;
+          match.minCount = def.minCount;
+          match.maxCount = def.maxCount;
+          match.exactCount = def.exactCount;
+          match.exactCredits = def.exactCount || 0;
+        } else {
+          categories.push(JSON.parse(JSON.stringify(def)));
+        }
+      });
+      return categories;
     }
 
     function resetTransferCategoriesToDefault(showAlert = false) {
@@ -8445,7 +8684,7 @@
       const dateList = (MultiState?.datesByAcademicYear && MultiState.datesByAcademicYear[currAY]) || MultiState?.yearsList || [];
 
       const getLatestGradeBucket = (gLabel) => {
-        if (MultiState?.activeGrade === gLabel && AppState?.students?.length > 0) {
+        if (MultiState?.activeGrade === gLabel && (AppState?.students?.length > 0 || AppState?.priorData?.students?.length > 0)) {
           return { students: AppState.students, priorData: AppState.priorData };
         }
         if (acadData[y]?.[gLabel]?.students?.length > 0 || acadData[y]?.[gLabel]?.priorData?.students?.length > 0) {
@@ -8498,11 +8737,20 @@
           priorSt.courseDetails.forEach(cd => {
             if (!cd || !cd.subject) return;
             const cleanS = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(cd.subject) : cd.subject;
-            const semStr = cd.grade ? `${String(cd.grade).replace(/[^0-9]/g, '') || '1'}-${cd.semester || cd.uploadSem || 1}` : '1-1';
+            const isPlacementSem2 = (cd.source === '학생편성현황' || Number(cd.uploadSem) === 2);
+            let semStr = '1-1';
+            if (isPlacementSem2) {
+              semStr = (gradeLabel === '3학년') ? '2-2' : '1-2';
+            } else {
+              const gNum = cd.grade ? (String(cd.grade).replace(/[^0-9]/g, '') || '1') : (gradeLabel === '3학년' ? '2' : '1');
+              const sNumVal = cd.semester || cd.uploadSem || 1;
+              semStr = `${gNum}-${sNumVal}`;
+            }
             const dedupeKey = `${semStr}::${cleanS}`;
             if (!rec._seen.has(dedupeKey)) {
               rec._seen.add(dedupeKey);
-              const cr = parseFloat(cd.credit) || (typeof getStep3SubjectCredit === 'function' ? getStep3SubjectCredit(cleanS, cd.grade || gradeLabel) : 4);
+              const targetGradeForCredit = isPlacementSem2 ? (gradeLabel === '3학년' ? '2학년' : '1학년') : (cd.grade || gradeLabel);
+              const cr = parseFloat(cd.credit) || (typeof getStep3SubjectCredit === 'function' ? getStep3SubjectCredit(cleanS, targetGradeForCredit) : 4);
               rec.subjects.push({ subject: cleanS, credit: cr, sem: semStr });
               if (rec.credits[semStr] !== undefined) rec.credits[semStr] += cr;
             }
@@ -8569,7 +8817,7 @@
       const dateList = (MultiState?.datesByAcademicYear && MultiState.datesByAcademicYear[currAY]) || MultiState?.yearsList || [];
 
       const getLatestGradeBucket = (gLabel) => {
-        if (MultiState?.activeGrade === gLabel && AppState?.students?.length > 0) {
+        if (MultiState?.activeGrade === gLabel && (AppState?.students?.length > 0 || AppState?.priorData?.students?.length > 0)) {
           return { students: AppState.students, priorData: AppState.priorData };
         }
         if (acadData[y]?.[gLabel]?.students?.length > 0 || acadData[y]?.[gLabel]?.priorData?.students?.length > 0) {
@@ -8617,13 +8865,74 @@
       return Array.from(rosterMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     }
 
+    let _transferSuggestActiveIdx = -1;
+
+    function updateTransferSuggestHighlight() {
+      const suggestEl = document.getElementById('caTransferStudentSuggestList');
+      if (!suggestEl) return;
+      const items = Array.from(suggestEl.querySelectorAll('.transfer-suggest-item'));
+      items.forEach((el, idx) => {
+        if (idx === _transferSuggestActiveIdx) {
+          el.classList.add('bg-amber-100', 'ring-2', 'ring-inset', 'ring-amber-400');
+          el.scrollIntoView({ block: 'nearest' });
+        } else {
+          el.classList.remove('bg-amber-100', 'ring-2', 'ring-inset', 'ring-amber-400');
+        }
+      });
+    }
+
+    function onTransferStudentInputReset() {
+      _transferSuggestActiveIdx = -1;
+      const suggestEl = document.getElementById('caTransferStudentSuggestList');
+      if (suggestEl) suggestEl.classList.add('hidden');
+    }
+    window.onTransferStudentInputReset = onTransferStudentInputReset;
+
+    function handleTransferStudentInputKeydown(event) {
+      if (!event || event.isComposing) return;
+      const suggestEl = document.getElementById('caTransferStudentSuggestList');
+      const isListOpen = suggestEl && !suggestEl.classList.contains('hidden');
+      const items = isListOpen ? Array.from(suggestEl.querySelectorAll('.transfer-suggest-item')) : [];
+
+      if (event.key === 'ArrowDown') {
+        if (!isListOpen || items.length === 0) return;
+        event.preventDefault();
+        _transferSuggestActiveIdx = (_transferSuggestActiveIdx + 1) % items.length;
+        updateTransferSuggestHighlight();
+      } else if (event.key === 'ArrowUp') {
+        if (!isListOpen || items.length === 0) return;
+        event.preventDefault();
+        _transferSuggestActiveIdx = _transferSuggestActiveIdx <= 0 ? items.length - 1 : _transferSuggestActiveIdx - 1;
+        updateTransferSuggestHighlight();
+      } else if (event.key === 'Escape') {
+        if (isListOpen) {
+          event.preventDefault();
+          suggestEl.classList.add('hidden');
+          _transferSuggestActiveIdx = -1;
+        }
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (isListOpen && _transferSuggestActiveIdx >= 0 && items[_transferSuggestActiveIdx]) {
+          const encodedKey = items[_transferSuggestActiveIdx].getAttribute('data-student-key');
+          if (encodedKey) {
+            selectTransferStudentCandidate(encodedKey);
+          }
+        } else {
+          searchTransferStudentCandidates();
+        }
+      }
+    }
+    window.handleTransferStudentInputKeydown = handleTransferStudentInputKeydown;
+
     function searchTransferStudentCandidates() {
       const inp = document.getElementById('caTransferStudentNameInput');
       const suggestEl = document.getElementById('caTransferStudentSuggestList');
       if (!suggestEl) return;
+      _transferSuggestActiveIdx = -1;
       const q = String(inp?.value || '').trim().toLowerCase();
       if (!q) {
         alert('조회할 전입생 이름을 입력해주세요.');
+        if (inp) inp.focus();
         return;
       }
 
@@ -8636,17 +8945,21 @@
       }
 
       const regKeys = new Set(getRegisteredTransferStudentKeys());
-      suggestEl.innerHTML = candidates.slice(0, 30).map(c => {
+      suggestEl.innerHTML = candidates.slice(0, 30).map((c, idx) => {
         const isReg = regKeys.has(c.key);
+        const encKey = encodeURIComponent(c.key);
         return `
-          <div class="px-3 py-2 hover:bg-amber-50/70 transition flex items-center justify-between gap-2">
+          <div data-student-key="${encKey}"
+               onclick="window.selectTransferStudentCandidate('${encKey}')"
+               onmouseenter="window.setTransferSuggestActiveIdx(${idx})"
+               class="transfer-suggest-item px-3 py-2 hover:bg-amber-50/70 transition flex items-center justify-between gap-2 cursor-pointer">
             <div class="flex items-center gap-2 min-w-0">
               <span class="text-xs font-black text-slate-900">${escapeHtml(c.name)}</span>
               <span class="text-[11px] font-bold text-slate-500">${escapeHtml(c.grade)} ${escapeHtml(c.studentIdStr)}</span>
             </div>
             ${isReg
               ? '<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-black shrink-0">✓ 등록됨</span>'
-              : `<button type="button" onclick="window.selectTransferStudentCandidate('${encodeURIComponent(c.key)}')" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black shadow-2xs transition cursor-pointer shrink-0">등록</button>`}
+              : `<button type="button" onclick="event.stopPropagation(); window.selectTransferStudentCandidate('${encKey}')" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black shadow-2xs transition cursor-pointer shrink-0">등록</button>`}
           </div>
         `;
       }).join('');
@@ -8654,6 +8967,10 @@
     }
     window.searchTransferStudentCandidates = searchTransferStudentCandidates;
     window.onTransferStudentNameInput = searchTransferStudentCandidates;
+    window.setTransferSuggestActiveIdx = function(idx) {
+      _transferSuggestActiveIdx = idx;
+      updateTransferSuggestHighlight();
+    };
 
     function selectTransferStudentCandidate(encodedKey) {
       const key = decodeURIComponent(encodedKey);
@@ -8662,11 +8979,15 @@
         reg.push(key);
         if (typeof saveAllState === 'function') saveAllState();
       }
+      _transferSuggestActiveIdx = -1;
       const inp = document.getElementById('caTransferStudentNameInput');
-      if (inp) inp.value = '';
+      if (inp) {
+        inp.value = '';
+      }
       const suggestEl = document.getElementById('caTransferStudentSuggestList');
       if (suggestEl) suggestEl.classList.add('hidden');
       renderRegisteredTransferStudentChips();
+      if (inp) inp.focus();
     }
     window.selectTransferStudentCandidate = selectTransferStudentCandidate;
 
@@ -8681,9 +9002,9 @@
       window._appliedTransferAnalysisList = regKeys.map(k => candMap.get(k)).filter(Boolean);
       window._creditAuditStudents = window._appliedTransferAnalysisList;
       MultiState.transferAnalysisApplied = true;
-      if (typeof saveAllState === 'function') saveAllState();
       if (typeof renderCreditAuditTable === 'function') renderCreditAuditTable();
       renderTransferCategorySummaryTable(window._appliedTransferAnalysisList);
+      saveCreditAuditStateToMulti();
     }
     window.applyTransferStudentAnalysis = applyTransferStudentAnalysis;
 
@@ -8712,9 +9033,9 @@
       MultiState.transferAnalysisApplied = false;
       window._appliedTransferAnalysisList = [];
       window._creditAuditStudents = [];
-      if (typeof saveAllState === 'function') saveAllState();
       if (typeof renderCreditAuditTable === 'function') renderCreditAuditTable();
       renderTransferCategorySummaryTable([]);
+      saveCreditAuditStateToMulti();
     }
     window.clearRegisteredTransferStudents = clearRegisteredTransferStudents;
 
@@ -8777,12 +9098,24 @@
 
       let list = [];
       if (Array.isArray(overrideList)) {
-        list = overrideList;
+        list = [...overrideList];
       } else if (Array.isArray(window._appliedTransferAnalysisList) && window._appliedTransferAnalysisList.length > 0) {
-        list = window._appliedTransferAnalysisList;
+        list = [...window._appliedTransferAnalysisList];
       } else {
-        list = window._creditAuditStudents || [];
+        list = [...(window._creditAuditStudents || [])];
       }
+      list.sort((a, b) => {
+        const gA = parseInt(String(a.grade || '99').replace(/[^0-9]/g, ''), 10) || 99;
+        const gB = parseInt(String(b.grade || '99').replace(/[^0-9]/g, ''), 10) || 99;
+        if (gA !== gB) return gA - gB;
+        const cA = parseInt(String(a.classNum || '0').replace(/[^0-9]/g, ''), 10) || 0;
+        const cB = parseInt(String(b.classNum || '0').replace(/[^0-9]/g, ''), 10) || 0;
+        if (cA !== cB) return cA - cB;
+        const nA = parseInt(String(a.studentNum || '0').replace(/[^0-9]/g, ''), 10) || 0;
+        const nB = parseInt(String(b.studentNum || '0').replace(/[^0-9]/g, ''), 10) || 0;
+        if (nA !== nB) return nA - nB;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+      });
       if (countBadge) countBadge.textContent = `${list.length}명`;
 
       const detailSection = document.getElementById('caTransferDetailSection');
@@ -9263,6 +9596,17 @@
       `;
     }
     window.renderStep3ConditionSettingsModal = renderStep3ConditionSettingsModal;
+
+    function resetStep3ConditionSettingsToDefaults() {
+      if (!confirm('교과군별 이수조건을 기본값으로 복원하시겠습니까?\n(기존 과목 배정 정보는 그대로 유지됩니다.)')) return;
+      if (!Array.isArray(_scsDraftCategories)) _scsDraftCategories = [];
+      applyDefaultRulesToCategories(_scsDraftCategories);
+      if (_scsDraftCategories.length > 0 && (!_scsActiveCategoryId || !_scsDraftCategories.some(c => c.id === _scsActiveCategoryId))) {
+        _scsActiveCategoryId = _scsDraftCategories[0].id;
+      }
+      renderStep3ConditionSettingsModal();
+    }
+    window.resetStep3ConditionSettingsToDefaults = resetStep3ConditionSettingsToDefaults;
 
     function saveStep3ConditionSettingsFromModal() {
       syncScsDetailToDraft();
