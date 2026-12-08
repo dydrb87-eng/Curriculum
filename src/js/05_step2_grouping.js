@@ -3479,11 +3479,28 @@
 
     // Helper to build fully styled Timetable and Placement sheets
     // Helper to build Timetable sheet
-    function buildTimetableSheet(wb, plan, customSheetName) {
+    function buildTimetableSheet(wb, plan, customSheetName, classFilter = null) {
       const { groupCounts: expGroupCounts, studentGroupOverlaps: expOverlaps } = analyzeGroupConflicts(plan);
       const sem = plan.semester || AppState.currentSemester || 1;
       const acadYearStr = MultiState?.activeAcademicYear || '2027학년도';
       const gradeStr = AppState.detectedGrade || MultiState?.activeGrade || '3학년';
+      const normClassFilter = (classFilter !== null && classFilter !== undefined && String(classFilter).trim() !== '')
+        ? String(classFilter).trim()
+        : null;
+      const targetStudents = normClassFilter
+        ? AppState.students.filter(st => {
+            const cRaw = String(st.classNum || '').trim();
+            const cNum = cRaw.replace(/[^0-9]/g, '');
+            const fNum = normClassFilter.replace(/[^0-9]/g, '');
+            return fNum ? cNum === fNum : cRaw === normClassFilter;
+          })
+        : AppState.students;
+      const targetConflictCount = normClassFilter
+        ? targetStudents.filter(st => {
+            const ov = expOverlaps[st.id] || {};
+            return Object.values(ov).some(arr => Array.isArray(arr) && arr.length > 1);
+          }).length
+        : plan.conflictCount;
 
       const pastelGroupThemes = [
         { headerBg: 'DBEAFE', headerText: '1E40AF', subBg: 'EFF6FF', subText: '1E40AF', border: '93C5FD' }, // 파스텔 소프트 블루
@@ -3504,9 +3521,10 @@
       };
 
       const ttSheetName = (customSheetName || `${sem}학기_${plan.name || '배치안'}_학생시간표`).substring(0, 31);
+      const classLabel = normClassFilter ? ` ${normClassFilter}반` : '';
       const ttRows = [
-        [`${acadYearStr} ${gradeStr} ${sem}학기 학생별 그룹 시간표`],
-        [`대상 학년: ${gradeStr} | 총 학생 수: ${AppState.students.length}명 | 수강 충돌 인원: ${plan.conflictCount}명 | 출력일시: ${new Date().toLocaleString()}`],
+        [`${acadYearStr} ${gradeStr}${classLabel} ${sem}학기 학생별 그룹 시간표`],
+        [`대상: ${gradeStr}${classLabel} | 총 학생 수: ${targetStudents.length}명 | 수강 충돌 인원: ${targetConflictCount}명 | 출력일시: ${new Date().toLocaleString()}`],
         []
       ];
 
@@ -3572,7 +3590,7 @@
       ttRows.push(h1);
       ttRows.push(h2);
 
-      AppState.students.forEach(st => {
+      targetStudents.forEach(st => {
         const row = [st.classNum, st.studentNum, st.name, st.career];
         const overlaps = expOverlaps[st.id] || {};
         let hasConflict = false;
@@ -3611,7 +3629,7 @@
         });
       });
 
-      AppState.students.forEach(st => {
+      targetStudents.forEach(st => {
         const overlaps = expOverlaps[st.id] || {};
         plan.groups.forEach((groupSubjs, gIdx) => {
           const inGrp = overlaps[gIdx] || [];
@@ -3628,7 +3646,7 @@
 
       // 2. Subject Totals Row
       const firstStudentRowExcel = 6;
-      const lastStudentRowExcel = 5 + AppState.students.length;
+      const lastStudentRowExcel = 5 + targetStudents.length;
 
       const subjSumRow = ['과목 수강 총 인원', '', '', ''];
       plan.groups.forEach(groupSubjs => {
@@ -3781,10 +3799,10 @@
       }
 
       // Student rows styling (학생 명단 기준 5행씩 번갈아 음영 교차 적용)
-      AppState.students.forEach((st, sIdx) => {
+      targetStudents.forEach((st, sIdx) => {
         const r = 5 + sIdx;
         const isShaded = Math.floor(sIdx / 5) % 2 === 1;
-        const isBlockEnd = (sIdx + 1) % 5 === 0 && (sIdx + 1) < AppState.students.length;
+        const isBlockEnd = (sIdx + 1) % 5 === 0 && (sIdx + 1) < targetStudents.length;
         const bottomBorder = isBlockEnd ? 'double' : 'thin';
         rowHeights.push({ hpt: 22 });
         const overlaps = expOverlaps[st.id] || {};
@@ -5332,6 +5350,28 @@
         if (hasPlan2) {
           buildTimetableSheet(wb, plan2, '2학기_배치안_학생시간표');
         }
+
+        // 반별 1·2학기 학생시간표 시트 추가 (1반_1학기_학생시간표, 1반_2학기_학생시간표, 2반 ...)
+        const classSet = new Set();
+        (AppState.students || []).forEach(st => {
+          const raw = String(st.classNum || '').trim();
+          const num = raw.replace(/[^0-9]/g, '');
+          if (num || raw) classSet.add(num || raw);
+        });
+        const sortedClasses = Array.from(classSet).sort((a, b) => {
+          const na = parseInt(a, 10);
+          const nb = parseInt(b, 10);
+          if (!isNaN(na) && !isNaN(nb)) return na - nb;
+          return String(a).localeCompare(String(b), 'ko');
+        });
+        sortedClasses.forEach(cNum => {
+          if (hasPlan1) {
+            buildTimetableSheet(wb, plan1, `${cNum}반_1학기_학생시간표`, cNum);
+          }
+          if (hasPlan2) {
+            buildTimetableSheet(wb, plan2, `${cNum}반_2학기_학생시간표`, cNum);
+          }
+        });
 
         // _APP_STATE 메타데이터 시트 (추후 100% 복원용)
         appendAppStateSheet(wb, plan1, plan2);
