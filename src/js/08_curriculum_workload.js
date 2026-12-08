@@ -5412,14 +5412,16 @@
       if (allGradesSection) allGradesSection.classList.add('hidden');
       if (btnResetAll) btnResetAll.classList.add('hidden');
 
-      // 현재 PC 브라우저의 로컬 캐시(localStorage)가 존재하면 조용히 자동 복원 (다른 컴퓨터에는 남지 않음)
+      // 현재 PC 브라우저의 로컬 캐시(localStorage 또는 대용량 IndexedDB)가 존재하면 조용히 자동 복원
       let restoredFromLocalCache = false;
+      let lsLastUpdated = '';
       try {
         if (typeof STORAGE_KEY !== 'undefined') {
           const cachedRaw = localStorage.getItem(STORAGE_KEY);
           if (cachedRaw && cachedRaw.trim().startsWith('{')) {
             const cachedObj = JSON.parse(cachedRaw);
             if (cachedObj && typeof cachedObj === 'object' && (cachedObj.data || cachedObj.curriculumByAcademicYear || cachedObj.academicYearsList)) {
+              lsLastUpdated = String(cachedObj.lastUpdated || '');
               if (typeof applyExternalMultiState === 'function') {
                 applyExternalMultiState(cachedObj, false);
                 restoredFromLocalCache = true;
@@ -5430,6 +5432,27 @@
       } catch (eCache) {
         console.warn('Local cache restore failed, falling back to clean state:', eCache);
       }
+
+      // IndexedDB 대용량 캐시 확인 (localStorage 용량 초과로 못 담았거나 더 최신인 경우 복원)
+      try {
+        if (typeof window.loadMultiStateFromIDBCache === 'function') {
+          window.loadMultiStateFromIDBCache().then(idbRaw => {
+            if (!idbRaw || typeof idbRaw !== 'string' || !idbRaw.trim().startsWith('{')) return;
+            try {
+              const idbObj = JSON.parse(idbRaw);
+              if (!idbObj || typeof idbObj !== 'object' || !(idbObj.data || idbObj.curriculumByAcademicYear || idbObj.academicYearsList)) return;
+              const idbLastUpdated = String(idbObj.lastUpdated || '');
+              if (!restoredFromLocalCache || (idbLastUpdated && (!lsLastUpdated || idbLastUpdated > lsLastUpdated))) {
+                if (typeof applyExternalMultiState === 'function') {
+                  applyExternalMultiState(idbObj, false);
+                }
+              }
+            } catch (eParseIdb) {
+              console.warn('IndexedDB cache parse failed:', eParseIdb);
+            }
+          }).catch(() => {});
+        }
+      } catch (eIdb) {}
 
       if (!restoredFromLocalCache) {
         try {

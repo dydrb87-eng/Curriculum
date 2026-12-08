@@ -3012,6 +3012,7 @@
       saveAllState();
       try {
         if (typeof STORAGE_KEY !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+        if (typeof window.clearMultiStateIDBCache === 'function') window.clearMultiStateIDBCache();
       } catch (e) {}
       renderYearGradeNav();
       updateModalStats();
@@ -3066,6 +3067,7 @@
       saveAllState();
       try {
         if (typeof STORAGE_KEY !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+        if (typeof window.clearMultiStateIDBCache === 'function') window.clearMultiStateIDBCache();
       } catch (e) {}
       renderYearGradeNav();
       updateModalStats();

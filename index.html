@@ -8464,6 +8464,7 @@
       saveAllState();
       try {
         if (typeof STORAGE_KEY !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+        if (typeof window.clearMultiStateIDBCache === 'function') window.clearMultiStateIDBCache();
       } catch (e) {}
       renderYearGradeNav();
       updateModalStats();
@@ -8518,6 +8519,7 @@
       saveAllState();
       try {
         if (typeof STORAGE_KEY !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+        if (typeof window.clearMultiStateIDBCache === 'function') window.clearMultiStateIDBCache();
       } catch (e) {}
       renderYearGradeNav();
       updateModalStats();
@@ -19863,13 +19865,24 @@ function createSangjiCourseSelectionForm() {
         }
 
         MultiState.lastUpdated = new Date().toISOString();
-        // 현재 브라우저의 로컬 캐시(localStorage)에만 저장 (외부 서버 전송 없음 -> 다른 컴퓨터 접속 시 데이터 없음)
+        // 현재 브라우저의 로컬 캐시(localStorage + 대용량 IndexedDB)에 저장 (외부 서버 전송 없음)
+        const serializedState = JSON.stringify(MultiState);
         try {
           if (typeof STORAGE_KEY !== 'undefined') {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(MultiState));
+            localStorage.setItem(STORAGE_KEY, serializedState);
           }
         } catch (lsErr) {
-          console.warn('localStorage save skipped:', lsErr);
+          console.warn('localStorage quota exceeded, using IndexedDB cache:', lsErr);
+          try {
+            if (typeof STORAGE_KEY !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+          } catch (eRm) {}
+        }
+        try {
+          if (typeof window.saveMultiStateToIDBCache === 'function') {
+            window.saveMultiStateToIDBCache(serializedState);
+          }
+        } catch (idbErr) {
+          console.warn('IndexedDB cache save skipped:', idbErr);
         }
         renderYearGradeNav();
         updateModalStats();
@@ -31831,87 +31844,126 @@ window.renderYearGradeNav = renderYearGradeNav;
       );
     };
 
-    async function getSavedDirHandle() {
-      if (rememberedDirHandle) return rememberedDirHandle;
+    function openAppIndexedDB() {
       return new Promise((resolve) => {
         try {
           if (!window.indexedDB) return resolve(null);
-          const req = indexedDB.open('SangjiCourseRegHandleDB', 2);
+          const req = indexedDB.open('SangjiCourseRegHandleDB', 3);
           req.onupgradeneeded = (e) => {
             const db = e.target.result;
             if (!db.objectStoreNames.contains('handles')) {
               db.createObjectStore('handles');
             }
+            if (!db.objectStoreNames.contains('stateCache')) {
+              db.createObjectStore('stateCache');
+            }
           };
-          req.onsuccess = (e) => {
-            const db = e.target.result;
-            try {
-              const tx = db.transaction('handles', 'readonly');
-              const store = tx.objectStore('handles');
-              const getReq = store.get('savedDirHandle');
-              getReq.onsuccess = () => {
-                rememberedDirHandle = getReq.result || null;
-                resolve(rememberedDirHandle);
-              };
-              getReq.onerror = () => resolve(null);
-            } catch { resolve(null); }
-          };
+          req.onsuccess = (e) => resolve(e.target.result);
           req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    async function saveMultiStateToIDBCache(jsonStr) {
+      if (!jsonStr) return false;
+      const db = await openAppIndexedDB();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('stateCache', 'readwrite');
+          const store = tx.objectStore('stateCache');
+          store.put(jsonStr, typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'SANGJI_COURSE_REG_MULTI_V6');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch {
+          resolve(false);
+        }
+      });
+    }
+    window.saveMultiStateToIDBCache = saveMultiStateToIDBCache;
+
+    async function loadMultiStateFromIDBCache() {
+      const db = await openAppIndexedDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('stateCache', 'readonly');
+          const store = tx.objectStore('stateCache');
+          const getReq = store.get(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'SANGJI_COURSE_REG_MULTI_V6');
+          getReq.onsuccess = () => resolve(getReq.result || null);
+          getReq.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+    window.loadMultiStateFromIDBCache = loadMultiStateFromIDBCache;
+
+    async function clearMultiStateIDBCache() {
+      const db = await openAppIndexedDB();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('stateCache', 'readwrite');
+          const store = tx.objectStore('stateCache');
+          store.delete(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'SANGJI_COURSE_REG_MULTI_V6');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch {
+          resolve(false);
+        }
+      });
+    }
+    window.clearMultiStateIDBCache = clearMultiStateIDBCache;
+
+    async function getSavedDirHandle() {
+      if (rememberedDirHandle) return rememberedDirHandle;
+      const db = await openAppIndexedDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('handles', 'readonly');
+          const store = tx.objectStore('handles');
+          const getReq = store.get('savedDirHandle');
+          getReq.onsuccess = () => {
+            rememberedDirHandle = getReq.result || null;
+            resolve(rememberedDirHandle);
+          };
+          getReq.onerror = () => resolve(null);
         } catch { resolve(null); }
       });
     }
 
     async function setSavedDirHandle(handle) {
       rememberedDirHandle = handle;
+      if (!handle) return false;
+      const db = await openAppIndexedDB();
+      if (!db) return false;
       return new Promise((resolve) => {
         try {
-          if (!window.indexedDB || !handle) return resolve(false);
-          const req = indexedDB.open('SangjiCourseRegHandleDB', 2);
-          req.onupgradeneeded = (e) => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains('handles')) {
-              db.createObjectStore('handles');
-            }
-          };
-          req.onsuccess = (e) => {
-            const db = e.target.result;
-            try {
-              const tx = db.transaction('handles', 'readwrite');
-              const store = tx.objectStore('handles');
-              store.put(handle, 'savedDirHandle');
-              tx.oncomplete = () => resolve(true);
-              tx.onerror = () => resolve(false);
-            } catch { resolve(false); }
-          };
-          req.onerror = () => resolve(false);
+          const tx = db.transaction('handles', 'readwrite');
+          const store = tx.objectStore('handles');
+          store.put(handle, 'savedDirHandle');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
         } catch { resolve(false); }
       });
     }
 
     async function clearSavedDirHandle() {
       rememberedDirHandle = null;
+      const db = await openAppIndexedDB();
+      if (!db) return false;
       return new Promise((resolve) => {
         try {
-          if (!window.indexedDB) return resolve(false);
-          const req = indexedDB.open('SangjiCourseRegHandleDB', 2);
-          req.onupgradeneeded = (e) => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains('handles')) {
-              db.createObjectStore('handles');
-            }
-          };
-          req.onsuccess = (e) => {
-            const db = e.target.result;
-            try {
-              const tx = db.transaction('handles', 'readwrite');
-              const store = tx.objectStore('handles');
-              store.delete('savedDirHandle');
-              store.delete('lastSaveHandle');
-              tx.oncomplete = () => resolve(true);
-              tx.onerror = () => resolve(false);
-            } catch { resolve(false); }
-          };
-          req.onerror = () => resolve(false);
+          const tx = db.transaction('handles', 'readwrite');
+          const store = tx.objectStore('handles');
+          store.delete('savedDirHandle');
+          store.delete('lastSaveHandle');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
         } catch { resolve(false); }
       });
     }
@@ -37741,14 +37793,16 @@ window.renderYearGradeNav = renderYearGradeNav;
       if (allGradesSection) allGradesSection.classList.add('hidden');
       if (btnResetAll) btnResetAll.classList.add('hidden');
 
-      // 현재 PC 브라우저의 로컬 캐시(localStorage)가 존재하면 조용히 자동 복원 (다른 컴퓨터에는 남지 않음)
+      // 현재 PC 브라우저의 로컬 캐시(localStorage 또는 대용량 IndexedDB)가 존재하면 조용히 자동 복원
       let restoredFromLocalCache = false;
+      let lsLastUpdated = '';
       try {
         if (typeof STORAGE_KEY !== 'undefined') {
           const cachedRaw = localStorage.getItem(STORAGE_KEY);
           if (cachedRaw && cachedRaw.trim().startsWith('{')) {
             const cachedObj = JSON.parse(cachedRaw);
             if (cachedObj && typeof cachedObj === 'object' && (cachedObj.data || cachedObj.curriculumByAcademicYear || cachedObj.academicYearsList)) {
+              lsLastUpdated = String(cachedObj.lastUpdated || '');
               if (typeof applyExternalMultiState === 'function') {
                 applyExternalMultiState(cachedObj, false);
                 restoredFromLocalCache = true;
@@ -37759,6 +37813,27 @@ window.renderYearGradeNav = renderYearGradeNav;
       } catch (eCache) {
         console.warn('Local cache restore failed, falling back to clean state:', eCache);
       }
+
+      // IndexedDB 대용량 캐시 확인 (localStorage 용량 초과로 못 담았거나 더 최신인 경우 복원)
+      try {
+        if (typeof window.loadMultiStateFromIDBCache === 'function') {
+          window.loadMultiStateFromIDBCache().then(idbRaw => {
+            if (!idbRaw || typeof idbRaw !== 'string' || !idbRaw.trim().startsWith('{')) return;
+            try {
+              const idbObj = JSON.parse(idbRaw);
+              if (!idbObj || typeof idbObj !== 'object' || !(idbObj.data || idbObj.curriculumByAcademicYear || idbObj.academicYearsList)) return;
+              const idbLastUpdated = String(idbObj.lastUpdated || '');
+              if (!restoredFromLocalCache || (idbLastUpdated && (!lsLastUpdated || idbLastUpdated > lsLastUpdated))) {
+                if (typeof applyExternalMultiState === 'function') {
+                  applyExternalMultiState(idbObj, false);
+                }
+              }
+            } catch (eParseIdb) {
+              console.warn('IndexedDB cache parse failed:', eParseIdb);
+            }
+          }).catch(() => {});
+        }
+      } catch (eIdb) {}
 
       if (!restoredFromLocalCache) {
         try {

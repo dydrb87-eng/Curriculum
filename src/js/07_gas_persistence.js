@@ -1628,87 +1628,126 @@ window.renderYearGradeNav = renderYearGradeNav;
       );
     };
 
-    async function getSavedDirHandle() {
-      if (rememberedDirHandle) return rememberedDirHandle;
+    function openAppIndexedDB() {
       return new Promise((resolve) => {
         try {
           if (!window.indexedDB) return resolve(null);
-          const req = indexedDB.open('SangjiCourseRegHandleDB', 2);
+          const req = indexedDB.open('SangjiCourseRegHandleDB', 3);
           req.onupgradeneeded = (e) => {
             const db = e.target.result;
             if (!db.objectStoreNames.contains('handles')) {
               db.createObjectStore('handles');
             }
+            if (!db.objectStoreNames.contains('stateCache')) {
+              db.createObjectStore('stateCache');
+            }
           };
-          req.onsuccess = (e) => {
-            const db = e.target.result;
-            try {
-              const tx = db.transaction('handles', 'readonly');
-              const store = tx.objectStore('handles');
-              const getReq = store.get('savedDirHandle');
-              getReq.onsuccess = () => {
-                rememberedDirHandle = getReq.result || null;
-                resolve(rememberedDirHandle);
-              };
-              getReq.onerror = () => resolve(null);
-            } catch { resolve(null); }
-          };
+          req.onsuccess = (e) => resolve(e.target.result);
           req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    async function saveMultiStateToIDBCache(jsonStr) {
+      if (!jsonStr) return false;
+      const db = await openAppIndexedDB();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('stateCache', 'readwrite');
+          const store = tx.objectStore('stateCache');
+          store.put(jsonStr, typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'SANGJI_COURSE_REG_MULTI_V6');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch {
+          resolve(false);
+        }
+      });
+    }
+    window.saveMultiStateToIDBCache = saveMultiStateToIDBCache;
+
+    async function loadMultiStateFromIDBCache() {
+      const db = await openAppIndexedDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('stateCache', 'readonly');
+          const store = tx.objectStore('stateCache');
+          const getReq = store.get(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'SANGJI_COURSE_REG_MULTI_V6');
+          getReq.onsuccess = () => resolve(getReq.result || null);
+          getReq.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+    window.loadMultiStateFromIDBCache = loadMultiStateFromIDBCache;
+
+    async function clearMultiStateIDBCache() {
+      const db = await openAppIndexedDB();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('stateCache', 'readwrite');
+          const store = tx.objectStore('stateCache');
+          store.delete(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'SANGJI_COURSE_REG_MULTI_V6');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch {
+          resolve(false);
+        }
+      });
+    }
+    window.clearMultiStateIDBCache = clearMultiStateIDBCache;
+
+    async function getSavedDirHandle() {
+      if (rememberedDirHandle) return rememberedDirHandle;
+      const db = await openAppIndexedDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('handles', 'readonly');
+          const store = tx.objectStore('handles');
+          const getReq = store.get('savedDirHandle');
+          getReq.onsuccess = () => {
+            rememberedDirHandle = getReq.result || null;
+            resolve(rememberedDirHandle);
+          };
+          getReq.onerror = () => resolve(null);
         } catch { resolve(null); }
       });
     }
 
     async function setSavedDirHandle(handle) {
       rememberedDirHandle = handle;
+      if (!handle) return false;
+      const db = await openAppIndexedDB();
+      if (!db) return false;
       return new Promise((resolve) => {
         try {
-          if (!window.indexedDB || !handle) return resolve(false);
-          const req = indexedDB.open('SangjiCourseRegHandleDB', 2);
-          req.onupgradeneeded = (e) => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains('handles')) {
-              db.createObjectStore('handles');
-            }
-          };
-          req.onsuccess = (e) => {
-            const db = e.target.result;
-            try {
-              const tx = db.transaction('handles', 'readwrite');
-              const store = tx.objectStore('handles');
-              store.put(handle, 'savedDirHandle');
-              tx.oncomplete = () => resolve(true);
-              tx.onerror = () => resolve(false);
-            } catch { resolve(false); }
-          };
-          req.onerror = () => resolve(false);
+          const tx = db.transaction('handles', 'readwrite');
+          const store = tx.objectStore('handles');
+          store.put(handle, 'savedDirHandle');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
         } catch { resolve(false); }
       });
     }
 
     async function clearSavedDirHandle() {
       rememberedDirHandle = null;
+      const db = await openAppIndexedDB();
+      if (!db) return false;
       return new Promise((resolve) => {
         try {
-          if (!window.indexedDB) return resolve(false);
-          const req = indexedDB.open('SangjiCourseRegHandleDB', 2);
-          req.onupgradeneeded = (e) => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains('handles')) {
-              db.createObjectStore('handles');
-            }
-          };
-          req.onsuccess = (e) => {
-            const db = e.target.result;
-            try {
-              const tx = db.transaction('handles', 'readwrite');
-              const store = tx.objectStore('handles');
-              store.delete('savedDirHandle');
-              store.delete('lastSaveHandle');
-              tx.oncomplete = () => resolve(true);
-              tx.onerror = () => resolve(false);
-            } catch { resolve(false); }
-          };
-          req.onerror = () => resolve(false);
+          const tx = db.transaction('handles', 'readwrite');
+          const store = tx.objectStore('handles');
+          store.delete('savedDirHandle');
+          store.delete('lastSaveHandle');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
         } catch { resolve(false); }
       });
     }

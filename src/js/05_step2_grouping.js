@@ -7141,13 +7141,24 @@ function createSangjiCourseSelectionForm() {
         }
 
         MultiState.lastUpdated = new Date().toISOString();
-        // 현재 브라우저의 로컬 캐시(localStorage)에만 저장 (외부 서버 전송 없음 -> 다른 컴퓨터 접속 시 데이터 없음)
+        // 현재 브라우저의 로컬 캐시(localStorage + 대용량 IndexedDB)에 저장 (외부 서버 전송 없음)
+        const serializedState = JSON.stringify(MultiState);
         try {
           if (typeof STORAGE_KEY !== 'undefined') {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(MultiState));
+            localStorage.setItem(STORAGE_KEY, serializedState);
           }
         } catch (lsErr) {
-          console.warn('localStorage save skipped:', lsErr);
+          console.warn('localStorage quota exceeded, using IndexedDB cache:', lsErr);
+          try {
+            if (typeof STORAGE_KEY !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+          } catch (eRm) {}
+        }
+        try {
+          if (typeof window.saveMultiStateToIDBCache === 'function') {
+            window.saveMultiStateToIDBCache(serializedState);
+          }
+        } catch (idbErr) {
+          console.warn('IndexedDB cache save skipped:', idbErr);
         }
         renderYearGradeNav();
         updateModalStats();
