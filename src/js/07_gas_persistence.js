@@ -471,8 +471,24 @@ function renderYearGradeNav() {
         if (yearContainer) {
           const acadData = (typeof getAcadData === 'function') ? getAcadData() : {};
           const esc = (v) => (typeof escapeHtml === 'function') ? escapeHtml(v) : String(v);
+
+          // 가장 최신 기준 날짜 판별 (날짜 내림차순, 동일 날짜면 목록 뒤쪽 우선)
+          let latestY = MultiState.yearsList[MultiState.yearsList.length - 1] || '';
+          let bestScore = -1;
+          MultiState.yearsList.forEach((y, idx) => {
+            const revInfo = parseDateRevisionInfo(y);
+            const digits = String(revInfo.cleanDate || y).replace(/[^0-9]/g, '');
+            const dateNum = digits.length >= 8 ? parseInt(digits.slice(0, 8), 10) : (digits.length > 0 ? parseInt(digits, 10) : 0);
+            const score = dateNum * 1000 + idx;
+            if (score >= bestScore) {
+              bestScore = score;
+              latestY = y;
+            }
+          });
+
           const optionsHtml = MultiState.yearsList.map(y => {
             const isActive = y === MultiState.activeYear;
+            const isLatest = y === latestY;
             const yData = acadData[y] || {};
             let totalStudents = 0;
             ['2학년', '3학년'].forEach(g => {
@@ -483,19 +499,22 @@ function renderYearGradeNav() {
             const revInfo = parseDateRevisionInfo(y);
             const displayTitle = revInfo.cleanDate || y;
             const tagPrefix = revInfo.tag ? `[${revInfo.tag}] ` : '';
-            return `<option value="${esc(y)}" ${isActive ? 'selected' : ''}>${esc(tagPrefix + displayTitle)} (${totalStudents}명)</option>`;
+            const latestTag = isLatest ? ' [최신]' : '';
+            return `<option value="${esc(y)}" ${isActive ? 'selected' : ''}>${esc(tagPrefix + displayTitle)} (${totalStudents}명)${latestTag}</option>`;
           }).join('');
 
           const activeY = MultiState.activeYear || MultiState.yearsList[MultiState.yearsList.length - 1] || '';
+          const isActiveLatest = activeY === latestY;
           const escapedActiveY = activeY.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
           yearContainer.innerHTML = `
             <div class="inline-flex items-center gap-1">
               <select id="academicYearSelect"
                       onchange="window.switchAcademicContext(this.value, MultiState.activeGrade)"
-                      class="h-[28px] px-2.5 py-0.5 text-xs font-bold rounded-lg bg-blue-50 text-blue-900 border border-blue-300 shadow-2xs outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer max-w-[220px]">
+                      class="h-[28px] px-2.5 py-0.5 text-xs font-bold rounded-lg bg-blue-50 text-blue-900 border border-blue-300 shadow-2xs outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer max-w-[240px]">
                 ${optionsHtml}
               </select>
+              ${isActiveLatest ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0 select-none">최신</span>' : ''}
               <button type="button"
                       onclick="window.handleEditAcademicYear('${escapedActiveY}', event)"
                       class="px-1.5 py-1 text-[11px] text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg border border-transparent hover:border-blue-200 transition cursor-pointer h-[28px]"
