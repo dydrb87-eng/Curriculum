@@ -1994,9 +1994,7 @@
 
       ws['!merges'] = [
         { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } },
-        { s: { r: 0, c: 9 }, e: { r: 0, c: 11 } },
-        { s: { r: 1, c: 9 }, e: { r: 1, c: 11 } }
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } }
       ];
 
       // R0 Title
@@ -2168,24 +2166,35 @@
         }
       }
 
-      // 우측 '학기별 미배정 과목' 표 스타일 적용 (J~L열)
+      // 우측 '학기별 미배정 과목' 표 스타일 적용 (J~L열, 병합 없이 centerContinuous로 텍스트 유실 방지)
+      const rightTitleText = '학기별 미배정 과목';
+      const rightSubText = `미배정 총 ${unassignedCount}건 (총 ${unassignedTotalHours}시수)`;
       for (let c = 9; c <= 11; c++) {
         const refT = XLSX.utils.encode_cell({ r: 0, c });
-        if (ws[refT]) {
-          ws[refT].s = {
+        ws[refT] = {
+          t: 's',
+          v: c === 9 ? rightTitleText : '',
+          s: {
             font: { name: fontKo, sz: 13, bold: true, color: { rgb: '92400E' } },
             fill: { fgColor: { rgb: 'FEF3C7' } },
-            alignment: { horizontal: 'center', vertical: 'center' },
-            border: borderThin
-          };
-        }
+            alignment: { horizontal: 'centerContinuous', vertical: 'center' },
+            border: {
+              top: borderThin.top,
+              bottom: borderThin.bottom,
+              left: c === 9 ? borderThin.left : undefined,
+              right: c === 11 ? borderThin.right : undefined
+            }
+          }
+        };
         const refS = XLSX.utils.encode_cell({ r: 1, c });
-        if (ws[refS]) {
-          ws[refS].s = {
+        ws[refS] = {
+          t: 's',
+          v: c === 9 ? rightSubText : '',
+          s: {
             font: { name: fontKo, sz: 9.5, italic: true, color: { rgb: '64748B' } },
-            alignment: { horizontal: 'right', vertical: 'center' }
-          };
-        }
+            alignment: { horizontal: c === 9 ? 'left' : 'right', vertical: 'center' }
+          }
+        };
       }
       const unassignedHeaderColors = ['B45309', '0284C7', '047857'];
       for (let i = 0; i < 3; i++) {
@@ -2560,24 +2569,35 @@
         };
       }
 
-      // 우측 '학기별 미배정 과목' 표 스타일 적용 (J~L열)
+      // 우측 '학기별 미배정 과목' 표 스타일 적용 (J~L열, 병합 없이 centerContinuous로 텍스트 유실 방지)
+      const rightTitleText = '학기별 미배정 과목';
+      const rightSubText = `미배정 총 ${unassignedCount}건 (총 ${unassignedTotalHours}시수)`;
       for (let c = 9; c <= 11; c++) {
         const refT = XLSX.utils.encode_cell({ r: 0, c });
-        if (ws[refT]) {
-          ws[refT].s = {
+        ws[refT] = {
+          t: 's',
+          v: c === 9 ? rightTitleText : '',
+          s: {
             font: { name: fontKo, sz: 13, bold: true, color: { rgb: '92400E' } },
             fill: { fgColor: { rgb: 'FEF3C7' } },
-            alignment: { horizontal: 'center', vertical: 'center' },
-            border: borderThin
-          };
-        }
+            alignment: { horizontal: 'centerContinuous', vertical: 'center' },
+            border: {
+              top: borderThin.top,
+              bottom: borderThin.bottom,
+              left: c === 9 ? borderThin.left : undefined,
+              right: c === 11 ? borderThin.right : undefined
+            }
+          }
+        };
         const refS = XLSX.utils.encode_cell({ r: 1, c });
-        if (ws[refS]) {
-          ws[refS].s = {
+        ws[refS] = {
+          t: 's',
+          v: c === 9 ? rightSubText : '',
+          s: {
             font: { name: fontKo, sz: 9.5, italic: true, color: { rgb: '64748B' } },
-            alignment: { horizontal: 'right', vertical: 'center' }
-          };
-        }
+            alignment: { horizontal: c === 9 ? 'left' : 'right', vertical: 'center' }
+          }
+        };
       }
       const unassignedHeaderColors = ['B45309', '0284C7', '047857'];
       for (let i = 0; i < 3; i++) {

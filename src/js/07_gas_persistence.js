@@ -514,7 +514,7 @@ function renderYearGradeNav() {
                       class="h-[28px] px-2.5 py-0.5 text-xs font-bold rounded-lg bg-blue-50 text-blue-900 border border-blue-300 shadow-2xs outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer max-w-[240px]">
                 ${optionsHtml}
               </select>
-              ${isActiveLatest ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0 select-none">최신</span>' : ''}
+              ${isActiveLatest ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white border border-rose-600 shadow-xs shrink-0 select-none">최신</span>' : ''}
               <button type="button"
                       onclick="window.handleEditAcademicYear('${escapedActiveY}', event)"
                       class="px-1.5 py-1 text-[11px] text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg border border-transparent hover:border-blue-200 transition cursor-pointer h-[28px]"
