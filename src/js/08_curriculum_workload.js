@@ -1939,12 +1939,12 @@
         while (aoa.length <= rIdx) aoa.push([]);
         while (aoa[rIdx].length < targetLen) aoa[rIdx].push('');
       };
-      // R0: 우측 타이틀
+      // R0: 우측 타이틀 (K1 셀: 너비 34로 단일 셀에 여유 있게 표시)
       ensureAoaRowWidth(0, 9);
-      aoa[0].push('학기별 미배정 과목', '', '');
-      // R1: 우측 부제목
+      aoa[0].push('', '학기별 미배정 과목', '');
+      // R1: 우측 부제목 (K2 셀)
       ensureAoaRowWidth(1, 9);
-      aoa[1].push(`미배정 총 ${unassignedCount}건 (총 ${unassignedTotalHours}시수)`, '', '');
+      aoa[1].push('', `미배정 총 ${unassignedCount}건 (총 ${unassignedTotalHours}시수)`, '');
       // R3: 우측 헤더
       ensureAoaRowWidth(3, 9);
       aoa[3].push('학년', '1학기', '2학기');
@@ -2166,37 +2166,24 @@
         }
       }
 
-      // 우측 '학기별 미배정 과목' 표 스타일 적용 (J1 셀에 텍스트 직접 입력, 모든 뷰어 호환)
-      const rightTitleText = '학기별 미배정 과목';
-      const rightSubText = `미배정 총 ${unassignedCount}건 (총 ${unassignedTotalHours}시수)`;
-      ws['J1'] = {
-        t: 's',
-        v: rightTitleText,
-        s: {
-          font: { name: fontKo, sz: 12, bold: true, color: { rgb: '92400E' } },
-          fill: { fgColor: { rgb: 'FEF3C7' } },
-          alignment: { horizontal: 'left', vertical: 'center', indent: 1 },
-          border: borderThin
-        }
-      };
-      ws['J2'] = {
-        t: 's',
-        v: rightSubText,
-        s: {
-          font: { name: fontKo, sz: 9.5, italic: true, color: { rgb: '64748B' } },
-          alignment: { horizontal: 'left', vertical: 'center', indent: 1 }
-        }
-      };
-      for (let c = 10; c <= 11; c++) {
+      // 우측 '학기별 미배정 과목' 표 스타일 적용 (aoa_to_sheet로 생성된 K1/K2 셀 스타일만 지정)
+      for (let c = 9; c <= 11; c++) {
         const refT = XLSX.utils.encode_cell({ r: 0, c });
-        ws[refT] = {
-          t: 's',
-          v: '',
-          s: {
+        if (ws[refT]) {
+          ws[refT].s = {
+            font: { name: fontKo, sz: 12, bold: true, color: { rgb: '92400E' } },
             fill: { fgColor: { rgb: 'FEF3C7' } },
+            alignment: { horizontal: 'center', vertical: 'center' },
             border: borderThin
-          }
-        };
+          };
+        }
+        const refS = XLSX.utils.encode_cell({ r: 1, c });
+        if (ws[refS]) {
+          ws[refS].s = {
+            font: { name: fontKo, sz: 9.5, italic: true, color: { rgb: '64748B' } },
+            alignment: { horizontal: 'center', vertical: 'center' }
+          };
+        }
       }
       const unassignedHeaderColors = ['B45309', '0284C7', '047857'];
       for (let i = 0; i < 3; i++) {
