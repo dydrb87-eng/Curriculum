@@ -192,11 +192,37 @@
     });
 
     document.getElementById('step1SubjectSortSelect')?.addEventListener('change', () => {
+      const missingBtnBadge1 = document.getElementById('step1MissingStudentCountBadge');
+      if (missingBtnBadge1) {
+        const missCnt = (AppState.crossCheckResult && Array.isArray(AppState.crossCheckResult.missingStudents))
+          ? AppState.crossCheckResult.missingStudents.length
+          : 0;
+        if (missCnt > 0) {
+          missingBtnBadge1.textContent = `미수행 ${missCnt}명`;
+          missingBtnBadge1.classList.remove('hidden');
+        } else {
+          missingBtnBadge1.classList.add('hidden');
+        }
+      }
+
       renderStep1TableOnly();
       renderSubjectSummaryTable();
     });
 
     document.getElementById('step1SubjectFilterSelect')?.addEventListener('change', () => {
+      const missingBtnBadge1 = document.getElementById('step1MissingStudentCountBadge');
+      if (missingBtnBadge1) {
+        const missCnt = (AppState.crossCheckResult && Array.isArray(AppState.crossCheckResult.missingStudents))
+          ? AppState.crossCheckResult.missingStudents.length
+          : 0;
+        if (missCnt > 0) {
+          missingBtnBadge1.textContent = `미수행 ${missCnt}명`;
+          missingBtnBadge1.classList.remove('hidden');
+        } else {
+          missingBtnBadge1.classList.add('hidden');
+        }
+      }
+
       renderStep1TableOnly();
       renderSubjectSummaryTable();
     });
@@ -257,6 +283,19 @@
       } else if (type === 'count') {
         sortSelect.value = (current === 'count_desc') ? 'count_asc' : 'count_desc';
       }
+      const missingBtnBadge1 = document.getElementById('step1MissingStudentCountBadge');
+      if (missingBtnBadge1) {
+        const missCnt = (AppState.crossCheckResult && Array.isArray(AppState.crossCheckResult.missingStudents))
+          ? AppState.crossCheckResult.missingStudents.length
+          : 0;
+        if (missCnt > 0) {
+          missingBtnBadge1.textContent = `미수행 ${missCnt}명`;
+          missingBtnBadge1.classList.remove('hidden');
+        } else {
+          missingBtnBadge1.classList.add('hidden');
+        }
+      }
+
       renderStep1TableOnly();
       renderSubjectSummaryTable();
     };
@@ -1101,6 +1140,19 @@
           optHtml += `<option value="${s.replace(/"/g, '&quot;')}" ${curVal === s ? 'selected' : ''}>[${s}] 선택 학생 (${c}명)</option>`;
         });
         subjFilterSel.innerHTML = optHtml;
+      }
+
+      const missingBtnBadge1 = document.getElementById('step1MissingStudentCountBadge');
+      if (missingBtnBadge1) {
+        const missCnt = (AppState.crossCheckResult && Array.isArray(AppState.crossCheckResult.missingStudents))
+          ? AppState.crossCheckResult.missingStudents.length
+          : 0;
+        if (missCnt > 0) {
+          missingBtnBadge1.textContent = `미수행 ${missCnt}명`;
+          missingBtnBadge1.classList.remove('hidden');
+        } else {
+          missingBtnBadge1.classList.add('hidden');
+        }
       }
 
       renderStep1TableOnly();
