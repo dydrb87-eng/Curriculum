@@ -30771,8 +30771,7 @@ function renderYearGradeNav() {
             const revInfo = parseDateRevisionInfo(y);
             const displayTitle = revInfo.cleanDate || y;
             const tagPrefix = revInfo.tag ? `[${revInfo.tag}] ` : '';
-            const latestTag = isLatest ? ' [최신]' : '';
-            return `<option value="${esc(y)}" ${isActive ? 'selected' : ''}>${esc(tagPrefix + displayTitle)} (${totalStudents}명)${latestTag}</option>`;
+            return `<option value="${esc(y)}" ${isActive ? 'selected' : ''}>${esc(tagPrefix + displayTitle)} (${totalStudents}명)</option>`;
           }).join('');
 
           const activeY = MultiState.activeYear || MultiState.yearsList[MultiState.yearsList.length - 1] || '';
