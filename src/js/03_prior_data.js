@@ -33,6 +33,7 @@
       let base = getBaseSubjectName(s);
       base = base
         .replace(/[\s\u3000\u00A0]/g, '')
+        .replace(/[\u00B7\u2027\u2022\u2219\u30FB\u318D]/g, '')
         .replace(SUBJECT_SPECIAL_CHARS_REGEX, '')
         .replace(/IV/gi, 'Ⅳ').replace(/III/gi, 'Ⅲ').replace(/II/gi, 'Ⅱ').replace(/I/gi, 'Ⅰ')
         .toLowerCase();
