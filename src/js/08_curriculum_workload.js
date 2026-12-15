@@ -1939,12 +1939,12 @@
         while (aoa.length <= rIdx) aoa.push([]);
         while (aoa[rIdx].length < targetLen) aoa[rIdx].push('');
       };
-      // R0: 우측 타이틀 (J1 셀에만 입력, K1/L1은 비워 자연스럽게 넘침 표시)
+      // R0: 우측 타이틀 (J1 셀에 입력, K1/L1은 배경/테두리용 빈 셀로 두어 saveExcelFile에서 순수 서식만 유지해 넘침 표시)
       ensureAoaRowWidth(0, 9);
-      aoa[0].push('학기별 미배정 과목');
-      // R1: 우측 부제목 (J2 셀에만 입력)
+      aoa[0].push('학기별 미배정 과목', '', '');
+      // R1: 우측 부제목 (J2 셀에 입력)
       ensureAoaRowWidth(1, 9);
-      aoa[1].push(`미배정 총 ${unassignedCount}건 (총 ${unassignedTotalHours}시수)`);
+      aoa[1].push(`미배정 총 ${unassignedCount}건 (총 ${unassignedTotalHours}시수)`, '', '');
       // R3: 우측 헤더
       ensureAoaRowWidth(3, 9);
       aoa[3].push('학년', '1학기', '2학기');
@@ -2166,15 +2166,22 @@
         }
       }
 
-      // 우측 '학기별 미배정 과목' 표 스타일 적용 (J1/J2 셀만 스타일 지정, K1/L1 비움)
-      const refJ1 = XLSX.utils.encode_cell({ r: 0, c: 9 });
-      if (ws[refJ1]) {
-        ws[refJ1].s = {
-          font: { name: fontKo, sz: 12, bold: true, color: { rgb: '92400E' } },
-          fill: { fgColor: { rgb: 'FEF3C7' } },
-          alignment: { horizontal: 'left', vertical: 'center' },
-          border: borderThin
-        };
+      // 우측 '학기별 미배정 과목' 표 스타일 적용 (J1/J2에 텍스트, K1/L1은 배경·테두리만)
+      for (let c = 9; c <= 11; c++) {
+        const refJ1 = XLSX.utils.encode_cell({ r: 0, c });
+        if (ws[refJ1]) {
+          ws[refJ1].s = {
+            font: { name: fontKo, sz: 12, bold: true, color: { rgb: '92400E' } },
+            fill: { fgColor: { rgb: 'FEF3C7' } },
+            alignment: { horizontal: 'centerContinuous', vertical: 'center' },
+            border: {
+              top: borderThin.top,
+              bottom: borderThin.bottom,
+              left: c === 9 ? borderThin.left : undefined,
+              right: c === 11 ? borderThin.right : undefined
+            }
+          };
+        }
       }
       const refJ2 = XLSX.utils.encode_cell({ r: 1, c: 9 });
       if (ws[refJ2]) {
