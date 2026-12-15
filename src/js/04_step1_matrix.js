@@ -2818,36 +2818,88 @@
           { hpt: 26 }
         ];
 
-        // Style Table 1 (Matrix)
-        ExcelStyler.setRange(ws, 0, 0, 0, totalCols - 1, ExcelStyler.titleStyle(true));
-        ExcelStyler.setRange(ws, 1, 0, 1, totalCols - 1, ExcelStyler.subtitleStyle(true));
+        // Style Table 1 (Matrix) — 2단계 학생별 시간표와 동일한 파스텔톤 및 5명 단위 음영/이중선 테두리
+        ExcelStyler.setRange(ws, 0, 0, 0, totalCols - 1, {
+          font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: '1E3A8A' } },
+          fill: { fgColor: { rgb: 'EEF2FF' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: {
+            top: { style: 'medium', color: { rgb: '93C5FD' } },
+            bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+            left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+            right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+          }
+        });
+        ExcelStyler.setRange(ws, 1, 0, 1, totalCols - 1, {
+          font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: '64748B' } },
+          fill: { fgColor: { rgb: 'F8FAFC' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: {
+            top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+            bottom: { style: 'medium', color: { rgb: '93C5FD' } },
+            left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+            right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+          }
+        });
 
         for (let c = 0; c < 4; c++) {
           const isRight = (c === 3);
-          ExcelStyler.setCell(ws, 3, c, ExcelStyler.headerStyle('1E40AF', isRight, c === 0));
+          ExcelStyler.setCell(ws, 3, c, {
+            font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '1E3A8A' } },
+            fill: { fgColor: { rgb: 'E0E7FF' } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: ExcelStyler.getBorder(isRight, c === 0, 'medium', 'medium')
+          });
         }
-        for (let c = 4; c < totalCols; c++) {
-          const isRight = (c === totalCols - 1);
-          ExcelStyler.setCell(ws, 3, c, ExcelStyler.headerStyle('2563EB', isRight, c === 4));
-        }
+        subjects.forEach((_, sIdx) => {
+          const c = 4 + sIdx;
+          const isRight = (sIdx === subjects.length - 1 && revisionColumns.length === 0);
+          ExcelStyler.setCell(ws, 3, c, {
+            font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '1E40AF' } },
+            fill: { fgColor: { rgb: 'DBEAFE' } },
+            alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+            border: ExcelStyler.getBorder(isRight, sIdx === 0, 'medium', 'medium')
+          });
+        });
+        revisionColumns.forEach((_, rcIdx) => {
+          const c = 4 + subjects.length + rcIdx;
+          const isRight = (rcIdx === revisionColumns.length - 1);
+          ExcelStyler.setCell(ws, 3, c, {
+            font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '1E293B' } },
+            fill: { fgColor: { rgb: 'E2E8F0' } },
+            alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+            border: ExcelStyler.getBorder(isRight, rcIdx === 0, 'medium', 'medium')
+          });
+        });
 
         AppState.students.forEach((st, idx) => {
           const r = 4 + idx;
-          const isEven = idx % 2 === 1;
+          const isShaded = Math.floor(idx / 5) % 2 === 1;
+          const isBlockEnd = (idx + 1) % 5 === 0 && (idx + 1) < AppState.students.length;
+          const bottomBorder = isBlockEnd ? 'double' : 'thin';
           rowHeights.push({ hpt: 22 });
           const selected = sem === 1 ? (st.sem1 || []) : (st.sem2 || []);
 
-          ExcelStyler.setCell(ws, r, 0, ExcelStyler.dataCenter(isEven, false, true));
-          ExcelStyler.setCell(ws, r, 1, ExcelStyler.dataCenter(isEven, false, false));
-          ExcelStyler.setCell(ws, r, 2, ExcelStyler.dataBold(isEven, false, false));
-          ExcelStyler.setCell(ws, r, 3, ExcelStyler.dataLeft(isEven, true, false)); // 진로 오른쪽 굵은 테두리
+          ExcelStyler.setCell(ws, r, 0, ExcelStyler.dataCenter(isShaded, false, true, 'thin', bottomBorder));
+          ExcelStyler.setCell(ws, r, 1, ExcelStyler.dataCenter(isShaded, false, false, 'thin', bottomBorder));
+          ExcelStyler.setCell(ws, r, 2, ExcelStyler.dataBold(isShaded, false, false, 'thin', bottomBorder));
+          ExcelStyler.setCell(ws, r, 3, ExcelStyler.dataLeft(isShaded, true, false, 'thin', bottomBorder)); // 진로 오른쪽 굵은 테두리
 
           subjects.forEach((s, sIdx) => {
             const c = 4 + sIdx;
             const normS = normalizeSubject(s);
             const isSel = selected.some(sub => normalizeSubject(sub) === normS);
             const isRight = (sIdx === subjects.length - 1 && revisionColumns.length === 0);
-            ExcelStyler.setCell(ws, r, c, isSel ? ExcelStyler.dataSelected(isEven, isRight, false) : ExcelStyler.dataCenter(isEven, isRight, false));
+            if (isSel) {
+              ExcelStyler.setCell(ws, r, c, {
+                font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '1D4ED8' } },
+                fill: { fgColor: { rgb: 'EFF6FF' } },
+                alignment: { horizontal: 'center', vertical: 'center' },
+                border: ExcelStyler.getBorder(isRight, false, 'thin', bottomBorder)
+              });
+            } else {
+              ExcelStyler.setCell(ws, r, c, ExcelStyler.dataCenter(isShaded, isRight, false, 'thin', bottomBorder));
+            }
           });
 
           revisionColumns.forEach((rc, rcIdx) => {
@@ -2860,10 +2912,10 @@
                 font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: '78350F' } },
                 fill: { fgColor: { rgb: 'FEF3C7' } },
                 alignment: { horizontal: 'left', vertical: 'center' },
-                border: ExcelStyler.getBorder(isRight, false)
+                border: ExcelStyler.getBorder(isRight, rcIdx === 0, 'thin', bottomBorder)
               });
             } else {
-              ExcelStyler.setCell(ws, r, c, ExcelStyler.dataCenter(isEven, isRight, false));
+              ExcelStyler.setCell(ws, r, c, ExcelStyler.dataCenter(isShaded, isRight, rcIdx === 0, 'thin', bottomBorder));
             }
           });
         });
@@ -2893,12 +2945,22 @@
         rowHeights.push({ hpt: 10 });
         rowHeights.push({ hpt: 10 });
 
-        // Style Table 2 (Subject Summary)
+        // Style Table 2 (Subject Summary) — 파스텔톤 적용
         rowHeights.push({ hpt: 28 }); // t2Start
         rowHeights.push({ hpt: 26 }); // t2Start + 1
-        ExcelStyler.setRange(ws, t2Start, 0, t2Start, 5, ExcelStyler.subHeaderStyle(true, true));
+        ExcelStyler.setRange(ws, t2Start, 0, t2Start, 5, {
+          font: { name: ExcelStyler.fontFamily, sz: 11, bold: true, color: { rgb: '1E3A8A' } },
+          fill: { fgColor: { rgb: 'EEF2FF' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: ExcelStyler.getBorder(true, true, 'medium', 'thin')
+        });
         for (let c = 0; c < 6; c++) {
-          ExcelStyler.setCell(ws, t2Start + 1, c, ExcelStyler.headerStyle(ExcelStyler.colors.navyMid, c === 5, c === 0));
+          ExcelStyler.setCell(ws, t2Start + 1, c, {
+            font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '1E3A8A' } },
+            fill: { fgColor: { rgb: 'E0E7FF' } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: ExcelStyler.getBorder(c === 5, c === 0, 'medium', 'medium')
+          });
         }
 
         subjects.forEach((subj, idx) => {
