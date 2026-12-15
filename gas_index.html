@@ -12487,10 +12487,13 @@
       const activeYear = MultiState?.activeAcademicYear || '2027학년도';
       const numGrade = parseInt(activeGrade.replace(/[^0-9]/g, '') || '2', 10);
 
-      // 1. 과목명 치환 맵 (oldName -> newName) 구성
+      // 1. 과목명 치환 맵 (oldName -> newName) 및 제외(IGNORE) 대상 구성
       const renameMap = {};
+      const ignoredSystemIds = new Set();
+      const ignoredStep1Keys = new Set();
       let updatedCount = 0;
       let newAddedCount = 0;
+      let removedCount = 0;
 
       items.forEach(it => {
         if (it.status === 'DIFF' && it.selectedStandard === 'NEIS' && it.systemItem && it.neisItem) {
@@ -12499,6 +12502,12 @@
           if (oldName !== newName) {
             renameMap[oldName] = newName;
           }
+        } else if (it.status === 'SYSTEM_ONLY' && it.selectedStandard === 'IGNORE' && it.systemItem) {
+          if (it.systemItem.id) ignoredSystemIds.add(it.systemItem.id);
+          const normSubj = (typeof window.normalizeSubject === 'function')
+            ? window.normalizeSubject(it.systemItem.subject)
+            : String(it.systemItem.subject || '').replace(/\s+/g, '').toLowerCase();
+          if (normSubj) ignoredStep1Keys.add(`${it.semester}::${normSubj}`);
         }
       });
 
@@ -12506,6 +12515,11 @@
       if (!MultiState.curriculumByAcademicYear) MultiState.curriculumByAcademicYear = {};
       if (!Array.isArray(MultiState.curriculumByAcademicYear[activeYear])) {
         MultiState.curriculumByAcademicYear[activeYear] = [];
+      }
+      if (ignoredSystemIds.size > 0) {
+        const beforeLen = MultiState.curriculumByAcademicYear[activeYear].length;
+        MultiState.curriculumByAcademicYear[activeYear] = MultiState.curriculumByAcademicYear[activeYear].filter(c => !c || !ignoredSystemIds.has(c.id));
+        removedCount = beforeLen - MultiState.curriculumByAcademicYear[activeYear].length;
       }
       const curricList = MultiState.curriculumByAcademicYear[activeYear];
 
@@ -12585,8 +12599,13 @@
         const sem = sIdx + 1;
         let subjects = Array.isArray(AppState[semKey]) ? [...AppState[semKey]] : [];
 
-        // 치환 적용
-        subjects = subjects.map(s => renameMap[s] || s);
+        // 치환 적용 및 제외(IGNORE) 대상 제거
+        subjects = subjects.map(s => renameMap[s] || s).filter(s => {
+          const normS = (typeof window.normalizeSubject === 'function')
+            ? window.normalizeSubject(s)
+            : String(s || '').replace(/\s+/g, '').toLowerCase();
+          return !ignoredStep1Keys.has(`${sem}::${normS}`);
+        });
 
         // 신규 선택과목 중 해당 학기 과목 추가
         items.forEach(it => {
@@ -12667,8 +12686,11 @@
       const newSummary = newAddedCount > 0
         ? `\n- 신규 과목 편성: ${newAddedCount}건`
         : '';
+      const removedSummary = removedCount > 0
+        ? `\n- 시스템 전용 과목 제외: ${removedCount}건`
+        : '';
 
-      alert(`✅ [${activeGrade}] 나이스 교육과정 기준 일치화가 완료되었습니다!${renameSummary}${newSummary}\n(기존 배정 교사, 분반, 학생 선택 내역이 100% 보존되었습니다.)`);
+      alert(`✅ [${activeGrade}] 나이스 교육과정 기준 일치화가 완료되었습니다!${renameSummary}${newSummary}${removedSummary}\n(기존 배정 교사, 분반, 학생 선택 내역이 100% 보존되었습니다.)`);
     };
 
     // ==========================================
