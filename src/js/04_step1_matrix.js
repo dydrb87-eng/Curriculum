@@ -1,4 +1,4 @@
-    // 3. STEP 1: MATRIX VIEW LOGIC
+﻿    // 3. STEP 1: MATRIX VIEW LOGIC
     // ==========================================
 
     navTab1?.addEventListener('click', () => switchStepView(1));
@@ -282,6 +282,8 @@
         sortSelect.value = (current === 'name_asc') ? 'name_desc' : 'name_asc';
       } else if (type === 'count') {
         sortSelect.value = (current === 'count_desc') ? 'count_asc' : 'count_desc';
+      } else if (type === 'group') {
+        sortSelect.value = (current === 'group_asc') ? 'group_desc' : 'group_asc';
       }
       const missingBtnBadge1 = document.getElementById('step1MissingStudentCountBadge');
       if (missingBtnBadge1) {
@@ -1590,6 +1592,9 @@
       } else {
         // 폐강 확정 -> 2단계 플랜에서 해당 과목만 그룹에서 안전 제거 (다른 과목의 배치는 100% 보존!)
         AppState.closedSubjects[sem].push(subjectName);
+        if (AppState.openedConfirmedSubjects?.[sem]) {
+          AppState.openedConfirmedSubjects[sem] = AppState.openedConfirmedSubjects[sem].filter(s => normalizeSubject(s) !== normTarget);
+        }
         if (AppState.neisReopenedSubjects?.[sem]) {
           AppState.neisReopenedSubjects[sem] = AppState.neisReopenedSubjects[sem].filter(s => normalizeSubject(s) !== normTarget);
         }
@@ -1617,6 +1622,66 @@
         runOptimization();
       }
 
+      renderStep2Results();
+      renderSavedPlansList();
+      saveAllState();
+    };
+
+    // Toggle Subject Opened Confirmed (개설 확정 / 해제 - 기준 인원 초과 시 기본 체크, 이하 시 수동 확정 가능)
+    window.toggleSubjectOpened = function(subjectName, count, threshold) {
+      const sem = AppState.currentSemester;
+      if (!AppState.openedConfirmedSubjects) AppState.openedConfirmedSubjects = { 1: [], 2: [] };
+      if (!AppState.openedConfirmedSubjects[sem]) AppState.openedConfirmedSubjects[sem] = [];
+      if (!AppState.openedUnconfirmedSubjects) AppState.openedUnconfirmedSubjects = { 1: [], 2: [] };
+      if (!AppState.openedUnconfirmedSubjects[sem]) AppState.openedUnconfirmedSubjects[sem] = [];
+      if (!AppState.closedSubjects) AppState.closedSubjects = { 1: [], 2: [] };
+      if (!AppState.closedSubjects[sem]) AppState.closedSubjects[sem] = [];
+
+      const normTarget = normalizeSubject(subjectName);
+      const isClosed = AppState.closedSubjects[sem].some(s => normalizeSubject(s) === normTarget);
+      const isCurrentlyOpened = !isClosed && (
+        (count > threshold && !AppState.openedUnconfirmedSubjects[sem].some(s => normalizeSubject(s) === normTarget)) ||
+        (count <= threshold && AppState.openedConfirmedSubjects[sem].some(s => normalizeSubject(s) === normTarget))
+      );
+
+      let plan = AppState.currentPlans?.[sem] || (AppState.currentSemester === sem ? AppState.currentPlan : null);
+
+      if (isCurrentlyOpened) {
+        // 개설 확정 해제
+        AppState.openedConfirmedSubjects[sem] = AppState.openedConfirmedSubjects[sem].filter(s => normalizeSubject(s) !== normTarget);
+        if (count > threshold && !AppState.openedUnconfirmedSubjects[sem].some(s => normalizeSubject(s) === normTarget)) {
+          AppState.openedUnconfirmedSubjects[sem].push(subjectName);
+        }
+      } else {
+        // 개설 확정 체크 -> 폐강 확정 상태였다면 자동 해제 후 2단계 1그룹 복귀
+        AppState.openedUnconfirmedSubjects[sem] = AppState.openedUnconfirmedSubjects[sem].filter(s => normalizeSubject(s) !== normTarget);
+        if (count <= threshold && !AppState.openedConfirmedSubjects[sem].some(s => normalizeSubject(s) === normTarget)) {
+          AppState.openedConfirmedSubjects[sem].push(subjectName);
+        }
+        if (isClosed) {
+          AppState.closedSubjects[sem] = AppState.closedSubjects[sem].filter(s => normalizeSubject(s) !== normTarget);
+          if (!AppState.neisReopenedSubjects) AppState.neisReopenedSubjects = { 1: [], 2: [] };
+          if (!AppState.neisReopenedSubjects[sem]) AppState.neisReopenedSubjects[sem] = [];
+          if (!AppState.neisReopenedSubjects[sem].some(s => normalizeSubject(s) === normTarget)) {
+            AppState.neisReopenedSubjects[sem].push(subjectName);
+          }
+          if (plan && plan.groups && plan.groups.length > 0) {
+            const exists = plan.groups.some(g => g.some(s => normalizeSubject(s.replace(/-[A-Z]$/, '')) === normTarget));
+            if (!exists) {
+              if (!plan.groups[0]) plan.groups[0] = [];
+              plan.groups[0].push(subjectName);
+              if (typeof analyzeGroupConflicts === 'function') {
+                const analysis = analyzeGroupConflicts(plan);
+                plan.conflictCount = analysis.conflictStudentCount;
+                plan.conflicts = analysis.conflictDetails;
+              }
+            }
+          }
+        }
+      }
+
+      renderSubjectSummaryTable();
+      initStep2Controls();
       renderStep2Results();
       renderSavedPlansList();
       saveAllState();
@@ -1917,6 +1982,29 @@
       renderSubjectSummaryTable();
     };
 
+    function getSubjectGroupMap(sem) {
+      const plan = AppState.currentPlans?.[sem] || (AppState.currentSemester === sem ? AppState.currentPlan : null);
+      const map = {};
+      if (!plan || !Array.isArray(plan.groups)) return map;
+      plan.groups.forEach((grp, gIdx) => {
+        if (!Array.isArray(grp)) return;
+        const groupNum = gIdx + 1;
+        grp.forEach(rawSubj => {
+          const baseName = String(rawSubj || '').replace(/-[A-Z]$/, '').trim();
+          const norm = normalizeSubject(baseName);
+          if (!norm) return;
+          if (!map[norm]) map[norm] = { nums: new Set(), minGroup: groupNum, label: '' };
+          map[norm].nums.add(groupNum);
+          if (groupNum < map[norm].minGroup) map[norm].minGroup = groupNum;
+        });
+      });
+      Object.keys(map).forEach(norm => {
+        const sortedNums = Array.from(map[norm].nums).sort((a, b) => a - b);
+        map[norm].label = sortedNums.map(n => `${n}그룹`).join(', ');
+      });
+      return map;
+    }
+
     function renderSubjectSummaryTable() {
       const sem = AppState.currentSemester;
       const baseSubjects = sem === 1 ? (AppState.sem1Subjects || []) : (AppState.sem2Subjects || []);
@@ -1990,6 +2078,9 @@
       });
 
       const closedNorms = new Set(closedList.map(s => normalizeSubject(s)));
+      const openedConfirmedNorms = new Set((AppState.openedConfirmedSubjects?.[sem] || []).map(s => normalizeSubject(s)));
+      const openedUnconfirmedNorms = new Set((AppState.openedUnconfirmedSubjects?.[sem] || []).map(s => normalizeSubject(s)));
+      const groupMap = getSubjectGroupMap(sem);
       const sortMode = document.getElementById('step1SubjectSortSelect')?.value || 'default';
 
       // 정렬 헬퍼 (선택된 정렬 기준 적용)
@@ -2004,6 +2095,17 @@
         } else if (sortMode === 'count_asc') {
           const diff = (counts[a] || 0) - (counts[b] || 0);
           return diff !== 0 ? diff : a.localeCompare(b, 'ko');
+        } else if (sortMode === 'group_asc') {
+          const ga = groupMap[normalizeSubject(a)]?.minGroup ?? 9999;
+          const gb = groupMap[normalizeSubject(b)]?.minGroup ?? 9999;
+          return ga !== gb ? ga - gb : a.localeCompare(b, 'ko');
+        } else if (sortMode === 'group_desc') {
+          const ga = groupMap[normalizeSubject(a)]?.minGroup ?? 9999;
+          const gb = groupMap[normalizeSubject(b)]?.minGroup ?? 9999;
+          if (ga === 9999 && gb === 9999) return a.localeCompare(b, 'ko');
+          if (ga === 9999) return 1;
+          if (gb === 9999) return -1;
+          return ga !== gb ? gb - ga : a.localeCompare(b, 'ko');
         }
         return allSubjects.indexOf(a) - allSubjects.indexOf(b);
       };
@@ -2026,14 +2128,22 @@
       let totalCount = 0;
       let underCount = 0;
       let closedCount = 0;
+      let openedConfirmedCount = 0;
 
       allSubjects.forEach(subj => {
         const c = counts[subj] || 0;
+        const norm = normalizeSubject(subj);
         totalCount += c;
-        if (closedNorms.has(normalizeSubject(subj))) closedCount++;
-        else if (c <= threshold) underCount++;
+        if (closedNorms.has(norm)) {
+          closedCount++;
+        } else {
+          const isOpenConf = (c > threshold && !openedUnconfirmedNorms.has(norm)) || (c <= threshold && openedConfirmedNorms.has(norm));
+          if (isOpenConf) openedConfirmedCount++;
+          else if (c <= threshold) underCount++;
+        }
       });
 
+      const groupSortIcon = sortMode === 'group_asc' ? '▲ (1→)' : (sortMode === 'group_desc' ? '▼ (역순)' : '↕️');
       const nameSortIcon = sortMode === 'name_asc' ? '▲ (ㄱ→ㅎ)' : (sortMode === 'name_desc' ? '▼ (ㅎ→ㄱ)' : '↕️');
       const countSortIcon = sortMode === 'count_desc' ? '▼ (많은순)' : (sortMode === 'count_asc' ? '▲ (적은순)' : '↕️');
 
@@ -2043,15 +2153,19 @@
         const isClosed = closedNorms.has(normSubj);
         const isNeisUnopened = neisUnopenedNorms.has(normSubj);
         const isUnder = count <= threshold;
+        const isOpenedConfirmed = !isClosed && ((count > threshold && !openedUnconfirmedNorms.has(normSubj)) || (count <= threshold && openedConfirmedNorms.has(normSubj)));
+        const groupInfo = isClosed ? null : groupMap[normSubj];
         const memoStr = memoMap[subj] || '';
         const isNewlyAdded = subj.includes('(신설)') || memoStr.includes('과목 신설') || memoStr.includes('신설');
 
         return {
           index: idx + 1,
           name: subj,
+          groupLabel: groupInfo ? groupInfo.label : '-',
           count: count,
           isUnder: isUnder,
           isClosed: isClosed,
+          isOpenedConfirmed: isOpenedConfirmed,
           isNeisUnopened: isNeisUnopened,
           isNewlyAdded: isNewlyAdded,
           memo: memoStr,
@@ -2063,6 +2177,12 @@
       let html = `<thead>
         <tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300 sticky top-0 z-10 text-xs">
           <th class="p-2.5 text-center border-r border-slate-300 w-12 bg-slate-100">연번</th>
+          <th class="p-2.5 text-center border-r border-slate-300 w-24 bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors group" onclick="window.cycleStep1SubjectSort('group')" title="클릭하여 그룹 기준 오름차순/내림차순 정렬">
+            <div class="flex items-center justify-center gap-1">
+              <span>그룹</span>
+              <span class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200 group-hover:bg-indigo-100">${groupSortIcon}</span>
+            </div>
+          </th>
           <th class="p-2.5 text-left border-r border-slate-300 w-48 bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors group" onclick="window.cycleStep1SubjectSort('name')" title="클릭하여 과목명 오름차순/내림차순 정렬">
             <div class="flex items-center justify-between">
               <span>과목명</span>
@@ -2077,20 +2197,21 @@
           </th>
           <th class="p-2.5 text-center border-r border-slate-300 w-28 bg-slate-100">개설 상태</th>
           <th class="p-2.5 text-center border-r border-slate-300 w-24 bg-slate-100">폐강 확정</th>
+          <th class="p-2.5 text-center border-r border-slate-300 w-24 bg-slate-100">개설 확정</th>
           <th class="p-2.5 text-left w-64 bg-slate-100">폐강 보류 및 비고 메모</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-200 text-xs text-slate-700">`;
 
       if (subjectData.length === 0) {
-        html += `<tr><td colspan="6" class="p-8 text-center text-slate-400 font-medium">선택된 필터 조건에 해당하는 과목이 없습니다.</td></tr>`;
+        html += `<tr><td colspan="8" class="p-8 text-center text-slate-400 font-medium">선택된 필터 조건에 해당하는 과목이 없습니다.</td></tr>`;
       } else {
         let closedSectionRendered = false;
         subjectData.forEach((item, idx) => {
           if (subjectSummaryFilterMode === 'all' && item.isClosed && !closedSectionRendered) {
             closedSectionRendered = true;
             html += `<tr class="bg-rose-100/90 border-y-2 border-rose-300">
-              <td colspan="6" class="px-3 py-1.5 text-[11px] font-black text-rose-900 tracking-wide">
+              <td colspan="8" class="px-3 py-1.5 text-[11px] font-black text-rose-900 tracking-wide">
                 ⛔ 폐강 확정 과목 목록 (${closedSubjectsList.length}개 · 하단 모아보기)
               </td>
             </tr>`;
@@ -2101,10 +2222,15 @@
             rowStyle = 'style="background-color: #fee2e2;"';
           } else if (item.isNewlyAdded) {
             rowStyle = 'style="background-color: #f0fdfa;"';
-          } else if (item.isUnder) {
+          } else if (item.isUnder && !item.isOpenedConfirmed) {
             rowStyle = 'style="background-color: #fef2f2;"';
           }
           
+          // Group badge
+          const groupBadge = item.groupLabel && item.groupLabel !== '-'
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(item.groupLabel)}</span>`
+            : `<span class="text-slate-400 font-medium">-</span>`;
+
           // Count badge
           const countBadge = item.isUnder
             ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">${item.count}명</span>`
@@ -2116,18 +2242,26 @@
             statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black bg-rose-700 text-white shadow-xs">[폐강 확정]</span>`;
           } else if (item.isNewlyAdded) {
             statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-300 shadow-3xs">신설 개설</span>`;
+          } else if (item.isOpenedConfirmed) {
+            statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">개설 확정</span>`;
           } else if (item.isUnder) {
             statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300 animate-pulse">[폐강 예정]</span>`;
           } else {
             statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">개설</span>`;
           }
 
-          // Closed Checkbox
+          // Closed Checkbox & Opened Confirmed Checkbox
           const safeItemName = String(item.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
           const closedCheckboxHtml = `
             <label class="inline-flex items-center justify-center cursor-pointer p-1 rounded-md transition-colors ${item.isClosed ? 'bg-rose-200/90 border border-rose-400 text-rose-950 font-extrabold shadow-2xs' : 'hover:bg-slate-100 border border-slate-200'}" title="${item.isClosed ? '폐강 확정 해제 (2단계 포함)' : '폐강 확정 (2단계 그룹핑 제외)'}">
               <input type="checkbox" onchange="window.toggleSubjectClosed('${safeItemName}')" ${item.isClosed ? 'checked' : ''} class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 cursor-pointer">
               <span class="ml-1.5 text-xs ${item.isClosed ? 'font-black text-rose-900' : 'text-slate-600 font-medium'}">${item.isClosed ? '확정' : '체크'}</span>
+            </label>
+          `;
+          const openedCheckboxHtml = `
+            <label class="inline-flex items-center justify-center cursor-pointer p-1 rounded-md transition-colors ${item.isOpenedConfirmed ? 'bg-emerald-100 border border-emerald-400 text-emerald-900 font-extrabold shadow-2xs' : 'hover:bg-slate-100 border border-slate-200'}" title="${item.isOpenedConfirmed ? '개설 확정 해제' : '개설 확정 체크 (폐강 확정 해제 포함)'}">
+              <input type="checkbox" onchange="window.toggleSubjectOpened('${safeItemName}', ${item.count}, ${threshold})" ${item.isOpenedConfirmed ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+              <span class="ml-1.5 text-xs ${item.isOpenedConfirmed ? 'font-black text-emerald-800' : 'text-slate-600 font-medium'}">${item.isOpenedConfirmed ? '확정' : '체크'}</span>
             </label>
           `;
 
@@ -2162,10 +2296,12 @@
 
           html += `<tr class="${rowBg} hover:bg-blue-50/40 transition-colors" ${rowStyle}>
             <td class="p-2.5 text-center font-medium border-r border-slate-200 text-slate-500">${item.index}</td>
+            <td class="p-2.5 text-center border-r border-slate-200">${groupBadge}</td>
             <td class="p-2.5 font-bold border-r border-slate-200 text-sm">${nameDisplay}</td>
             <td class="p-2.5 text-center border-r border-slate-200 font-bold">${countBadge}</td>
             <td class="p-2.5 text-center border-r border-slate-200 font-semibold">${statusBadge}</td>
             <td class="p-2.5 text-center border-r border-slate-200">${closedCheckboxHtml}</td>
+            <td class="p-2.5 text-center border-r border-slate-200">${openedCheckboxHtml}</td>
             <td class="p-2 text-left">${memoHtml}</td>
           </tr>`;
         });
@@ -2174,13 +2310,14 @@
       html += `</tbody>
       <tfoot>
         <tr class="bg-slate-100 font-black text-slate-900 border-t-2 border-slate-300 text-xs">
-          <td colspan="2" class="p-2.5 text-center border-r border-slate-300 font-bold">
+          <td colspan="3" class="p-2.5 text-center border-r border-slate-300 font-bold">
             과목 수 (표시: ${displayedSubjects.length}개 / 전체: ${allSubjects.length}개)
           </td>
           <td class="p-2.5 text-center border-r border-slate-300 text-blue-700 font-bold">총 ${totalCount}건</td>
           <td class="p-2.5 text-center border-r border-slate-300 text-slate-700 font-bold">[예정] ${underCount}개</td>
           <td class="p-2.5 text-center border-r border-slate-300 text-rose-700 font-bold">[폐강 확정] ${closedCount}개</td>
-          <td class="p-2.5 text-left text-slate-500 font-medium pl-3">기준 ${threshold}명 이하 | 확정 시 2단계 자동 제외</td>
+          <td class="p-2.5 text-center border-r border-slate-300 text-emerald-700 font-bold">[개설 확정] ${openedConfirmedCount}개</td>
+          <td class="p-2.5 text-left text-slate-500 font-medium pl-3">기준 ${threshold}명 이하 | 폐강 확정 시 2단계 제외</td>
         </tr>
       </tfoot>`;
 
@@ -2203,443 +2340,246 @@
         const threshold = AppState.step1Threshold;
         const wb = XLSX.utils.book_new();
 
-      const rows = [];
-      const rowHeights = [];
-      const merges = [];
+        const rows = [];
+        const rowHeights = [];
+        const merges = [];
 
-      // ================= 1학기 테이블 =================
-      const sem1Subjs = AppState.sem1Subjects || [];
-      const closed1List = AppState.closedSubjects?.[1] || [];
-      const memo1Map = AppState.subjectMemos?.[1] || {};
-      const r1Start = rows.length; // 0
-      const acadYearStr = MultiState.activeAcademicYear || '2027학년도';
-      rows.push([`${acadYearStr} ${AppState.detectedGrade} [1학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
-      rows.push([`기준 인원: ${threshold}명 이하 | 전체 과목 수: ${sem1Subjs.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
-      rows.push([]);
-      rows.push(['연번', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '폐강 보류 및 비고 메모']);
+        const acadYearStr = MultiState.activeAcademicYear || '2027학년도';
+        const activeGradeStr = MultiState?.activeGrade || AppState.detectedGrade || '2학년';
+        const numGrade = parseInt(String(activeGradeStr).replace(/[^0-9]/g, '') || '2', 10);
+        const neisMap = MultiState?.neisCurriculumsByAcademicYear?.[acadYearStr] || {};
+        const neisData = AppState?.neisCurriculum || neisMap[activeGradeStr];
 
-      merges.push({ s: { r: r1Start, c: 0 }, e: { r: r1Start, c: 5 } });
-      merges.push({ s: { r: r1Start + 1, c: 0 }, e: { r: r1Start + 1, c: 5 } });
-      rowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
+        const buildSemData = (semNum, baseSubjs) => {
+          const closedList = AppState.closedSubjects?.[semNum] || [];
+          const closedNorms = new Set(closedList.map(c => normalizeSubject(c)));
+          const openedConfirmedNorms = new Set((AppState.openedConfirmedSubjects?.[semNum] || []).map(c => normalizeSubject(c)));
+          const openedUnconfirmedNorms = new Set((AppState.openedUnconfirmedSubjects?.[semNum] || []).map(c => normalizeSubject(c)));
+          const reopenedNorms = new Set((AppState.neisReopenedSubjects?.[semNum] || []).map(c => normalizeSubject(c)));
+          const memoMap = AppState.subjectMemos?.[semNum] || {};
+          const groupMap = getSubjectGroupMap(semNum);
 
-      let under1 = 0;
-      let closed1 = 0;
-      let total1 = 0;
-      const fullSem1Subjs = [...sem1Subjs];
+          const baseNormSet = new Set(baseSubjs.map(s => normalizeSubject(s)));
+          const extraNeis = [];
+          if (neisData && Array.isArray(neisData.subjects)) {
+            const seen = new Set();
+            neisData.subjects.forEach(nSubj => {
+              if (!nSubj || !nSubj.subject) return;
+              if (Number(nSubj.grade) !== numGrade || Number(nSubj.semester) !== semNum || nSubj.type !== '학생선택') return;
+              const norm = normalizeSubject(nSubj.subject);
+              if (!norm || baseNormSet.has(norm) || seen.has(norm)) return;
+              seen.add(norm);
+              extraNeis.push(nSubj.subject);
+              if (!reopenedNorms.has(norm)) closedNorms.add(norm);
+            });
+          }
+          const combined = [...baseSubjs, ...extraNeis];
+          const items = combined.map(s => {
+            const normS = normalizeSubject(s);
+            let count = 0;
+            AppState.students.forEach(st => {
+              const arr = semNum === 1 ? (st.sem1 || []) : (st.sem2 || []);
+              if (arr.some(sub => normalizeSubject(sub) === normS)) count++;
+            });
+            const isClosed = closedNorms.has(normS);
+            const isUnder = count <= threshold;
+            const isOpenedConfirmed = !isClosed && ((count > threshold && !openedUnconfirmedNorms.has(normS)) || (count <= threshold && openedConfirmedNorms.has(normS)));
+            const groupLabel = (!isClosed && groupMap[normS]?.label) ? groupMap[normS].label : '-';
+            return {
+              name: s,
+              groupLabel,
+              count,
+              isUnder,
+              isClosed,
+              isOpenedConfirmed,
+              memo: memoMap[s] || ''
+            };
+          });
+          return [
+            ...items.filter(it => !it.isClosed),
+            ...items.filter(it => it.isClosed)
+          ];
+        };
 
-      fullSem1Subjs.forEach((s, idx) => {
-        const normS = normalizeSubject(s);
-        let count = 0;
-        AppState.students.forEach(st => {
-          if ((st.sem1 || []).some(sub => normalizeSubject(sub) === normS)) count++;
+        // ================= 1학기 테이블 =================
+        const sem1Items = buildSemData(1, AppState.sem1Subjects || []);
+        const r1Start = rows.length;
+        rows.push([`${acadYearStr} ${activeGradeStr} [1학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
+        rows.push([`기준 인원: ${threshold}명 이하 | 전체 과목 수: ${sem1Items.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
+        rows.push([]);
+        rows.push(['연번', '그룹', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '폐강 보류 및 비고 메모']);
+
+        merges.push({ s: { r: r1Start, c: 0 }, e: { r: r1Start, c: 7 } });
+        merges.push({ s: { r: r1Start + 1, c: 0 }, e: { r: r1Start + 1, c: 7 } });
+        rowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
+
+        let under1 = 0, closed1 = 0, opened1 = 0, total1 = 0;
+        sem1Items.forEach((it, idx) => {
+          total1 += it.count;
+          if (it.isClosed) closed1++;
+          else if (it.isOpenedConfirmed) opened1++;
+          else if (it.isUnder) under1++;
+          const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isUnder ? '[폐강 예정]' : '개설'));
+          rows.push([idx + 1, it.groupLabel, it.name, `${it.count}명`, status, it.isClosed ? '확정 (제외)' : '', it.isOpenedConfirmed ? '확정' : '', it.memo]);
+          rowHeights.push({ hpt: 20 });
         });
-        total1 += count;
-        const isUnder = count <= threshold;
-        if (isUnder) under1++;
-        const isClosed = closed1List.some(c => normalizeSubject(c) === normS);
-        if (isClosed) closed1++;
 
-        const status = isClosed ? '[폐강 확정]' : (isUnder ? '[폐강 예정]' : '개설');
-        const closedText = isClosed ? '확정 (제외)' : '';
-        const memoText = memo1Map[s] || '';
-        rows.push([idx + 1, s, `${count}명`, status, closedText, memoText]);
-        rowHeights.push({ hpt: 20 });
-      });
+        const r1Sum = rows.length;
+        rows.push(['합계', '-', `전체 ${sem1Items.length}개 과목`, `총 ${total1}건`, `[예정] ${under1}개`, `[폐강] ${closed1}개`, `[개설] ${opened1}개`, '']);
+        rowHeights.push({ hpt: 24 });
 
-      const r1Sum = rows.length;
-      rows.push(['합계', `전체 ${sem1Subjs.length}개 과목`, `총 ${total1}건`, `[예정] ${under1}개`, `[확정] ${closed1}개`, '']);
-      rowHeights.push({ hpt: 24 });
+        // 중간 구분 스페이서 행 (2행)
+        rows.push([]);
+        rows.push([]);
+        rowHeights.push({ hpt: 14 }, { hpt: 14 });
 
-      // 중간 구분 스페이서 행 (2행)
-      rows.push([]);
-      rows.push([]);
-      rowHeights.push({ hpt: 14 }, { hpt: 14 });
+        // ================= 2학기 테이블 =================
+        const sem2Items = buildSemData(2, AppState.sem2Subjects || []);
+        const r2Start = rows.length;
+        rows.push([`${acadYearStr} ${activeGradeStr} [2학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
+        rows.push([`기준 인원: ${threshold}명 이하 | 전체 과목 수: ${sem2Items.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
+        rows.push([]);
+        rows.push(['연번', '그룹', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '폐강 보류 및 비고 메모']);
 
-      // ================= 2학기 테이블 =================
-      const sem2Subjs = AppState.sem2Subjects || [];
-      const closed2List = AppState.closedSubjects?.[2] || [];
-      const memo2Map = AppState.subjectMemos?.[2] || {};
-      const r2Start = rows.length;
-      rows.push([`${acadYearStr} ${AppState.detectedGrade} [2학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
-      rows.push([`기준 인원: ${threshold}명 이하 | 전체 과목 수: ${sem2Subjs.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
-      rows.push([]);
-      rows.push(['연번', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '폐강 보류 및 비고 메모']);
+        merges.push({ s: { r: r2Start, c: 0 }, e: { r: r2Start, c: 7 } });
+        merges.push({ s: { r: r2Start + 1, c: 0 }, e: { r: r2Start + 1, c: 7 } });
+        rowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
 
-      merges.push({ s: { r: r2Start, c: 0 }, e: { r: r2Start, c: 5 } });
-      merges.push({ s: { r: r2Start + 1, c: 0 }, e: { r: r2Start + 1, c: 5 } });
-      rowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
-
-      let under2 = 0;
-      let closed2 = 0;
-      let total2 = 0;
-      const fullSem2Subjs = [...sem2Subjs];
-
-      fullSem2Subjs.forEach((s, idx) => {
-        const normS = normalizeSubject(s);
-        let count = 0;
-        AppState.students.forEach(st => {
-          if ((st.sem2 || []).some(sub => normalizeSubject(sub) === normS)) count++;
+        let under2 = 0, closed2 = 0, opened2 = 0, total2 = 0;
+        sem2Items.forEach((it, idx) => {
+          total2 += it.count;
+          if (it.isClosed) closed2++;
+          else if (it.isOpenedConfirmed) opened2++;
+          else if (it.isUnder) under2++;
+          const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isUnder ? '[폐강 예정]' : '개설'));
+          rows.push([idx + 1, it.groupLabel, it.name, `${it.count}명`, status, it.isClosed ? '확정 (제외)' : '', it.isOpenedConfirmed ? '확정' : '', it.memo]);
+          rowHeights.push({ hpt: 20 });
         });
-        total2 += count;
-        const isUnder = count <= threshold;
-        if (isUnder) under2++;
-        const isClosed = closed2List.some(c => normalizeSubject(c) === normS);
-        if (isClosed) closed2++;
 
-        const status = isClosed ? '[폐강 확정]' : (isUnder ? '[폐강 예정]' : '개설');
-        const closedText = isClosed ? '확정 (제외)' : '';
-        const memoText = memo2Map[s] || '';
-        rows.push([idx + 1, s, `${count}명`, status, closedText, memoText]);
-        rowHeights.push({ hpt: 20 });
-      });
+        const r2Sum = rows.length;
+        rows.push(['합계', '-', `전체 ${sem2Items.length}개 과목`, `총 ${total2}건`, `[예정] ${under2}개`, `[폐강] ${closed2}개`, `[개설] ${opened2}개`, '']);
+        rowHeights.push({ hpt: 24 });
 
-      const r2Sum = rows.length;
-      rows.push(['합계', `전체 ${sem2Subjs.length}개 과목`, `총 ${total2}건`, `[예정] ${under2}개`, `[확정] ${closed2}개`, '']);
-      rowHeights.push({ hpt: 24 });
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!merges'] = merges;
+        ws['!cols'] = [
+          { wch: 7 },
+          { wch: 12 },
+          { wch: 26 },
+          { wch: 15 },
+          { wch: 14 },
+          { wch: 14 },
+          { wch: 12 },
+          { wch: 30 }
+        ];
+        ws['!rows'] = rowHeights;
 
-      const ws = XLSX.utils.aoa_to_sheet(rows);
-      ws['!merges'] = merges;
-      ws['!cols'] = [
-        { wch: 8 },
-        { wch: 26 },
-        { wch: 16 },
-        { wch: 16 },
-        { wch: 16 },
-        { wch: 32 }
-      ];
-      ws['!rows'] = rowHeights;
-
-      // ==========================================
-      // 파스텔 톤 엑셀 스타일링 테마 적용
-      // ==========================================
-      const pastelSem1 = {
-        titleBg: 'EEF2FF',      // 부드러운 파스텔 라벤더/인디고
-        titleText: '1E3A8A',    // 단정한 짙은 네이비 텍스트
-        subBg: 'F8FAFC',        // 부드러운 슬레이트
-        subText: '64748B',      // 슬레이트 그레이
-        headerBg: 'E0E7FF',     // 파스텔 소프트 블루/인디고 헤더
-        headerText: '1E3A8A',   // 짙은 네이비 볼드
-        headerBorder: 'A5B4FC', // 파스텔 구분 테두리
-        sumBg: 'EEF2FF',        // 합계 파스텔 인디고 배경
-        sumText: '1E3A8A'       // 합계 네이비 텍스트
-      };
-
-      const pastelSem2 = {
-        titleBg: 'ECFDF5',      // 부드러운 파스텔 민트/에메랄드
-        titleText: '065F46',    // 단정한 짙은 그린/틸 텍스트
-        subBg: 'F8FAFC',        // 부드러운 슬레이트
-        subText: '64748B',      // 슬레이트 그레이
-        headerBg: 'CCFBF1',     // 파스텔 소프트 민트 헤더
-        headerText: '0F766E',   // 짙은 청록 볼드
-        headerBorder: '5EEAD4', // 파스텔 민트 구분 테두리
-        sumBg: 'ECFDF5',        // 합계 파스텔 민트 배경
-        sumText: '065F46'       // 합계 틸 텍스트
-      };
-
-      const pastelCommon = {
-        rowEven: 'F8FAFC',      // 은은한 슬레이트 화이트
-        rowOdd: 'FFFFFF',       // 순백색
-        borderSoft: 'CBD5E1',   // 부드러운 소프트 그리드 테두리
-        closedBg: 'FEE2E2',     // 파스텔 로즈 (폐강 확정)
-        closedText: 'DC2626',   // 부드러운 레드
-        underBg: 'FEF3C7',      // 파스텔 웜 앰버 (폐강 예정)
-        underText: 'B45309',    // 차분한 앰버 브라운
-        openBg: 'F0FDF4',       // 파스텔 라이트 그린 (개설 상태)
-        openText: '15803D'      // 차분한 그린
-      };
-
-      const softBorder = {
-        top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-        bottom: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-        left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-        right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
-      };
-
-      // 1학기 타이틀 & 부제목 (파스텔 톤)
-      ExcelStyler.setRange(ws, r1Start, 0, r1Start, 5, {
-        font: { name: ExcelStyler.fontFamily, sz: 13, bold: true, color: { rgb: pastelSem1.titleText } },
-        fill: { fgColor: { rgb: pastelSem1.titleBg } },
-        alignment: { horizontal: 'center', vertical: 'center' },
-        border: {
-          top: { style: 'medium', color: { rgb: '93C5FD' } },
+        const pastelSem1 = {
+          titleBg: 'EEF2FF', titleText: '1E3A8A', subBg: 'F8FAFC', subText: '64748B',
+          headerBg: 'E0E7FF', headerText: '1E3A8A', headerBorder: 'A5B4FC', sumBg: 'EEF2FF', sumText: '1E3A8A'
+        };
+        const pastelSem2 = {
+          titleBg: 'ECFDF5', titleText: '065F46', subBg: 'F8FAFC', subText: '64748B',
+          headerBg: 'CCFBF1', headerText: '0F766E', headerBorder: '5EEAD4', sumBg: 'ECFDF5', sumText: '065F46'
+        };
+        const pastelCommon = {
+          rowEven: 'F8FAFC', rowOdd: 'FFFFFF', borderSoft: 'CBD5E1',
+          closedBg: 'FEE2E2', closedText: 'DC2626', underBg: 'FEF3C7', underText: 'B45309', openBg: 'F0FDF4', openText: '15803D'
+        };
+        const softBorder = {
+          top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
           bottom: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
           left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
           right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
-        }
-      });
-      ExcelStyler.setRange(ws, r1Start + 1, 0, r1Start + 1, 5, {
-        font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: pastelSem1.subText } },
-        fill: { fgColor: { rgb: pastelSem1.subBg } },
-        alignment: { horizontal: 'center', vertical: 'center' },
-        border: {
-          top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-          bottom: { style: 'medium', color: { rgb: '93C5FD' } },
-          left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-          right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
-        }
-      });
+        };
 
-      // 1학기 헤더 행 (파스텔 소프트 인디고)
-      for (let c = 0; c < 6; c++) {
-        ExcelStyler.setCell(ws, r1Start + 3, c, {
-          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: pastelSem1.headerText } },
-          fill: { fgColor: { rgb: pastelSem1.headerBg } },
-          alignment: { horizontal: 'center', vertical: 'center' },
-          border: {
-            top: { style: 'medium', color: { rgb: pastelSem1.headerBorder } },
-            bottom: { style: 'medium', color: { rgb: pastelSem1.headerBorder } },
-            left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-            right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
+        const styleSection = (startRow, sumRow, items, theme, topLineColor) => {
+          ExcelStyler.setRange(ws, startRow, 0, startRow, 7, {
+            font: { name: ExcelStyler.fontFamily, sz: 13, bold: true, color: { rgb: theme.titleText } },
+            fill: { fgColor: { rgb: theme.titleBg } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: {
+              top: { style: 'medium', color: { rgb: topLineColor } },
+              bottom: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+              left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+              right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
+            }
+          });
+          ExcelStyler.setRange(ws, startRow + 1, 0, startRow + 1, 7, {
+            font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: theme.subText } },
+            fill: { fgColor: { rgb: theme.subBg } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: {
+              top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+              bottom: { style: 'medium', color: { rgb: topLineColor } },
+              left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+              right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
+            }
+          });
+          for (let c = 0; c < 8; c++) {
+            ExcelStyler.setCell(ws, startRow + 3, c, {
+              font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: theme.headerText } },
+              fill: { fgColor: { rgb: theme.headerBg } },
+              alignment: { horizontal: 'center', vertical: 'center' },
+              border: {
+                top: { style: 'medium', color: { rgb: theme.headerBorder } },
+                bottom: { style: 'medium', color: { rgb: theme.headerBorder } },
+                left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+                right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
+              }
+            });
           }
-        });
-      }
+          items.forEach((it, idx) => {
+            const r = startRow + 4 + idx;
+            const isEven = idx % 2 === 1;
+            const rowBg = it.isClosed ? pastelCommon.closedBg : (it.isUnder && !it.isOpenedConfirmed ? pastelCommon.underBg : (isEven ? pastelCommon.rowEven : pastelCommon.rowOdd));
+            const textColor = it.isClosed ? pastelCommon.closedText : (it.isUnder && !it.isOpenedConfirmed ? pastelCommon.underText : ExcelStyler.colors.slateText);
+            const statusBg = it.isClosed ? pastelCommon.closedBg : (it.isOpenedConfirmed ? pastelCommon.openBg : (it.isUnder ? pastelCommon.underBg : pastelCommon.openBg));
+            const statusColor = it.isClosed ? pastelCommon.closedText : (it.isOpenedConfirmed ? pastelCommon.openText : (it.isUnder ? pastelCommon.underText : pastelCommon.openText));
 
-      // 1학기 데이터 행
-      fullSem1Subjs.forEach((s, idx) => {
-        const r = r1Start + 4 + idx;
-        const isEven = idx % 2 === 1;
-        let count = 0;
-        const normS = normalizeSubject(s);
-        AppState.students.forEach(st => {
-          if ((st.sem1 || []).some(sub => normalizeSubject(sub) === normS)) count++;
-        });
-        if (!sem1Subjs.includes(s) && prev1InfoMap[s]) count = prev1InfoMap[s].count || 0;
-        const isUnder = count <= threshold;
-        const isClosed = closed1List.includes(s) || prev1ClosedSet.has(s);
-
-        const rowBg = isClosed ? pastelCommon.closedBg : (isUnder ? pastelCommon.underBg : (isEven ? pastelCommon.rowEven : pastelCommon.rowOdd));
-        const textColor = isClosed ? pastelCommon.closedText : (isUnder ? pastelCommon.underText : ExcelStyler.colors.slateText);
-
-        // 연번 (중앙)
-        ExcelStyler.setCell(ws, r, 0, {
-          font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: textColor } },
-          fill: { fgColor: { rgb: rowBg } },
-          alignment: { horizontal: 'center', vertical: 'center' },
-          border: softBorder
-        });
-
-        // 과목명 (좌측, 볼드)
-        ExcelStyler.setCell(ws, r, 1, {
-          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } },
-          fill: { fgColor: { rgb: rowBg } },
-          alignment: { horizontal: 'left', vertical: 'center' },
-          border: softBorder
-        });
-
-        // 수강 신청 인원 (중앙, 볼드)
-        ExcelStyler.setCell(ws, r, 2, {
-          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } },
-          fill: { fgColor: { rgb: rowBg } },
-          alignment: { horizontal: 'center', vertical: 'center' },
-          border: softBorder
-        });
-
-        // 개설 상태 (중앙, 상태별 파스텔 뱃지 색감)
-        const statusBg = isClosed ? pastelCommon.closedBg : (isUnder ? pastelCommon.underBg : pastelCommon.openBg);
-        const statusColor = isClosed ? pastelCommon.closedText : (isUnder ? pastelCommon.underText : pastelCommon.openText);
-        ExcelStyler.setCell(ws, r, 3, {
-          font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: statusColor } },
-          fill: { fgColor: { rgb: statusBg } },
-          alignment: { horizontal: 'center', vertical: 'center' },
-          border: softBorder
-        });
-
-        // 폐강 확정 (중앙)
-        ExcelStyler.setCell(ws, r, 4, {
-          font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: isClosed, color: { rgb: isClosed ? pastelCommon.closedText : textColor } },
-          fill: { fgColor: { rgb: isClosed ? pastelCommon.closedBg : rowBg } },
-          alignment: { horizontal: 'center', vertical: 'center' },
-          border: softBorder
-        });
-
-        // 폐강 보류 및 비고 메모 (좌측)
-        ExcelStyler.setCell(ws, r, 5, {
-          font: { name: ExcelStyler.fontFamily, sz: 9, color: { rgb: ExcelStyler.colors.slateMuted } },
-          fill: { fgColor: { rgb: rowBg } },
-          alignment: { horizontal: 'left', vertical: 'center', wrapText: true },
-          border: softBorder
-        });
-      });
-
-      // 1학기 합계 행 (파스텔 소프트 인디고 요약)
-      for (let c = 0; c < 6; c++) {
-        ExcelStyler.setCell(ws, r1Sum, c, {
-          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: pastelSem1.sumText } },
-          fill: { fgColor: { rgb: pastelSem1.sumBg } },
-          alignment: { horizontal: c === 1 || c === 5 ? 'left' : 'center', vertical: 'center' },
-          border: {
-            top: { style: 'thin', color: { rgb: pastelSem1.headerBorder } },
-            bottom: { style: 'double', color: { rgb: pastelSem1.headerBorder } },
-            left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-            right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
+            ExcelStyler.setCell(ws, r, 0, { font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+            ExcelStyler.setCell(ws, r, 1, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.groupLabel !== '-', color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+            ExcelStyler.setCell(ws, r, 2, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'left', vertical: 'center' }, border: softBorder });
+            ExcelStyler.setCell(ws, r, 3, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+            ExcelStyler.setCell(ws, r, 4, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: statusColor } }, fill: { fgColor: { rgb: statusBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+            ExcelStyler.setCell(ws, r, 5, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isClosed, color: { rgb: it.isClosed ? pastelCommon.closedText : textColor } }, fill: { fgColor: { rgb: it.isClosed ? pastelCommon.closedBg : rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+            ExcelStyler.setCell(ws, r, 6, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isOpenedConfirmed, color: { rgb: it.isOpenedConfirmed ? pastelCommon.openText : textColor } }, fill: { fgColor: { rgb: it.isOpenedConfirmed ? pastelCommon.openBg : rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+            ExcelStyler.setCell(ws, r, 7, { font: { name: ExcelStyler.fontFamily, sz: 9, color: { rgb: ExcelStyler.colors.slateMuted } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'left', vertical: 'center', wrapText: true }, border: softBorder });
+          });
+          for (let c = 0; c < 8; c++) {
+            ExcelStyler.setCell(ws, sumRow, c, {
+              font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: theme.sumText } },
+              fill: { fgColor: { rgb: theme.sumBg } },
+              alignment: { horizontal: c === 2 || c === 7 ? 'left' : 'center', vertical: 'center' },
+              border: {
+                top: { style: 'thin', color: { rgb: theme.headerBorder } },
+                bottom: { style: 'double', color: { rgb: theme.headerBorder } },
+                left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+                right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
+              }
+            });
           }
-        });
-      }
+        };
 
-      // 2학기 타이틀 & 부제목 (파스텔 소프트 민트 톤)
-      ExcelStyler.setRange(ws, r2Start, 0, r2Start, 5, {
-        font: { name: ExcelStyler.fontFamily, sz: 13, bold: true, color: { rgb: pastelSem2.titleText } },
-        fill: { fgColor: { rgb: pastelSem2.titleBg } },
-        alignment: { horizontal: 'center', vertical: 'center' },
-        border: {
-          top: { style: 'medium', color: { rgb: '6EE7B7' } },
-          bottom: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-          left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-          right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
-        }
-      });
-      ExcelStyler.setRange(ws, r2Start + 1, 0, r2Start + 1, 5, {
-        font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: pastelSem2.subText } },
-        fill: { fgColor: { rgb: pastelSem2.subBg } },
-        alignment: { horizontal: 'center', vertical: 'center' },
-        border: {
-          top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-          bottom: { style: 'medium', color: { rgb: '6EE7B7' } },
-          left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-          right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
-        }
-      });
+        styleSection(r1Start, r1Sum, sem1Items, pastelSem1, '93C5FD');
+        styleSection(r2Start, r2Sum, sem2Items, pastelSem2, '6EE7B7');
 
-      // 2학기 헤더 행 (파스텔 소프트 민트)
-      for (let c = 0; c < 6; c++) {
-        ExcelStyler.setCell(ws, r2Start + 3, c, {
-          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: pastelSem2.headerText } },
-          fill: { fgColor: { rgb: pastelSem2.headerBg } },
-          alignment: { horizontal: 'center', vertical: 'center' },
-          border: {
-            top: { style: 'medium', color: { rgb: pastelSem2.headerBorder } },
-            bottom: { style: 'medium', color: { rgb: pastelSem2.headerBorder } },
-            left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-            right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
-          }
-        });
-      }
+        ws['!pageSetup'] = { paperSize: 9, orientation: 'portrait', fitToWidth: 1, fitToHeight: 1, fitToPage: true };
+        ws['!sheetPr'] = { pageSetUpPr: { fitToPage: true } };
+        ws['!printOptions'] = { horizontalCentered: true };
+        ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
 
-      // 2학기 데이터 행
-      fullSem2Subjs.forEach((s, idx) => {
-        const r = r2Start + 4 + idx;
-        const isEven = idx % 2 === 1;
-        let count = 0;
-        const normS = normalizeSubject(s);
-        AppState.students.forEach(st => {
-          if ((st.sem2 || []).some(sub => normalizeSubject(sub) === normS)) count++;
-        });
-        if (!sem2Subjs.includes(s) && prev2InfoMap[s]) count = prev2InfoMap[s].count || 0;
-        const isUnder = count <= threshold;
-        const isClosed = closed2List.includes(s) || prev2ClosedSet.has(s);
-
-        const rowBg = isClosed ? pastelCommon.closedBg : (isUnder ? pastelCommon.underBg : (isEven ? pastelCommon.rowEven : pastelCommon.rowOdd));
-        const textColor = isClosed ? pastelCommon.closedText : (isUnder ? pastelCommon.underText : ExcelStyler.colors.slateText);
-
-        // 연번 (중앙)
-        ExcelStyler.setCell(ws, r, 0, {
-          font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: textColor } },
-          fill: { fgColor: { rgb: rowBg } },
-          alignment: { horizontal: 'center', vertical: 'center' },
-          border: softBorder
+        wb.Workbook = wb.Workbook || {};
+        wb.Workbook.Names = wb.Workbook.Names || [];
+        wb.Workbook.Names.push({
+          Name: '_xlnm.Print_Area',
+          Ref: `'과목별_개설_폐강현황'!$A$1:$H$${rows.length}`,
+          Sheet: 0
         });
 
-        // 과목명 (좌측, 볼드)
-        ExcelStyler.setCell(ws, r, 1, {
-          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } },
-          fill: { fgColor: { rgb: rowBg } },
-          alignment: { horizontal: 'left', vertical: 'center' },
-          border: softBorder
-        });
-
-        // 수강 신청 인원 (중앙, 볼드)
-        ExcelStyler.setCell(ws, r, 2, {
-          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } },
-          fill: { fgColor: { rgb: rowBg } },
-          alignment: { horizontal: 'center', vertical: 'center' },
-          border: softBorder
-        });
-
-        // 개설 상태 (중앙, 상태별 파스텔 뱃지 색감)
-        const statusBg = isClosed ? pastelCommon.closedBg : (isUnder ? pastelCommon.underBg : pastelCommon.openBg);
-        const statusColor = isClosed ? pastelCommon.closedText : (isUnder ? pastelCommon.underText : pastelCommon.openText);
-        ExcelStyler.setCell(ws, r, 3, {
-          font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: statusColor } },
-          fill: { fgColor: { rgb: statusBg } },
-          alignment: { horizontal: 'center', vertical: 'center' },
-          border: softBorder
-        });
-
-        // 폐강 확정 (중앙)
-        ExcelStyler.setCell(ws, r, 4, {
-          font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: isClosed, color: { rgb: isClosed ? pastelCommon.closedText : textColor } },
-          fill: { fgColor: { rgb: isClosed ? pastelCommon.closedBg : rowBg } },
-          alignment: { horizontal: 'center', vertical: 'center' },
-          border: softBorder
-        });
-
-        // 폐강 보류 및 비고 메모 (좌측)
-        ExcelStyler.setCell(ws, r, 5, {
-          font: { name: ExcelStyler.fontFamily, sz: 9, color: { rgb: ExcelStyler.colors.slateMuted } },
-          fill: { fgColor: { rgb: rowBg } },
-          alignment: { horizontal: 'left', vertical: 'center', wrapText: true },
-          border: softBorder
-        });
-      });
-
-      // 2학기 합계 행 (파스텔 소프트 민트 요약)
-      for (let c = 0; c < 6; c++) {
-        ExcelStyler.setCell(ws, r2Sum, c, {
-          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: pastelSem2.sumText } },
-          fill: { fgColor: { rgb: pastelSem2.sumBg } },
-          alignment: { horizontal: c === 1 || c === 5 ? 'left' : 'center', vertical: 'center' },
-          border: {
-            top: { style: 'thin', color: { rgb: pastelSem2.headerBorder } },
-            bottom: { style: 'double', color: { rgb: pastelSem2.headerBorder } },
-            left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-            right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
-          }
-        });
-      }
-
-      // ================= 페이지 인쇄 및 영역 설정 (한 페이지 인쇄 최적화) =================
-      ws['!pageSetup'] = {
-        paperSize: 9,            // A4 규격
-        orientation: 'portrait', // 세로 방향
-        fitToWidth: 1,           // 너비 1페이지 맞춤
-        fitToHeight: 1,          // 높이 1페이지 맞춤
-        fitToPage: true          // 1페이지 인쇄 활성화
-      };
-
-      ws['!sheetPr'] = {
-        pageSetUpPr: {
-          fitToPage: true
-        }
-      };
-
-      ws['!printOptions'] = {
-        horizontalCentered: true
-      };
-
-      // 좁은 여백 설정 (A4 1페이지에 안정적으로 수용되도록 여백 조정)
-      ws['!margins'] = {
-        left: 0.4,
-        right: 0.4,
-        top: 0.5,
-        bottom: 0.5,
-        header: 0.2,
-        footer: 0.2
-      };
-
-      // 인쇄 영역 설정 (A1부터 마지막 합계행 F열까지, 총 6개 열)
-      wb.Workbook = wb.Workbook || {};
-      wb.Workbook.Names = wb.Workbook.Names || [];
-      wb.Workbook.Names.push({
-        Name: '_xlnm.Print_Area',
-        Ref: `'과목별_개설_폐강현황'!$A$1:$F$${rows.length}`,
-        Sheet: 0
-      });
-
-      XLSX.utils.book_append_sheet(wb, ws, `과목별_개설_폐강현황`);
-
-      // 다운로드 날짜 기입 (_YYMMDD 포맷, 예: _260101)
-      const fileName = buildExportFileName(`${AppState.detectedGrade} 과목별 개설 폐강현황표`, "xlsx");
-      window.saveExcelFile(wb, fileName);
+        XLSX.utils.book_append_sheet(wb, ws, `과목별_개설_폐강현황`);
+        const fileName = buildExportFileName(`${activeGradeStr} 과목별 개설 폐강현황표`, "xlsx");
+        window.saveExcelFile(wb, fileName);
     } catch (err) {
       console.error('exportSubjectSummaryExcel error:', err);
       alert('과목별 개설·폐강 현황표 엑셀 다운로드 중 오류가 발생했습니다: ' + err.message);
