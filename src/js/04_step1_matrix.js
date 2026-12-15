@@ -2715,7 +2715,7 @@
           normMap[normalizeSubject(s)] = s;
         });
         AppState.students.forEach(st => {
-          (sem === 1 ? st.sem1 : st.sem2).forEach(s => {
+          (sem === 1 ? (st.sem1 || []) : (st.sem2 || [])).forEach(s => {
             const canonical = normMap[normalizeSubject(s)] || s;
             if (counts[canonical] !== undefined) counts[canonical]++;
           });
@@ -2743,7 +2743,7 @@
 
         // Student Rows
         AppState.students.forEach(st => {
-          const selected = sem === 1 ? st.sem1 : st.sem2;
+          const selected = sem === 1 ? (st.sem1 || []) : (st.sem2 || []);
           const row = [st.classNum, st.studentNum, st.name, st.career];
           subjects.forEach(s => {
             const normS = normalizeSubject(s);
@@ -2782,7 +2782,8 @@
 
         subjects.forEach((subj, idx) => {
           let count = counts[subj] || 0;
-          const isClosed = closedList.includes(subj);
+          const normSubj = normalizeSubject(subj);
+          const isClosed = closedList.some(c => normalizeSubject(c) === normSubj);
           const memo = memoMap[subj] || '';
           const status = isClosed ? '[폐강 확정]' : (count <= threshold ? '[폐강 예정]' : '개설');
           const closedText = isClosed ? '확정 (제외)' : '';
@@ -2834,7 +2835,7 @@
           const r = 4 + idx;
           const isEven = idx % 2 === 1;
           rowHeights.push({ hpt: 22 });
-          const selected = sem === 1 ? st.sem1 : st.sem2;
+          const selected = sem === 1 ? (st.sem1 || []) : (st.sem2 || []);
 
           ExcelStyler.setCell(ws, r, 0, ExcelStyler.dataCenter(isEven, false, true));
           ExcelStyler.setCell(ws, r, 1, ExcelStyler.dataCenter(isEven, false, false));
@@ -2859,7 +2860,7 @@
                 font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: '78350F' } },
                 fill: { fgColor: { rgb: 'FEF3C7' } },
                 alignment: { horizontal: 'left', vertical: 'center' },
-                border: ExcelStyler.dataBorder(isRight, false)
+                border: ExcelStyler.getBorder(isRight, false)
               });
             } else {
               ExcelStyler.setCell(ws, r, c, ExcelStyler.dataCenter(isEven, isRight, false));
@@ -2906,7 +2907,8 @@
           rowHeights.push({ hpt: 22 });
           const count = counts[subj] || 0;
           const isUnder = count <= threshold;
-          const isClosed = closedList.includes(subj);
+          const normSubj = normalizeSubject(subj);
+          const isClosed = closedList.some(c => normalizeSubject(c) === normSubj);
 
           ExcelStyler.setCell(ws, r, 0, ExcelStyler.dataCenter(isEven, false, true));
           ExcelStyler.setCell(ws, r, 1, isClosed ? ExcelStyler.dataWarning(false, false) : ExcelStyler.dataBold(isEven, false, false));
