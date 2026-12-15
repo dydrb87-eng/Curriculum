@@ -10571,6 +10571,7 @@
       });
       Object.keys(map).forEach(norm => {
         const sortedNums = Array.from(map[norm].nums).sort((a, b) => a - b);
+        map[norm].sortedNums = sortedNums;
         map[norm].label = sortedNums.map(n => `${n}그룹`).join(', ');
       });
       return map;
@@ -10733,6 +10734,7 @@
           index: idx + 1,
           name: subj,
           groupLabel: groupInfo ? groupInfo.label : '-',
+          groupNums: groupInfo ? groupInfo.sortedNums : [],
           count: count,
           isUnder: isUnder,
           isClosed: isClosed,
@@ -10797,9 +10799,21 @@
             rowStyle = 'style="background-color: #fef2f2;"';
           }
           
-          // Group badge
-          const groupBadge = item.groupLabel && item.groupLabel !== '-'
-            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(item.groupLabel)}</span>`
+          // Group badge (2단계 groupThemes와 동일한 그룹별 색상 동기화)
+          const step2GroupBadgeThemes = [
+            'bg-blue-100 text-blue-900 border-blue-300',
+            'bg-emerald-100 text-emerald-900 border-emerald-300',
+            'bg-purple-100 text-purple-900 border-purple-300',
+            'bg-amber-100 text-amber-900 border-amber-300',
+            'bg-sky-100 text-sky-900 border-sky-300',
+            'bg-rose-100 text-rose-900 border-rose-300',
+            'bg-teal-100 text-teal-900 border-teal-300'
+          ];
+          const groupBadge = (item.groupNums && item.groupNums.length > 0)
+            ? `<div class="inline-flex flex-wrap items-center justify-center gap-1">${item.groupNums.map(n => {
+                const cls = step2GroupBadgeThemes[(n - 1) % step2GroupBadgeThemes.length];
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${cls}">${n}그룹</span>`;
+              }).join('')}</div>`
             : `<span class="text-slate-400 font-medium">-</span>`;
 
           // Count badge
