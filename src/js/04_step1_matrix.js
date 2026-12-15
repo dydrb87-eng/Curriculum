@@ -2603,6 +2603,15 @@
               }
             });
           }
+          const step2GroupExcelThemes = [
+            { bg: 'DBEAFE', text: '1E3A8A' }, // 1: blue-100 / blue-900
+            { bg: 'D1FAE5', text: '064E3B' }, // 2: emerald-100 / emerald-900
+            { bg: 'F3E8FF', text: '581C87' }, // 3: purple-100 / purple-900
+            { bg: 'FEF3C7', text: '78350F' }, // 4: amber-100 / amber-900
+            { bg: 'E0F2FE', text: '0C4A6E' }, // 5: sky-100 / sky-900
+            { bg: 'FFE4E6', text: '881337' }, // 6: rose-100 / rose-900
+            { bg: 'CCFBF1', text: '134E4A' }  // 7: teal-100 / teal-900
+          ];
           items.forEach((it, idx) => {
             const r = 4 + idx;
             const isEven = idx % 2 === 1;
@@ -2610,9 +2619,14 @@
             const textColor = it.isClosed ? pastelCommon.closedText : (it.isUnder && !it.isOpenedConfirmed ? pastelCommon.underText : ExcelStyler.colors.slateText);
             const statusBg = it.isClosed ? pastelCommon.closedBg : (it.isOpenedConfirmed ? pastelCommon.openBg : (it.isUnder ? pastelCommon.underBg : pastelCommon.openBg));
             const statusColor = it.isClosed ? pastelCommon.closedText : (it.isOpenedConfirmed ? pastelCommon.openText : (it.isUnder ? pastelCommon.underText : pastelCommon.openText));
+            const grpTheme = (!it.isClosed && it.minGroup >= 1 && it.minGroup !== 9999)
+              ? step2GroupExcelThemes[(it.minGroup - 1) % step2GroupExcelThemes.length]
+              : null;
+            const grpBg = grpTheme ? grpTheme.bg : rowBg;
+            const grpText = grpTheme ? grpTheme.text : textColor;
 
             ExcelStyler.setCell(ws, r, 0, { font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
-            ExcelStyler.setCell(ws, r, 1, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.groupLabel !== '-', color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+            ExcelStyler.setCell(ws, r, 1, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.groupLabel !== '-', color: { rgb: grpText } }, fill: { fgColor: { rgb: grpBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
             ExcelStyler.setCell(ws, r, 2, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'left', vertical: 'center' }, border: softBorder });
             ExcelStyler.setCell(ws, r, 3, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
             ExcelStyler.setCell(ws, r, 4, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: statusColor } }, fill: { fgColor: { rgb: statusBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
