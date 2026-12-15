@@ -11086,7 +11086,10 @@
         };
         const pastelCommon = {
           rowEven: 'F8FAFC', rowOdd: 'FFFFFF', borderSoft: 'CBD5E1',
-          closedBg: 'FEE2E2', closedText: 'DC2626', underBg: 'FEF3C7', underText: 'B45309', openBg: 'F0FDF4', openText: '15803D'
+          closedBg: 'FEE2E2', closedStatusBg: 'FECACA', closedText: 'B91C1C',
+          underBg: 'FFEDD5', underStatusBg: 'FED7AA', underText: '9A3412',
+          consultBg: 'FEFCE8', consultStatusBg: 'FEF08A', consultText: '854D0E',
+          openBg: 'F0FDF4', openStatusBg: 'DCFCE7', openText: '15803D'
         };
         const softBorder = {
           top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
@@ -11188,10 +11191,32 @@
           items.forEach((it, idx) => {
             const r = 4 + idx;
             const isEven = idx % 2 === 1;
-            const rowBg = it.isClosed ? pastelCommon.closedBg : (it.isUnder && !it.isOpenedConfirmed ? pastelCommon.underBg : (isEven ? pastelCommon.rowEven : pastelCommon.rowOdd));
-            const textColor = it.isClosed ? pastelCommon.closedText : (it.isUnder && !it.isOpenedConfirmed ? pastelCommon.underText : ExcelStyler.colors.slateText);
-            const statusBg = it.isClosed ? pastelCommon.closedBg : (it.isOpenedConfirmed ? pastelCommon.openBg : (it.isUnder ? pastelCommon.underBg : pastelCommon.openBg));
-            const statusColor = it.isClosed ? pastelCommon.closedText : (it.isOpenedConfirmed ? pastelCommon.openText : (it.isUnder ? pastelCommon.underText : pastelCommon.openText));
+            const rowBg = it.isClosed
+              ? pastelCommon.closedBg
+              : (it.isOpenedConfirmed
+                ? pastelCommon.openBg
+                : (it.isConsult
+                  ? pastelCommon.consultBg
+                  : (it.isUnder ? pastelCommon.underBg : (isEven ? pastelCommon.rowEven : pastelCommon.rowOdd))));
+            const textColor = it.isClosed
+              ? pastelCommon.closedText
+              : (it.isUnder && !it.isOpenedConfirmed
+                ? pastelCommon.underText
+                : (it.isConsult && !it.isOpenedConfirmed ? pastelCommon.consultText : ExcelStyler.colors.slateText));
+            const statusBg = it.isClosed
+              ? pastelCommon.closedStatusBg
+              : (it.isOpenedConfirmed
+                ? pastelCommon.openStatusBg
+                : (it.isConsult
+                  ? pastelCommon.consultStatusBg
+                  : (it.isUnder ? pastelCommon.underStatusBg : pastelCommon.openStatusBg)));
+            const statusColor = it.isClosed
+              ? pastelCommon.closedText
+              : (it.isOpenedConfirmed
+                ? pastelCommon.openText
+                : (it.isConsult
+                  ? pastelCommon.consultText
+                  : (it.isUnder ? pastelCommon.underText : pastelCommon.openText)));
             const grpTheme = (!it.isClosed && it.minGroup >= 1 && it.minGroup !== 9999)
               ? step2GroupExcelThemes[(it.minGroup - 1) % step2GroupExcelThemes.length]
               : null;
@@ -11203,8 +11228,8 @@
             ExcelStyler.setCell(ws, r, 2, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'left', vertical: 'center' }, border: softBorder });
             ExcelStyler.setCell(ws, r, 3, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
             ExcelStyler.setCell(ws, r, 4, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: statusColor } }, fill: { fgColor: { rgb: statusBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
-            ExcelStyler.setCell(ws, r, 5, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isClosed, color: { rgb: it.isClosed ? pastelCommon.closedText : textColor } }, fill: { fgColor: { rgb: it.isClosed ? pastelCommon.closedBg : rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
-            ExcelStyler.setCell(ws, r, 6, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isOpenedConfirmed, color: { rgb: it.isOpenedConfirmed ? pastelCommon.openText : textColor } }, fill: { fgColor: { rgb: it.isOpenedConfirmed ? pastelCommon.openBg : rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+            ExcelStyler.setCell(ws, r, 5, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isClosed, color: { rgb: it.isClosed ? pastelCommon.closedText : textColor } }, fill: { fgColor: { rgb: it.isClosed ? pastelCommon.closedStatusBg : rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+            ExcelStyler.setCell(ws, r, 6, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isOpenedConfirmed, color: { rgb: it.isOpenedConfirmed ? pastelCommon.openText : textColor } }, fill: { fgColor: { rgb: it.isOpenedConfirmed ? pastelCommon.openStatusBg : rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
             ExcelStyler.setCell(ws, r, 7, { font: { name: ExcelStyler.fontFamily, sz: 9, color: { rgb: ExcelStyler.colors.slateMuted } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'left', vertical: 'center', wrapText: true }, border: softBorder });
           });
           for (let c = 0; c < 8; c++) {
