@@ -2354,10 +2354,6 @@
         const threshold = AppState.step1Threshold;
         const wb = XLSX.utils.book_new();
 
-        const rows = [];
-        const rowHeights = [];
-        const merges = [];
-
         const acadYearStr = MultiState.activeAcademicYear || '2027학년도';
         const activeGradeStr = MultiState?.activeGrade || AppState.detectedGrade || '2학년';
         const numGrade = parseInt(String(activeGradeStr).replace(/[^0-9]/g, '') || '2', 10);
@@ -2415,79 +2411,6 @@
           ];
         };
 
-        // ================= 1학기 테이블 =================
-        const sem1Items = buildSemData(1, AppState.sem1Subjects || []);
-        const r1Start = rows.length;
-        rows.push([`${acadYearStr} ${activeGradeStr} [1학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
-        rows.push([`기준 인원: ${threshold}명 이하 | 전체 과목 수: ${sem1Items.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
-        rows.push([]);
-        rows.push(['연번', '그룹', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '폐강 보류 및 비고 메모']);
-
-        merges.push({ s: { r: r1Start, c: 0 }, e: { r: r1Start, c: 7 } });
-        merges.push({ s: { r: r1Start + 1, c: 0 }, e: { r: r1Start + 1, c: 7 } });
-        rowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
-
-        let under1 = 0, closed1 = 0, opened1 = 0, total1 = 0;
-        sem1Items.forEach((it, idx) => {
-          total1 += it.count;
-          if (it.isClosed) closed1++;
-          else if (it.isOpenedConfirmed) opened1++;
-          else if (it.isUnder) under1++;
-          const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isUnder ? '[폐강 예정]' : '개설'));
-          rows.push([idx + 1, it.groupLabel, it.name, `${it.count}명`, status, it.isClosed ? '확정 (제외)' : '', it.isOpenedConfirmed ? '확정' : '', it.memo]);
-          rowHeights.push({ hpt: 20 });
-        });
-
-        const r1Sum = rows.length;
-        rows.push(['합계', '-', `전체 ${sem1Items.length}개 과목`, `총 ${total1}건`, `[예정] ${under1}개`, `[폐강] ${closed1}개`, `[개설] ${opened1}개`, '']);
-        rowHeights.push({ hpt: 24 });
-
-        // 중간 구분 스페이서 행 (2행)
-        rows.push([]);
-        rows.push([]);
-        rowHeights.push({ hpt: 14 }, { hpt: 14 });
-
-        // ================= 2학기 테이블 =================
-        const sem2Items = buildSemData(2, AppState.sem2Subjects || []);
-        const r2Start = rows.length;
-        rows.push([`${acadYearStr} ${activeGradeStr} [2학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
-        rows.push([`기준 인원: ${threshold}명 이하 | 전체 과목 수: ${sem2Items.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
-        rows.push([]);
-        rows.push(['연번', '그룹', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '폐강 보류 및 비고 메모']);
-
-        merges.push({ s: { r: r2Start, c: 0 }, e: { r: r2Start, c: 7 } });
-        merges.push({ s: { r: r2Start + 1, c: 0 }, e: { r: r2Start + 1, c: 7 } });
-        rowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
-
-        let under2 = 0, closed2 = 0, opened2 = 0, total2 = 0;
-        sem2Items.forEach((it, idx) => {
-          total2 += it.count;
-          if (it.isClosed) closed2++;
-          else if (it.isOpenedConfirmed) opened2++;
-          else if (it.isUnder) under2++;
-          const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isUnder ? '[폐강 예정]' : '개설'));
-          rows.push([idx + 1, it.groupLabel, it.name, `${it.count}명`, status, it.isClosed ? '확정 (제외)' : '', it.isOpenedConfirmed ? '확정' : '', it.memo]);
-          rowHeights.push({ hpt: 20 });
-        });
-
-        const r2Sum = rows.length;
-        rows.push(['합계', '-', `전체 ${sem2Items.length}개 과목`, `총 ${total2}건`, `[예정] ${under2}개`, `[폐강] ${closed2}개`, `[개설] ${opened2}개`, '']);
-        rowHeights.push({ hpt: 24 });
-
-        const ws = XLSX.utils.aoa_to_sheet(rows);
-        ws['!merges'] = merges;
-        ws['!cols'] = [
-          { wch: 7 },
-          { wch: 12 },
-          { wch: 26 },
-          { wch: 15 },
-          { wch: 14 },
-          { wch: 14 },
-          { wch: 12 },
-          { wch: 30 }
-        ];
-        ws['!rows'] = rowHeights;
-
         const pastelSem1 = {
           titleBg: 'EEF2FF', titleText: '1E3A8A', subBg: 'F8FAFC', subText: '64748B',
           headerBg: 'E0E7FF', headerText: '1E3A8A', headerBorder: 'A5B4FC', sumBg: 'EEF2FF', sumText: '1E3A8A'
@@ -2507,8 +2430,53 @@
           right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
         };
 
-        const styleSection = (startRow, sumRow, items, theme, topLineColor) => {
-          ExcelStyler.setRange(ws, startRow, 0, startRow, 7, {
+        wb.Workbook = wb.Workbook || {};
+        wb.Workbook.Names = wb.Workbook.Names || [];
+
+        const buildSemSheet = (semNum, items, theme, topLineColor, sheetIdx) => {
+          const semRows = [];
+          const semRowHeights = [];
+          const semMerges = [];
+
+          semRows.push([`${acadYearStr} ${activeGradeStr} [${semNum}학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
+          semRows.push([`기준 인원: ${threshold}명 이하 | 전체 과목 수: ${items.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
+          semRows.push([]);
+          semRows.push(['연번', '그룹', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '폐강 보류 및 비고 메모']);
+
+          semMerges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } });
+          semMerges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: 7 } });
+          semRowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
+
+          let underCnt = 0, closedCnt = 0, openedCnt = 0, totalCnt = 0;
+          items.forEach((it, idx) => {
+            totalCnt += it.count;
+            if (it.isClosed) closedCnt++;
+            else if (it.isOpenedConfirmed) openedCnt++;
+            else if (it.isUnder) underCnt++;
+            const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isUnder ? '[폐강 예정]' : '개설'));
+            semRows.push([idx + 1, it.groupLabel, it.name, `${it.count}명`, status, it.isClosed ? '확정 (제외)' : '', it.isOpenedConfirmed ? '확정' : '', it.memo]);
+            semRowHeights.push({ hpt: 20 });
+          });
+
+          const sumRow = semRows.length;
+          semRows.push(['합계', '-', `전체 ${items.length}개 과목`, `총 ${totalCnt}건`, `[예정] ${underCnt}개`, `[폐강] ${closedCnt}개`, `[개설] ${openedCnt}개`, '']);
+          semRowHeights.push({ hpt: 24 });
+
+          const ws = XLSX.utils.aoa_to_sheet(semRows);
+          ws['!merges'] = semMerges;
+          ws['!cols'] = [
+            { wch: 7 },
+            { wch: 12 },
+            { wch: 26 },
+            { wch: 15 },
+            { wch: 14 },
+            { wch: 14 },
+            { wch: 12 },
+            { wch: 30 }
+          ];
+          ws['!rows'] = semRowHeights;
+
+          ExcelStyler.setRange(ws, 0, 0, 0, 7, {
             font: { name: ExcelStyler.fontFamily, sz: 13, bold: true, color: { rgb: theme.titleText } },
             fill: { fgColor: { rgb: theme.titleBg } },
             alignment: { horizontal: 'center', vertical: 'center' },
@@ -2519,7 +2487,7 @@
               right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
             }
           });
-          ExcelStyler.setRange(ws, startRow + 1, 0, startRow + 1, 7, {
+          ExcelStyler.setRange(ws, 1, 0, 1, 7, {
             font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: theme.subText } },
             fill: { fgColor: { rgb: theme.subBg } },
             alignment: { horizontal: 'center', vertical: 'center' },
@@ -2531,7 +2499,7 @@
             }
           });
           for (let c = 0; c < 8; c++) {
-            ExcelStyler.setCell(ws, startRow + 3, c, {
+            ExcelStyler.setCell(ws, 3, c, {
               font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: theme.headerText } },
               fill: { fgColor: { rgb: theme.headerBg } },
               alignment: { horizontal: 'center', vertical: 'center' },
@@ -2544,7 +2512,7 @@
             });
           }
           items.forEach((it, idx) => {
-            const r = startRow + 4 + idx;
+            const r = 4 + idx;
             const isEven = idx % 2 === 1;
             const rowBg = it.isClosed ? pastelCommon.closedBg : (it.isUnder && !it.isOpenedConfirmed ? pastelCommon.underBg : (isEven ? pastelCommon.rowEven : pastelCommon.rowOdd));
             const textColor = it.isClosed ? pastelCommon.closedText : (it.isUnder && !it.isOpenedConfirmed ? pastelCommon.underText : ExcelStyler.colors.slateText);
@@ -2573,25 +2541,26 @@
               }
             });
           }
+
+          ws['!pageSetup'] = { paperSize: 9, orientation: 'portrait', fitToWidth: 1, fitToHeight: 1, fitToPage: true };
+          ws['!sheetPr'] = { pageSetUpPr: { fitToPage: true } };
+          ws['!printOptions'] = { horizontalCentered: true };
+          ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+
+          const sheetName = `${semNum}학기_개설_폐강현황`;
+          wb.Workbook.Names.push({
+            Name: '_xlnm.Print_Area',
+            Ref: `'${sheetName}'!$A$1:$H$${semRows.length}`,
+            Sheet: sheetIdx
+          });
+          XLSX.utils.book_append_sheet(wb, ws, sheetName);
         };
 
-        styleSection(r1Start, r1Sum, sem1Items, pastelSem1, '93C5FD');
-        styleSection(r2Start, r2Sum, sem2Items, pastelSem2, '6EE7B7');
+        const sem1Items = buildSemData(1, AppState.sem1Subjects || []);
+        const sem2Items = buildSemData(2, AppState.sem2Subjects || []);
+        buildSemSheet(1, sem1Items, pastelSem1, '93C5FD', 0);
+        buildSemSheet(2, sem2Items, pastelSem2, '6EE7B7', 1);
 
-        ws['!pageSetup'] = { paperSize: 9, orientation: 'portrait', fitToWidth: 1, fitToHeight: 1, fitToPage: true };
-        ws['!sheetPr'] = { pageSetUpPr: { fitToPage: true } };
-        ws['!printOptions'] = { horizontalCentered: true };
-        ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
-
-        wb.Workbook = wb.Workbook || {};
-        wb.Workbook.Names = wb.Workbook.Names || [];
-        wb.Workbook.Names.push({
-          Name: '_xlnm.Print_Area',
-          Ref: `'과목별_개설_폐강현황'!$A$1:$H$${rows.length}`,
-          Sheet: 0
-        });
-
-        XLSX.utils.book_append_sheet(wb, ws, `과목별_개설_폐강현황`);
         const fileName = buildExportFileName(`${activeGradeStr} 과목별 개설 폐강현황표`, "xlsx");
         window.saveExcelFile(wb, fileName);
     } catch (err) {
