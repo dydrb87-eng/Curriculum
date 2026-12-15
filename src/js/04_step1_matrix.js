@@ -2413,25 +2413,17 @@
       exportSubjectSummaryExcel();
     });
 
-    function exportSubjectSummaryExcel() {
-      try {
-        if (!AppState.students || AppState.students.length === 0) {
-          alert('다운로드할 1단계 학생 수강신청 데이터가 없습니다. 먼저 엑셀 파일을 업로드해주세요.');
-          return;
-        }
-
-        const { closeMax, consultMin, consultMax, openMin } = getStep1Criteria();
-      const threshold = closeMax;
+    function appendSubjectSummarySheetsToWorkbook(wb) {
+      const { closeMax, consultMin, consultMax, openMin } = getStep1Criteria();
       window.syncStep1ThresholdInputs();
-        const wb = XLSX.utils.book_new();
 
-        const acadYearStr = MultiState.activeAcademicYear || '2027학년도';
-        const activeGradeStr = MultiState?.activeGrade || AppState.detectedGrade || '2학년';
-        const numGrade = parseInt(String(activeGradeStr).replace(/[^0-9]/g, '') || '2', 10);
-        const neisMap = MultiState?.neisCurriculumsByAcademicYear?.[acadYearStr] || {};
-        const neisData = AppState?.neisCurriculum || neisMap[activeGradeStr];
+      const acadYearStr = MultiState.activeAcademicYear || '2027학년도';
+      const activeGradeStr = MultiState?.activeGrade || AppState.detectedGrade || '2학년';
+      const numGrade = parseInt(String(activeGradeStr).replace(/[^0-9]/g, '') || '2', 10);
+      const neisMap = MultiState?.neisCurriculumsByAcademicYear?.[acadYearStr] || {};
+      const neisData = AppState?.neisCurriculum || neisMap[activeGradeStr];
 
-        const buildSemData = (semNum, baseSubjs) => {
+      const buildSemData = (semNum, baseSubjs) => {
           const closedList = AppState.closedSubjects?.[semNum] || [];
           const closedNorms = new Set(closedList.map(c => normalizeSubject(c)));
           const openedConfirmedNorms = new Set((AppState.openedConfirmedSubjects?.[semNum] || []).map(c => normalizeSubject(c)));
@@ -2678,16 +2670,27 @@
 
         const sem1Items = buildSemData(1, AppState.sem1Subjects || []);
         const sem2Items = buildSemData(2, AppState.sem2Subjects || []);
-        buildSemSheet(1, sem1Items, pastelSem1, '93C5FD', 0);
-        buildSemSheet(2, sem2Items, pastelSem2, '6EE7B7', 1);
+        const baseSheetIdx = (wb.SheetNames || []).length;
+        buildSemSheet(1, sem1Items, pastelSem1, '93C5FD', baseSheetIdx);
+        buildSemSheet(2, sem2Items, pastelSem2, '6EE7B7', baseSheetIdx + 1);
+    }
 
+    function exportSubjectSummaryExcel() {
+      try {
+        if (!AppState.students || AppState.students.length === 0) {
+          alert('다운로드할 1단계 학생 수강신청 데이터가 없습니다. 먼저 엑셀 파일을 업로드해주세요.');
+          return;
+        }
+        const wb = XLSX.utils.book_new();
+        appendSubjectSummarySheetsToWorkbook(wb);
+        const activeGradeStr = MultiState?.activeGrade || AppState.detectedGrade || '2학년';
         const fileName = buildExportFileName(`${activeGradeStr} 과목별 개설 폐강현황표`, "xlsx");
         window.saveExcelFile(wb, fileName);
-    } catch (err) {
-      console.error('exportSubjectSummaryExcel error:', err);
-      alert('과목별 개설·폐강 현황표 엑셀 다운로드 중 오류가 발생했습니다: ' + err.message);
+      } catch (err) {
+        console.error('exportSubjectSummaryExcel error:', err);
+        alert('과목별 개설·폐강 현황표 엑셀 다운로드 중 오류가 발생했습니다: ' + err.message);
+      }
     }
-  }
 
   // Step 1 Single Excel Export (1학기 & 2학기 탭 구성)
   btnExportStep1?.addEventListener('click', () => {
@@ -2703,6 +2706,10 @@
 
       const wb = XLSX.utils.book_new();
 
+      // 1) 앞쪽 탭: 1·2학기 과목별 수강 인원 및 개설·폐강 현황표
+      appendSubjectSummarySheetsToWorkbook(wb);
+
+      // 2) 뒤쪽 탭: 1·2학기 학생별 선택과목 매트릭스 현황
       [1, 2].forEach(sem => {
         const rawSubjects = (sem === 1 ? AppState.sem1Subjects : AppState.sem2Subjects) || [];
         const { closeMax, consultMin, consultMax, openMin } = getStep1Criteria();
@@ -2767,37 +2774,13 @@
         revisionColumns.forEach(() => totalRow.push('-'));
         sheetData.push(totalRow);
 
-        // Blank rows spacer
-        sheetData.push([]);
-        sheetData.push([]);
-
-        // 2. Subject Summary & Retention Table (과목별 수강 인원 및 개설·폐강 현황)
-        const t2Start = sheetData.length;
-        const acadYearStr = MultiState.activeAcademicYear || '2027학년도';
-        sheetData.push([`${acadYearStr} ${AppState.detectedGrade} [${sem}학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
-        sheetData.push(['연번', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '폐강 보류 및 비고 메모']);
-
-        const closedList = AppState.closedSubjects?.[sem] || [];
-        const memoMap = AppState.subjectMemos?.[sem] || {};
-
-        subjects.forEach((subj, idx) => {
-          let count = counts[subj] || 0;
-          const normSubj = normalizeSubject(subj);
-          const isClosed = closedList.some(c => normalizeSubject(c) === normSubj);
-          const memo = memoMap[subj] || '';
-          const status = isClosed ? '[폐강 확정]' : (count <= threshold ? '[폐강 예정]' : '개설');
-          const closedText = isClosed ? '확정 (제외)' : '';
-          sheetData.push([idx + 1, subj, `${count}명`, status, closedText, memo]);
-        });
-
         const ws = XLSX.utils.aoa_to_sheet(sheetData);
 
         // Merges
         ws['!merges'] = [
           { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
           { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
-          { s: { r: 5 + AppState.students.length, c: 0 }, e: { r: 5 + AppState.students.length, c: 2 } },
-          { s: { r: t2Start, c: 0 }, e: { r: t2Start, c: 5 } }
+          { s: { r: 5 + AppState.students.length, c: 0 }, e: { r: 5 + AppState.students.length, c: 2 } }
         ];
 
         // Column widths for Step 1 sheet
@@ -2940,44 +2923,6 @@
           const c = 4 + subjects.length + rcIdx;
           const isRight = (rcIdx === revisionColumns.length - 1);
           ExcelStyler.setCell(ws, sumR, c, ExcelStyler.summaryStyle(false, isRight, false));
-        });
-
-        rowHeights.push({ hpt: 10 });
-        rowHeights.push({ hpt: 10 });
-
-        // Style Table 2 (Subject Summary) — 파스텔톤 적용
-        rowHeights.push({ hpt: 28 }); // t2Start
-        rowHeights.push({ hpt: 26 }); // t2Start + 1
-        ExcelStyler.setRange(ws, t2Start, 0, t2Start, 5, {
-          font: { name: ExcelStyler.fontFamily, sz: 11, bold: true, color: { rgb: '1E3A8A' } },
-          fill: { fgColor: { rgb: 'EEF2FF' } },
-          alignment: { horizontal: 'center', vertical: 'center' },
-          border: ExcelStyler.getBorder(true, true, 'medium', 'thin')
-        });
-        for (let c = 0; c < 6; c++) {
-          ExcelStyler.setCell(ws, t2Start + 1, c, {
-            font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '1E3A8A' } },
-            fill: { fgColor: { rgb: 'E0E7FF' } },
-            alignment: { horizontal: 'center', vertical: 'center' },
-            border: ExcelStyler.getBorder(c === 5, c === 0, 'medium', 'medium')
-          });
-        }
-
-        subjects.forEach((subj, idx) => {
-          const r = t2Start + 2 + idx;
-          const isEven = idx % 2 === 1;
-          rowHeights.push({ hpt: 22 });
-          const count = counts[subj] || 0;
-          const isUnder = count <= threshold;
-          const normSubj = normalizeSubject(subj);
-          const isClosed = closedList.some(c => normalizeSubject(c) === normSubj);
-
-          ExcelStyler.setCell(ws, r, 0, ExcelStyler.dataCenter(isEven, false, true));
-          ExcelStyler.setCell(ws, r, 1, isClosed ? ExcelStyler.dataWarning(false, false) : ExcelStyler.dataBold(isEven, false, false));
-          ExcelStyler.setCell(ws, r, 2, isUnder ? ExcelStyler.dataWarning(false, false) : ExcelStyler.dataCenter(isEven, false, false));
-          ExcelStyler.setCell(ws, r, 3, (isClosed || isUnder) ? ExcelStyler.dataWarning(false, false) : ExcelStyler.dataCenter(isEven, false, false));
-          ExcelStyler.setCell(ws, r, 4, isClosed ? ExcelStyler.dataWarning(false, false) : ExcelStyler.dataCenter(isEven, false, false));
-          ExcelStyler.setCell(ws, r, 5, ExcelStyler.dataText(isEven, true, false));
         });
 
         ws['!rows'] = rowHeights;
