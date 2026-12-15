@@ -7089,7 +7089,8 @@ function createSangjiCourseSelectionForm() {
         sem1Subjects: [...(AppState.sem1Subjects || [])],
         sem2Subjects: [...(AppState.sem2Subjects || [])],
         currentSemester: AppState.currentSemester || 1,
-        step1Threshold: AppState.step1Threshold || 3,
+        step1Threshold: AppState.step1Threshold ?? 3,
+        step1ConsultMax: AppState.step1ConsultMax ?? Math.max((AppState.step1Threshold ?? 3) + 3, 6),
         sem1GroupCount: AppState.sem1GroupCount || 5,
         sem2GroupCount: AppState.sem2GroupCount || 7,
         splitSubjects: JSON.parse(JSON.stringify(AppState.splitSubjects || { 1: {}, 2: {} })),
@@ -7419,7 +7420,8 @@ function createSangjiCourseSelectionForm() {
           });
           appBody.classList.remove('hidden');
           btnResetAll.classList.remove('hidden');
-          if (thresholdInput) thresholdInput.value = AppState.step1Threshold || 3;
+          if (thresholdInput) thresholdInput.value = AppState.step1Threshold ?? 3;
+          if (typeof window.syncStep1ThresholdInputs === 'function') window.syncStep1ThresholdInputs();
 
           if (!AppState.savedPlans) AppState.savedPlans = [];
 
