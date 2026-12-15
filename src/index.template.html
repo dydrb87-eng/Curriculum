@@ -1230,7 +1230,12 @@
               <p class="text-xs text-slate-500 mt-0.5">개설 과목별 수강 인원을 확인하고, 기준 인원 이하 과목의 폐강 예정 여부 및 보류 신청을 관리할 수 있습니다.</p>
               <div id="subjectSummaryHistoryClosedNotice" class="hidden"></div>
             </div>
-            <div class="flex items-center space-x-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="subjectSummaryFilterGroup" class="inline-flex items-center bg-slate-200/80 p-0.5 rounded-lg border border-slate-300/80" role="group" aria-label="개설·폐강 과목 필터">
+                <button type="button" data-summary-filter="all" onclick="window.setSubjectSummaryFilter('all')" class="px-2.5 py-1 text-xs font-bold rounded-md bg-white text-slate-800 shadow-xs transition-all">전체</button>
+                <button type="button" data-summary-filter="opened" onclick="window.setSubjectSummaryFilter('opened')" class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all">개설 과목</button>
+                <button type="button" data-summary-filter="closed" onclick="window.setSubjectSummaryFilter('closed')" class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all">폐강 과목</button>
+              </div>
               <button id="btnExportSubjectSummary" type="button" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs flex items-center space-x-1.5 transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>

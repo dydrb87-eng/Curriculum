@@ -1230,7 +1230,12 @@
               <p class="text-xs text-slate-500 mt-0.5">개설 과목별 수강 인원을 확인하고, 기준 인원 이하 과목의 폐강 예정 여부 및 보류 신청을 관리할 수 있습니다.</p>
               <div id="subjectSummaryHistoryClosedNotice" class="hidden"></div>
             </div>
-            <div class="flex items-center space-x-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="subjectSummaryFilterGroup" class="inline-flex items-center bg-slate-200/80 p-0.5 rounded-lg border border-slate-300/80" role="group" aria-label="개설·폐강 과목 필터">
+                <button type="button" data-summary-filter="all" onclick="window.setSubjectSummaryFilter('all')" class="px-2.5 py-1 text-xs font-bold rounded-md bg-white text-slate-800 shadow-xs transition-all">전체</button>
+                <button type="button" data-summary-filter="opened" onclick="window.setSubjectSummaryFilter('opened')" class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all">개설 과목</button>
+                <button type="button" data-summary-filter="closed" onclick="window.setSubjectSummaryFilter('closed')" class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all">폐강 과목</button>
+              </div>
               <button id="btnExportSubjectSummary" type="button" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs flex items-center space-x-1.5 transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
@@ -10134,6 +10139,11 @@
       if (idx >= 0) {
         // 폐강 해제 -> 2단계 플랜이 있다면 1그룹에 복귀 추가
         AppState.closedSubjects[sem].splice(idx, 1);
+        if (!AppState.neisReopenedSubjects) AppState.neisReopenedSubjects = { 1: [], 2: [] };
+        if (!AppState.neisReopenedSubjects[sem]) AppState.neisReopenedSubjects[sem] = [];
+        if (!AppState.neisReopenedSubjects[sem].some(s => normalizeSubject(s) === normTarget)) {
+          AppState.neisReopenedSubjects[sem].push(subjectName);
+        }
         if (plan && plan.groups && plan.groups.length > 0) {
           const exists = plan.groups.some(g => g.some(s => normalizeSubject(s.replace(/-[A-Z]$/, '')) === normTarget));
           if (!exists) {
@@ -10149,6 +10159,9 @@
       } else {
         // 폐강 확정 -> 2단계 플랜에서 해당 과목만 그룹에서 안전 제거 (다른 과목의 배치는 100% 보존!)
         AppState.closedSubjects[sem].push(subjectName);
+        if (AppState.neisReopenedSubjects?.[sem]) {
+          AppState.neisReopenedSubjects[sem] = AppState.neisReopenedSubjects[sem].filter(s => normalizeSubject(s) !== normTarget);
+        }
         if (AppState.splitSubjects?.[sem]?.[subjectName]) {
           delete AppState.splitSubjects[sem][subjectName];
         }
@@ -10442,15 +10455,49 @@
 
 
     // Render Subject Summary & Retention Table (과목별 수강 인원 및 개설·폐강 현황)
+    let subjectSummaryFilterMode = 'all'; // 'all' | 'opened' | 'closed'
+
+    function updateSubjectSummaryFilterButtons(allCnt, openedCnt, closedCnt) {
+      const group = document.getElementById('subjectSummaryFilterGroup');
+      if (!group) return;
+      const labels = {
+        all: `전체 (${allCnt})`,
+        opened: `개설 과목 (${openedCnt})`,
+        closed: `폐강 과목 (${closedCnt})`
+      };
+      group.querySelectorAll('button[data-summary-filter]').forEach(btn => {
+        const mode = btn.getAttribute('data-summary-filter');
+        if (labels[mode]) btn.textContent = labels[mode];
+        const isActive = mode === subjectSummaryFilterMode;
+        if (isActive) {
+          btn.className = mode === 'closed'
+            ? 'px-2.5 py-1 text-xs font-bold rounded-md bg-rose-600 text-white shadow-xs transition-all'
+            : (mode === 'opened'
+              ? 'px-2.5 py-1 text-xs font-bold rounded-md bg-emerald-600 text-white shadow-xs transition-all'
+              : 'px-2.5 py-1 text-xs font-bold rounded-md bg-white text-slate-800 shadow-xs transition-all');
+        } else {
+          btn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all';
+        }
+      });
+    }
+
+    window.setSubjectSummaryFilter = function(mode) {
+      subjectSummaryFilterMode = ['all', 'opened', 'closed'].includes(mode) ? mode : 'all';
+      renderSubjectSummaryTable();
+    };
+
     function renderSubjectSummaryTable() {
       const sem = AppState.currentSemester;
-      const allSubjects = sem === 1 ? (AppState.sem1Subjects || []) : (AppState.sem2Subjects || []);
+      const baseSubjects = sem === 1 ? (AppState.sem1Subjects || []) : (AppState.sem2Subjects || []);
       const threshold = AppState.step1Threshold;
 
       const acadYearStr = MultiState.activeAcademicYear || '2027학년도';
+      const activeGradeStr = AppState.detectedGrade || MultiState?.activeGrade || '2학년';
+      const numGrade = parseInt(String(activeGradeStr).replace(/[^0-9]/g, '') || '2', 10);
+
       const titleEl = document.getElementById('subjectSummaryTitle');
       if (titleEl) {
-        titleEl.textContent = `${acadYearStr} ${AppState.detectedGrade} [${sem}학기] 과목별 수강 인원 및 개설·폐강 현황`;
+        titleEl.textContent = `${acadYearStr} ${activeGradeStr} [${sem}학기] 과목별 수강 인원 및 개설·폐강 현황`;
       }
 
       // 이전 기준 날짜와 실시간 연결하지 않도록 참고 배너 비활성화 (가져온 폐강 과목은 현재 탭 자체 표에 독립 반영됨)
@@ -10464,6 +10511,35 @@
       if (!AppState.closedSubjects) AppState.closedSubjects = { 1: [], 2: [] };
       if (!AppState.closedSubjects[sem]) AppState.closedSubjects[sem] = [];
 
+      // NEIS 입학생 교육과정 편성표에서 현재 학년/학기에 해당하는 학생선택 과목 병합
+      const neisMap = MultiState?.neisCurriculumsByAcademicYear?.[acadYearStr] || {};
+      const neisData = AppState?.neisCurriculum || neisMap[activeGradeStr];
+      const baseNormSet = new Set(baseSubjects.map(s => normalizeSubject(s)));
+      const neisUnopenedNorms = new Set();
+      const neisExtraSubjects = [];
+      const reopenedNorms = new Set((AppState.neisReopenedSubjects?.[sem] || []).map(s => normalizeSubject(s)));
+
+      if (neisData && Array.isArray(neisData.subjects)) {
+        const seenNeisNorms = new Set();
+        neisData.subjects.forEach(nSubj => {
+          if (!nSubj || !nSubj.subject) return;
+          if (Number(nSubj.grade) !== numGrade) return;
+          if (Number(nSubj.semester) !== Number(sem)) return;
+          if (nSubj.type !== '학생선택') return;
+          const norm = normalizeSubject(nSubj.subject);
+          if (!norm || baseNormSet.has(norm) || seenNeisNorms.has(norm)) return;
+          seenNeisNorms.add(norm);
+          neisUnopenedNorms.add(norm);
+          neisExtraSubjects.push(nSubj.subject);
+
+          // 개설되지 않은 NEIS 교육과정 과목은 기본적으로 폐강 확정 과목으로 자동 등록 (사용자가 수동 해제한 경우 제외)
+          if (!reopenedNorms.has(norm) && !AppState.closedSubjects[sem].some(c => normalizeSubject(c) === norm)) {
+            AppState.closedSubjects[sem].push(nSubj.subject);
+          }
+        });
+      }
+
+      const allSubjects = [...baseSubjects, ...neisExtraSubjects];
       const closedList = AppState.closedSubjects?.[sem] || [];
       const memoMap = AppState.subjectMemos?.[sem] || {};
 
@@ -10482,14 +10558,44 @@
         });
       });
 
-      // Filter & Sort subjects
-      const displayedSubjects = getFilteredAndSortedStep1Subjects(sem, counts);
+      const closedNorms = new Set(closedList.map(s => normalizeSubject(s)));
+      const sortMode = document.getElementById('step1SubjectSortSelect')?.value || 'default';
+
+      // 정렬 헬퍼 (선택된 정렬 기준 적용)
+      const sortFn = (a, b) => {
+        if (sortMode === 'name_asc') {
+          return a.localeCompare(b, 'ko');
+        } else if (sortMode === 'name_desc') {
+          return b.localeCompare(a, 'ko');
+        } else if (sortMode === 'count_desc') {
+          const diff = (counts[b] || 0) - (counts[a] || 0);
+          return diff !== 0 ? diff : a.localeCompare(b, 'ko');
+        } else if (sortMode === 'count_asc') {
+          const diff = (counts[a] || 0) - (counts[b] || 0);
+          return diff !== 0 ? diff : a.localeCompare(b, 'ko');
+        }
+        return allSubjects.indexOf(a) - allSubjects.indexOf(b);
+      };
+
+      const openedSubjectsList = allSubjects.filter(s => !closedNorms.has(normalizeSubject(s))).sort(sortFn);
+      const closedSubjectsList = allSubjects.filter(s => closedNorms.has(normalizeSubject(s))).sort(sortFn);
+
+      updateSubjectSummaryFilterButtons(allSubjects.length, openedSubjectsList.length, closedSubjectsList.length);
+
+      // 필터 적용 (폐강 과목은 항상 하단에 모아 표시)
+      let displayedSubjects = [];
+      if (subjectSummaryFilterMode === 'opened') {
+        displayedSubjects = openedSubjectsList;
+      } else if (subjectSummaryFilterMode === 'closed') {
+        displayedSubjects = closedSubjectsList;
+      } else {
+        displayedSubjects = [...openedSubjectsList, ...closedSubjectsList];
+      }
 
       let totalCount = 0;
       let underCount = 0;
       let closedCount = 0;
 
-      const closedNorms = new Set(closedList.map(s => normalizeSubject(s)));
       allSubjects.forEach(subj => {
         const c = counts[subj] || 0;
         totalCount += c;
@@ -10497,14 +10603,14 @@
         else if (c <= threshold) underCount++;
       });
 
-      const sortMode = document.getElementById('step1SubjectSortSelect')?.value || 'default';
       const nameSortIcon = sortMode === 'name_asc' ? '▲ (ㄱ→ㅎ)' : (sortMode === 'name_desc' ? '▼ (ㅎ→ㄱ)' : '↕️');
       const countSortIcon = sortMode === 'count_desc' ? '▼ (많은순)' : (sortMode === 'count_asc' ? '▲ (적은순)' : '↕️');
 
       const subjectData = displayedSubjects.map((subj, idx) => {
         const count = counts[subj] || 0;
         const normSubj = normalizeSubject(subj);
-        const isClosed = closedList.some(c => normalizeSubject(c) === normSubj);
+        const isClosed = closedNorms.has(normSubj);
+        const isNeisUnopened = neisUnopenedNorms.has(normSubj);
         const isUnder = count <= threshold;
         const memoStr = memoMap[subj] || '';
         const isNewlyAdded = subj.includes('(신설)') || memoStr.includes('과목 신설') || memoStr.includes('신설');
@@ -10515,6 +10621,7 @@
           count: count,
           isUnder: isUnder,
           isClosed: isClosed,
+          isNeisUnopened: isNeisUnopened,
           isNewlyAdded: isNewlyAdded,
           memo: memoStr,
           isFromHistory: false
@@ -10547,7 +10654,16 @@
       if (subjectData.length === 0) {
         html += `<tr><td colspan="6" class="p-8 text-center text-slate-400 font-medium">선택된 필터 조건에 해당하는 과목이 없습니다.</td></tr>`;
       } else {
+        let closedSectionRendered = false;
         subjectData.forEach((item, idx) => {
+          if (subjectSummaryFilterMode === 'all' && item.isClosed && !closedSectionRendered) {
+            closedSectionRendered = true;
+            html += `<tr class="bg-rose-100/90 border-y-2 border-rose-300">
+              <td colspan="6" class="px-3 py-1.5 text-[11px] font-black text-rose-900 tracking-wide">
+                ⛔ 폐강 확정 과목 목록 (${closedSubjectsList.length}개 · 하단 모아보기)
+              </td>
+            </tr>`;
+          }
           const rowBg = idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50';
           let rowStyle = '';
           if (item.isClosed) {
@@ -10602,7 +10718,10 @@
           if (item.isFromHistory) {
             nameDisplay = `<span class="line-through text-slate-400 mr-1.5">${escapeHtml(item.name)}</span><span class="text-[10px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded border border-rose-300" title="${escapeHtml(item.historyDate)} 폐강 과목">이전 폐강</span>`;
           } else if (item.isClosed) {
-            nameDisplay = `<span class="line-through text-slate-400 mr-1.5">${escapeHtml(item.name)}</span><span class="text-[11px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded border border-rose-300">폐강</span>`;
+            const neisBadge = item.isNeisUnopened
+              ? ` <span class="text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-300" title="NEIS 입학생 교육과정 편성표 미개설 과목">교육과정 미개설</span>`
+              : '';
+            nameDisplay = `<span class="line-through text-slate-400 mr-1.5">${escapeHtml(item.name)}</span><span class="text-[11px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded border border-rose-300">폐강</span>${neisBadge}`;
           } else if (item.isNewlyAdded) {
             const cleanSubj = item.name.replace(/\(신설\)/g, '').trim();
             nameDisplay = `<span class="text-slate-900 font-bold">${escapeHtml(cleanSubj)}</span> <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-black bg-teal-100 text-teal-800 border border-teal-300 shadow-3xs">신설</span>`;
