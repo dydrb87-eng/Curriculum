@@ -1086,11 +1086,11 @@
               <div class="inline-flex items-center gap-1 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                 <input type="number" id="consultMinInput" min="1" max="100" value="4" class="w-12 px-1 py-0.5 text-xs text-center font-bold border border-amber-300 rounded bg-white text-amber-800 focus:ring-2 focus:ring-amber-400 outline-none" title="협의 구간 최소 인원 (폐강 기준 + 1)">
                 <span class="text-[11px] font-bold text-amber-700">~</span>
-                <input type="number" id="consultMaxInput" min="0" max="100" value="6" class="w-12 px-1 py-0.5 text-xs text-center font-bold border border-amber-300 rounded bg-white text-amber-800 focus:ring-2 focus:ring-amber-400 outline-none" title="협의 구간 최대 인원">
+                <input type="number" id="consultMaxInput" min="0" max="100" value="11" class="w-12 px-1 py-0.5 text-xs text-center font-bold border border-amber-300 rounded bg-white text-amber-800 focus:ring-2 focus:ring-amber-400 outline-none" title="협의 구간 최대 인원">
                 <span class="text-[11px] font-bold text-amber-700">명 협의</span>
               </div>
               <div class="inline-flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                <input type="number" id="openMinInput" min="1" max="101" value="7" class="w-12 px-1 py-0.5 text-xs text-center font-bold border border-emerald-300 rounded bg-white text-emerald-800 focus:ring-2 focus:ring-emerald-400 outline-none" title="이 인원 이상일 때 개설 확정 기본 체크">
+                <input type="number" id="openMinInput" min="1" max="101" value="12" class="w-12 px-1 py-0.5 text-xs text-center font-bold border border-emerald-300 rounded bg-white text-emerald-800 focus:ring-2 focus:ring-emerald-400 outline-none" title="이 인원 이상일 때 개설 확정 기본 체크">
                 <span class="text-[11px] font-bold text-emerald-700">명 이상 개설</span>
               </div>
             </div>
@@ -5017,7 +5017,7 @@
         sem2Subjects: [],
         currentSemester: 1,
         step1Threshold: 3,
-        step1ConsultMax: 6,
+        step1ConsultMax: 11,
         sem1GroupCount: is3rd ? 5 : 3,
         sem2GroupCount: is3rd ? 7 : 4,
         splitSubjects: { 1: {}, 2: {} },
@@ -8770,7 +8770,7 @@
       const rawConsult = AppState.step1ConsultMax;
       const consultMax = (rawConsult !== undefined && rawConsult !== null && !isNaN(Number(rawConsult)))
         ? Math.max(closeMax, Number(rawConsult))
-        : Math.max(closeMax + 3, 6);
+        : Math.max(closeMax + 8, 11);
       return {
         closeMax,
         consultMin: closeMax + 1,
@@ -20007,7 +20007,7 @@ function createSangjiCourseSelectionForm() {
         sem2Subjects: [...(AppState.sem2Subjects || [])],
         currentSemester: AppState.currentSemester || 1,
         step1Threshold: AppState.step1Threshold ?? 3,
-        step1ConsultMax: AppState.step1ConsultMax ?? Math.max((AppState.step1Threshold ?? 3) + 3, 6),
+        step1ConsultMax: AppState.step1ConsultMax ?? Math.max((AppState.step1Threshold ?? 3) + 8, 11),
         sem1GroupCount: AppState.sem1GroupCount || 5,
         sem2GroupCount: AppState.sem2GroupCount || 7,
         splitSubjects: JSON.parse(JSON.stringify(AppState.splitSubjects || { 1: {}, 2: {} })),

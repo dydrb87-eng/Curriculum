@@ -186,7 +186,7 @@
       const rawConsult = AppState.step1ConsultMax;
       const consultMax = (rawConsult !== undefined && rawConsult !== null && !isNaN(Number(rawConsult)))
         ? Math.max(closeMax, Number(rawConsult))
-        : Math.max(closeMax + 3, 6);
+        : Math.max(closeMax + 8, 11);
       return {
         closeMax,
         consultMin: closeMax + 1,

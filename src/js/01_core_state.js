@@ -27,7 +27,7 @@
         sem2Subjects: [],
         currentSemester: 1,
         step1Threshold: 3,
-        step1ConsultMax: 6,
+        step1ConsultMax: 11,
         sem1GroupCount: is3rd ? 5 : 3,
         sem2GroupCount: is3rd ? 7 : 4,
         splitSubjects: { 1: {}, 2: {} },
