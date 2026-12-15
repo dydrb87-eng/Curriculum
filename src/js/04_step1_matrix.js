@@ -4010,39 +4010,85 @@
         }
       });
 
-      // 3. 1단계 선택과목(sem1Subjects, sem2Subjects) 과목명 일치화 및 신규 선택과목 등록
+      // 3. 1단계 선택과목(sem1Subjects, sem2Subjects) 과목명 일치화, 중복 제거 및 신규 선택과목 등록
+      const normFn = (typeof window.normalizeSubject === 'function')
+        ? window.normalizeSubject
+        : (x => String(x || '').replace(/\s+/g, '').toLowerCase());
+
+      const neisCanonicalBySem = { 1: new Map(), 2: new Map() };
+      items.forEach(it => {
+        if ((it.selectedStandard === 'NEIS' || it.status === 'MATCHED') && it.neisItem && it.neisItem.subject) {
+          const semMap = neisCanonicalBySem[it.semester];
+          const nKey = normFn(it.neisItem.subject);
+          if (semMap && nKey && !semMap.has(nKey)) {
+            semMap.set(nKey, it.neisItem.subject);
+          }
+        }
+      });
+
       ['sem1Subjects', 'sem2Subjects'].forEach((semKey, sIdx) => {
         const sem = sIdx + 1;
+        const semCanonMap = neisCanonicalBySem[sem];
         let subjects = Array.isArray(AppState[semKey]) ? [...AppState[semKey]] : [];
 
-        // 치환 적용 및 제외(IGNORE) 대상 제거
-        subjects = subjects.map(s => renameMap[s] || s).filter(s => {
-          const normS = (typeof window.normalizeSubject === 'function')
-            ? window.normalizeSubject(s)
-            : String(s || '').replace(/\s+/g, '').toLowerCase();
-          return !ignoredStep1Keys.has(`${sem}::${normS}`);
+        // 치환 적용 (renameMap + 나이스 공식 표기 통일) 및 제외(IGNORE) 대상 제거
+        subjects = subjects.map(s => {
+          const renamed = renameMap[s] || s;
+          return semCanonMap?.get(normFn(renamed)) || renamed;
+        }).filter(s => !ignoredStep1Keys.has(`${sem}::${normFn(s)}`));
+
+        // 정규화 기준 중복 과목 제거 (예: '기술‧가정' vs '기술·가정')
+        const seenNorms = new Set();
+        subjects = subjects.filter(s => {
+          const nKey = normFn(s);
+          if (!nKey || seenNorms.has(nKey)) return false;
+          seenNorms.add(nKey);
+          return true;
         });
 
         // 신규 선택과목 중 해당 학기 과목 추가
         items.forEach(it => {
           if (it.status === 'NEIS_ONLY' && it.selectedStandard === 'NEIS' && it.semester === sem && it.neisItem && it.neisItem.type === '학생선택') {
-            if (!subjects.includes(it.neisItem.subject)) {
+            const nKey = normFn(it.neisItem.subject);
+            if (!seenNorms.has(nKey)) {
+              seenNorms.add(nKey);
               subjects.push(it.neisItem.subject);
             }
           }
         });
 
         AppState[semKey] = subjects;
+
+        // 폐강·개설 확정 목록 표기도 공식 명칭으로 통일 및 중복 제거
+        ['closedSubjects', 'openedConfirmedSubjects', 'openedUnconfirmedSubjects'].forEach(listKey => {
+          if (AppState[listKey] && Array.isArray(AppState[listKey][sem])) {
+            const seenList = new Set();
+            AppState[listKey][sem] = AppState[listKey][sem]
+              .map(s => semCanonMap?.get(normFn(renameMap[s] || s)) || renameMap[s] || s)
+              .filter(s => {
+                const nKey = normFn(s);
+                if (!nKey || seenList.has(nKey)) return false;
+                seenList.add(nKey);
+                return true;
+              });
+          }
+        });
       });
 
       // 4. 학생 수강신청 선택 내역 과목명 치환 (AppState.students)
-      if (Array.isArray(AppState.students) && Object.keys(renameMap).length > 0) {
+      if (Array.isArray(AppState.students)) {
         AppState.students.forEach(st => {
           if (Array.isArray(st.sem1)) {
-            st.sem1 = st.sem1.map(s => renameMap[s] || s);
+            st.sem1 = st.sem1.map(s => {
+              const r = renameMap[s] || s;
+              return neisCanonicalBySem[1]?.get(normFn(r)) || r;
+            });
           }
           if (Array.isArray(st.sem2)) {
-            st.sem2 = st.sem2.map(s => renameMap[s] || s);
+            st.sem2 = st.sem2.map(s => {
+              const r = renameMap[s] || s;
+              return neisCanonicalBySem[2]?.get(normFn(r)) || r;
+            });
           }
         });
       }
