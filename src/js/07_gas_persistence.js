@@ -1065,6 +1065,10 @@ window.renderYearGradeNav = renderYearGradeNav;
       if (Array.isArray(externalData.customTeacherOrder)) {
         MultiState.customTeacherOrder = [...externalData.customTeacherOrder];
       }
+      if (Array.isArray(externalData.customMasterSubjects)) {
+        MultiState.customMasterSubjects = JSON.parse(JSON.stringify(externalData.customMasterSubjects));
+        try { localStorage.setItem('sg_custom_master_subjects', JSON.stringify(MultiState.customMasterSubjects)); } catch (e) {}
+      }
       if (Array.isArray(externalData.feedbackMemos)) {
         MultiState.feedbackMemos = JSON.parse(JSON.stringify(externalData.feedbackMemos));
         try { localStorage.setItem('sg_curriculum_feedback_memos', JSON.stringify(MultiState.feedbackMemos)); } catch (e) {}

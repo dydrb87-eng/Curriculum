@@ -5115,6 +5115,7 @@
       autoRecommendSubjectRules: null, // [웹앱 공통] 과목명 기반 자동 추천 규칙 데이터 (교과군별 포함 과목명 키워드)
       subjectGroupsByAcademicYear: {}, // 교과군 설정 및 과목별 교과군 배정 데이터 (학년도별 영구 보존)
       customTeacherOrder: [], // 교사별 요약표 출력 순서 (모든 탭에서 영구 전역 공유)
+      customMasterSubjects: [], // 교과군별 기준 데이터 사용자 추가 과목 ({ group, subject, subjectType })
       feedbackMemos: [], // 인수인계 및 추후 작업·고민 메모 (전역 공유)
       activeYear: '2027.10.11.', // 하위: 현재 활성 기준 날짜
       activeGrade: '2학년', // 기본 2학년 ('2학년' | '3학년' | '전체')
@@ -21883,12 +21884,44 @@ function createSangjiCourseSelectionForm() {
       { group: '교양', subject: '논술', subjectType: '융합 선택' }
     ];
 
+    const CUSTOM_MASTER_STORAGE_KEY = 'sg_custom_master_subjects';
+    function getCustomMasterSubjects() {
+      if (Array.isArray(MultiState?.customMasterSubjects) && MultiState.customMasterSubjects.length > 0) {
+        return MultiState.customMasterSubjects;
+      }
+      try {
+        const raw = localStorage.getItem(CUSTOM_MASTER_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            if (MultiState) MultiState.customMasterSubjects = parsed;
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      if (MultiState && !Array.isArray(MultiState.customMasterSubjects)) MultiState.customMasterSubjects = [];
+      return MultiState?.customMasterSubjects || [];
+    }
+    function saveCustomMasterSubjects(list) {
+      if (MultiState) MultiState.customMasterSubjects = list;
+      try { localStorage.setItem(CUSTOM_MASTER_STORAGE_KEY, JSON.stringify(list)); } catch (e) {}
+      if (typeof saveMultiStateToStorage === 'function') {
+        try { saveMultiStateToStorage(); } catch (e) {}
+      }
+    }
+
     // 2022 개정 교육과정 192개 선택과목 PDF 마스터에서 과목의 교과군(국어, 수학, 영어, 사회, 과학 등) 조회
     function getDefault2022GroupForSubject(subjectName) {
       if (!subjectName || typeof DEFAULT_2022_ELECTIVE_MASTER === 'undefined') return null;
       const raw = String(subjectName).trim();
       const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(raw) : raw.replace(/[\(\[].*?[\)\]]/g, '').trim();
       const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+
+      for (const item of getCustomMasterSubjects()) {
+        if (item.subject === raw || item.subject === clean) return item.group;
+        const itemNorm = (typeof normalizeSubject === 'function') ? normalizeSubject(item.subject) : item.subject.replace(/\s+/g, '');
+        if (itemNorm === norm) return item.group;
+      }
 
       if (/^공통국어[12ⅠⅡ]?$/.test(norm)) return '국어';
       if (/^공통수학[12ⅠⅡ]?$/.test(norm)) return '수학';
@@ -21939,7 +21972,7 @@ function createSangjiCourseSelectionForm() {
         { group: '과학', subject: '과학탐구실험2', subjectType: '공통' }
       ];
 
-      [...DEFAULT_2022_ELECTIVE_MASTER, ...extraMasterItems].forEach(item => {
+      [...DEFAULT_2022_ELECTIVE_MASTER, ...extraMasterItems, ...getCustomMasterSubjects()].forEach(item => {
         const subj = item.subject;
         const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(subj) : subj.replace(/\s+/g, '');
         // 사용자가 명시적으로 제외한 과목이거나 이미 배정된 과목이면 건드리지 않음
@@ -26798,6 +26831,47 @@ function createSangjiCourseSelectionForm() {
     }
     window.setScmConfigGroupFilter = setScmConfigGroupFilter;
 
+    window.toggleScmConfigAddForm = function(groupName) {
+      window._scmConfigAddOpenGroup = (window._scmConfigAddOpenGroup === groupName) ? null : groupName;
+      renderScmCategoryConfigModal();
+      if (window._scmConfigAddOpenGroup) {
+        setTimeout(() => {
+          const inp = document.getElementById('scmConfigAddSubjectInput');
+          if (inp) inp.focus();
+        }, 40);
+      }
+    };
+
+    window.submitScmConfigAddSubject = function(groupName) {
+      const inp = document.getElementById('scmConfigAddSubjectInput');
+      const sel = document.getElementById('scmConfigAddTypeSelect');
+      if (!inp) return;
+      const subject = inp.value.trim();
+      if (!subject) {
+        alert('추가할 과목명을 입력해주세요.');
+        inp.focus();
+        return;
+      }
+      const subjectType = sel ? sel.value : '일반 선택';
+      const list = [...getCustomMasterSubjects()];
+      const normNew = (typeof normalizeSubject === 'function') ? normalizeSubject(subject) : subject.replace(/\s+/g, '');
+      if (list.some(it => ((typeof normalizeSubject === 'function') ? normalizeSubject(it.subject) : it.subject.replace(/\s+/g, '')) === normNew)) {
+        alert('이미 사용자 추가 목록에 등록된 과목입니다.');
+        return;
+      }
+      list.push({ group: groupName, subject, subjectType, isCustom: true });
+      saveCustomMasterSubjects(list);
+      window._scmConfigAddOpenGroup = null;
+      renderScmCategoryConfigModal();
+    };
+
+    window.deleteCustomMasterSubject = function(subjectName) {
+      if (!confirm(`사용자 추가 과목 '${subjectName}'을(를) 기준 데이터에서 삭제하시겠습니까?`)) return;
+      const list = getCustomMasterSubjects().filter(it => it.subject !== subjectName);
+      saveCustomMasterSubjects(list);
+      renderScmCategoryConfigModal();
+    };
+
     function renderScmCategoryConfigModal() {
       const pillsEl = document.getElementById('scmConfigGroupPills');
       const bodyEl = document.getElementById('scmConfigBody');
@@ -26832,7 +26906,8 @@ function createSangjiCourseSelectionForm() {
           { group: '과학', subject: '과학탐구실험1', subjectType: '공통' },
           { group: '과학', subject: '과학탐구실험2', subjectType: '공통' },
           { group: '한국사', subject: '한국사1 (한국사* 규칙)', subjectType: '공통' },
-          { group: '한국사', subject: '한국사2 (한국사* 규칙)', subjectType: '공통' }
+          { group: '한국사', subject: '한국사2 (한국사* 규칙)', subjectType: '공통' },
+          ...getCustomMasterSubjects().map(it => ({ ...it, isCustom: true }))
         ];
 
         const groupOrder = [];
@@ -26899,25 +26974,46 @@ function createSangjiCourseSelectionForm() {
             const normName = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanName) : cleanName.replace(/\s+/g, '');
             const inCurr = currNormSet.has(normName);
             return `
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${inCurr ? 'bg-indigo-50/50 border-indigo-200' : 'bg-white border-slate-200'} shadow-3xs">
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${inCurr ? 'bg-indigo-50/50 border-indigo-200' : (item.isCustom ? 'bg-amber-50/40 border-amber-200' : 'bg-white border-slate-200')} shadow-3xs">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(item.subject)}</span>
                   ${inCurr ? '<span class="shrink-0 text-[10px] px-1.5 py-0.2 rounded bg-indigo-600 text-white font-bold">편성됨</span>' : ''}
+                  ${item.isCustom ? '<span class="shrink-0 text-[10px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-300 font-bold">추가</span>' : ''}
                 </div>
-                <span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded border font-bold ${typeBadgeClass(item.subjectType)}">${escapeHtml(item.subjectType || '')}</span>
+                <div class="flex items-center gap-1 shrink-0">
+                  <span class="text-[10px] px-1.5 py-0.5 rounded border font-bold ${typeBadgeClass(item.subjectType)}">${escapeHtml(item.subjectType || '')}</span>
+                  ${item.isCustom ? `<button type="button" onclick="window.deleteCustomMasterSubject('${escapeHtml(item.subject).replace(/'/g, "\\'")}')" class="text-[10px] text-rose-500 hover:text-rose-700 font-bold px-1 cursor-pointer" title="사용자 추가 과목 삭제">✕</button>` : ''}
+                </div>
               </div>
             `;
           }).join('');
+
+          const isAddOpen = window._scmConfigAddOpenGroup === g;
+          const addFormHtml = isAddOpen ? `
+            <div class="flex flex-wrap items-center gap-2 p-2.5 bg-purple-50/60 border border-purple-200 rounded-xl">
+              <input type="text" id="scmConfigAddSubjectInput" onkeydown="if(event.key==='Enter'){window.submitScmConfigAddSubject('${escapeHtml(g).replace(/'/g, "\\'")}');}" placeholder="${escapeHtml(g)} 교과군에 추가할 과목명 입력..." class="flex-1 min-w-[160px] text-xs bg-white border border-purple-300 rounded-lg px-2.5 py-1.5 font-bold focus:border-purple-500 outline-none" />
+              <select id="scmConfigAddTypeSelect" class="text-xs bg-white border border-purple-300 rounded-lg px-2 py-1.5 font-bold text-slate-700 outline-none">
+                <option value="일반 선택">일반 선택</option>
+                <option value="진로 선택">진로 선택</option>
+                <option value="융합 선택">융합 선택</option>
+                <option value="공통">공통</option>
+              </select>
+              <button type="button" onclick="window.submitScmConfigAddSubject('${escapeHtml(g).replace(/'/g, "\\'")}')" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold transition cursor-pointer">추가</button>
+              <button type="button" onclick="window.toggleScmConfigAddForm(null)" class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-lg text-xs font-bold transition cursor-pointer">취소</button>
+            </div>
+          ` : '';
 
           sections.push(`
             <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <div class="flex items-center gap-2">
                   <span class="text-sm font-black text-slate-800">📁 ${escapeHtml(g)}</span>
+                  <button type="button" onclick="window.toggleScmConfigAddForm('${escapeHtml(g).replace(/'/g, "\\'")}')" class="w-5 h-5 rounded-md bg-purple-100 hover:bg-purple-600 text-purple-700 hover:text-white font-black text-xs flex items-center justify-center transition cursor-pointer shadow-3xs" title="${escapeHtml(g)} 교과군에 과목 추가">+</button>
                   <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold">${items.length}과목</span>
                 </div>
                 ${mappedBadge}
               </div>
+              ${addFormHtml}
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 ${chipsHtml}
               </div>
@@ -31539,6 +31635,10 @@ window.renderYearGradeNav = renderYearGradeNav;
       // 6. 교사 순서, 피드백 메모, 교육과정, 출판사, 교과군 복원
       if (Array.isArray(externalData.customTeacherOrder)) {
         MultiState.customTeacherOrder = [...externalData.customTeacherOrder];
+      }
+      if (Array.isArray(externalData.customMasterSubjects)) {
+        MultiState.customMasterSubjects = JSON.parse(JSON.stringify(externalData.customMasterSubjects));
+        try { localStorage.setItem('sg_custom_master_subjects', JSON.stringify(MultiState.customMasterSubjects)); } catch (e) {}
       }
       if (Array.isArray(externalData.feedbackMemos)) {
         MultiState.feedbackMemos = JSON.parse(JSON.stringify(externalData.feedbackMemos));
