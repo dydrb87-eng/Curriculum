@@ -10656,6 +10656,28 @@
       return map;
     }
 
+    function compareStep1SummaryByMode(sortMode, nameA, countA, minGroupA, idxA, nameB, countB, minGroupB, idxB) {
+      if (sortMode === 'name_asc') {
+        return nameA.localeCompare(nameB, 'ko');
+      } else if (sortMode === 'name_desc') {
+        return nameB.localeCompare(nameA, 'ko');
+      } else if (sortMode === 'count_desc') {
+        const diff = countB - countA;
+        return diff !== 0 ? diff : nameA.localeCompare(nameB, 'ko');
+      } else if (sortMode === 'count_asc') {
+        const diff = countA - countB;
+        return diff !== 0 ? diff : nameA.localeCompare(nameB, 'ko');
+      } else if (sortMode === 'group_asc') {
+        return minGroupA !== minGroupB ? minGroupA - minGroupB : nameA.localeCompare(nameB, 'ko');
+      } else if (sortMode === 'group_desc') {
+        if (minGroupA === 9999 && minGroupB === 9999) return nameA.localeCompare(nameB, 'ko');
+        if (minGroupA === 9999) return 1;
+        if (minGroupB === 9999) return -1;
+        return minGroupA !== minGroupB ? minGroupB - minGroupA : nameA.localeCompare(nameB, 'ko');
+      }
+      return idxA - idxB;
+    }
+
     function renderSubjectSummaryTable() {
       const sem = AppState.currentSemester;
       const baseSubjects = sem === 1 ? (AppState.sem1Subjects || []) : (AppState.sem2Subjects || []);
@@ -10737,31 +10759,11 @@
       const sortMode = document.getElementById('step1SubjectSortSelect')?.value || 'default';
 
       // 정렬 헬퍼 (선택된 정렬 기준 적용)
-      const sortFn = (a, b) => {
-        if (sortMode === 'name_asc') {
-          return a.localeCompare(b, 'ko');
-        } else if (sortMode === 'name_desc') {
-          return b.localeCompare(a, 'ko');
-        } else if (sortMode === 'count_desc') {
-          const diff = (counts[b] || 0) - (counts[a] || 0);
-          return diff !== 0 ? diff : a.localeCompare(b, 'ko');
-        } else if (sortMode === 'count_asc') {
-          const diff = (counts[a] || 0) - (counts[b] || 0);
-          return diff !== 0 ? diff : a.localeCompare(b, 'ko');
-        } else if (sortMode === 'group_asc') {
-          const ga = groupMap[normalizeSubject(a)]?.minGroup ?? 9999;
-          const gb = groupMap[normalizeSubject(b)]?.minGroup ?? 9999;
-          return ga !== gb ? ga - gb : a.localeCompare(b, 'ko');
-        } else if (sortMode === 'group_desc') {
-          const ga = groupMap[normalizeSubject(a)]?.minGroup ?? 9999;
-          const gb = groupMap[normalizeSubject(b)]?.minGroup ?? 9999;
-          if (ga === 9999 && gb === 9999) return a.localeCompare(b, 'ko');
-          if (ga === 9999) return 1;
-          if (gb === 9999) return -1;
-          return ga !== gb ? gb - ga : a.localeCompare(b, 'ko');
-        }
-        return allSubjects.indexOf(a) - allSubjects.indexOf(b);
-      };
+      const sortFn = (a, b) => compareStep1SummaryByMode(
+        sortMode,
+        a, counts[a] || 0, groupMap[normalizeSubject(a)]?.minGroup ?? 9999, allSubjects.indexOf(a),
+        b, counts[b] || 0, groupMap[normalizeSubject(b)]?.minGroup ?? 9999, allSubjects.indexOf(b)
+      );
 
       const openedSubjectsList = allSubjects.filter(s => !closedNorms.has(normalizeSubject(s))).sort(sortFn);
       const closedSubjectsList = allSubjects.filter(s => closedNorms.has(normalizeSubject(s))).sort(sortFn);
@@ -11048,7 +11050,8 @@
             });
           }
           const combined = [...baseSubjs, ...extraNeis];
-          const items = combined.map(s => {
+          const sortMode = document.getElementById('step1SubjectSortSelect')?.value || 'default';
+          const items = combined.map((s, idx) => {
             const normS = normalizeSubject(s);
             let count = 0;
             AppState.students.forEach(st => {
@@ -11060,9 +11063,12 @@
             const isConsult = !isUnder && count <= consultMax;
             const isOpenedConfirmed = !isClosed && ((count > consultMax && !openedUnconfirmedNorms.has(normS)) || (count <= consultMax && openedConfirmedNorms.has(normS)));
             const groupLabel = (!isClosed && groupMap[normS]?.label) ? groupMap[normS].label : '-';
+            const minGroup = (!isClosed && groupMap[normS]?.minGroup !== undefined) ? groupMap[normS].minGroup : 9999;
             return {
+              origIdx: idx,
               name: s,
               groupLabel,
+              minGroup,
               count,
               isUnder,
               isConsult,
@@ -11071,9 +11077,14 @@
               memo: memoMap[s] || ''
             };
           });
+          const sortItemFn = (a, b) => compareStep1SummaryByMode(
+            sortMode,
+            a.name, a.count, a.minGroup, a.origIdx,
+            b.name, b.count, b.minGroup, b.origIdx
+          );
           return [
-            ...items.filter(it => !it.isClosed),
-            ...items.filter(it => it.isClosed)
+            ...items.filter(it => !it.isClosed).sort(sortItemFn),
+            ...items.filter(it => it.isClosed).sort(sortItemFn)
           ];
         };
 
