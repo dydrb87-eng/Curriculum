@@ -3479,7 +3479,15 @@
 
     // Helper to build fully styled Timetable and Placement sheets
     // Helper to build Timetable sheet
+    window.syncTimetableModificationCheckboxes = function(checked) {
+      const c1 = document.getElementById('chkShowTimetableModifications');
+      const c2 = document.getElementById('chkShowTimetableModifications2');
+      if (c1) c1.checked = !!checked;
+      if (c2) c2.checked = !!checked;
+    };
+
     function buildTimetableSheet(wb, plan, customSheetName, classFilter = null) {
+      const showMods = !!(document.getElementById('chkShowTimetableModifications')?.checked || document.getElementById('chkShowTimetableModifications2')?.checked);
       const { groupCounts: expGroupCounts, studentGroupOverlaps: expOverlaps } = analyzeGroupConflicts(plan);
       const sem = plan.semester || AppState.currentSemester || 1;
       const acadYearStr = MultiState?.activeAcademicYear || '2027학년도';
@@ -3593,6 +3601,8 @@
       targetStudents.forEach(st => {
         const row = [st.classNum, st.studentNum, st.name, st.career];
         const overlaps = expOverlaps[st.id] || {};
+        const origList = showMods ? getStudentOriginalChoices(st, sem) : [];
+        const activeList = showMods ? getStudentActiveChoices(st, sem) : [];
         let hasConflict = false;
         const confList = [];
 
@@ -3607,7 +3617,15 @@
             row.push('-');
           } else {
             groupSubjs.forEach(sName => {
+              const parentName = sName.replace(/-[A-Z]$/, '');
+              const normParent = normalizeSubject(parentName);
+              const wasOrig = showMods && origList.some(s => normalizeSubject(s) === normParent);
+              const isAct = showMods && activeList.some(s => normalizeSubject(s) === normParent);
+
               if (inGrp.includes(sName)) {
+                const isNewlyAdded = showMods && !wasOrig && isAct;
+                row.push(isNewlyAdded ? '선택 (수정)' : '선택');
+              } else if (showMods && wasOrig && !isAct) {
                 row.push('선택');
               } else {
                 row.push('');
@@ -3806,6 +3824,8 @@
         const bottomBorder = isBlockEnd ? 'double' : 'thin';
         rowHeights.push({ hpt: 22 });
         const overlaps = expOverlaps[st.id] || {};
+        const origList = showMods ? getStudentOriginalChoices(st, sem) : [];
+        const activeList = showMods ? getStudentActiveChoices(st, sem) : [];
 
         ExcelStyler.setCell(wsTT, r, 0, ExcelStyler.dataCenter(isShaded, false, true, 'thin', bottomBorder));
         ExcelStyler.setCell(wsTT, r, 1, ExcelStyler.dataCenter(isShaded, false, false, 'thin', bottomBorder));
@@ -3825,13 +3845,25 @@
             groupSubjs.forEach((sName, sIdx) => {
               const isGroupRight = (sIdx === groupSubjs.length - 1);
               const isGroupLeft = (sIdx === 0);
+              const parentName = sName.replace(/-[A-Z]$/, '');
+              const normParent = normalizeSubject(parentName);
+              const wasOrig = showMods && origList.some(s => normalizeSubject(s) === normParent);
+              const isAct = showMods && activeList.some(s => normalizeSubject(s) === normParent);
 
               if (inGrp.includes(sName)) {
+                const isNewlyAdded = showMods && !wasOrig && isAct;
                 if (isGrpConf) {
                   hasConflict = true;
                   ExcelStyler.setCell(wsTT, r, curC, {
                     font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: 'DC2626' } },
                     fill: { fgColor: { rgb: 'FEE2E2' } },
+                    alignment: { horizontal: 'center', vertical: 'center' },
+                    border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
+                  });
+                } else if (isNewlyAdded) {
+                  ExcelStyler.setCell(wsTT, r, curC, {
+                    font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: '047857' } },
+                    fill: { fgColor: { rgb: 'ECFDF5' } },
                     alignment: { horizontal: 'center', vertical: 'center' },
                     border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
                   });
@@ -3843,6 +3875,13 @@
                     border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
                   });
                 }
+              } else if (showMods && wasOrig && !isAct) {
+                ExcelStyler.setCell(wsTT, r, curC, {
+                  font: { name: ExcelStyler.fontFamily, sz: 9.5, strike: true, color: { rgb: 'E11D48' } },
+                  fill: { fgColor: { rgb: 'FFF1F2' } },
+                  alignment: { horizontal: 'center', vertical: 'center' },
+                  border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
+                });
               } else {
                 ExcelStyler.setCell(wsTT, r, curC, ExcelStyler.dataCenter(isShaded, isGroupRight, isGroupLeft, 'thin', bottomBorder));
               }

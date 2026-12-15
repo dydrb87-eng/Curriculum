@@ -1489,10 +1489,16 @@
                       <span>과목별 배치인원</span>
                     </button>
                   </div>
-                  <button id="btnExportStudentTimetable" type="button" onclick="window.exportStudentTimetableExcel()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer" title="학생 개개인의 1학기 및 2학기 시간표를 엑셀 파일(.xlsx)로 다운로드합니다">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    <span>학생별 시간표</span>
-                  </button>
+                  <div class="inline-flex flex-col items-center gap-0.5">
+                    <label class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 cursor-pointer select-none leading-none" title="체크 시 엑셀 학생별 시간표에 취소된 과목(취소선)과 새로 선택한 과목(수정)을 함께 표기합니다">
+                      <input type="checkbox" id="chkShowTimetableModifications" onchange="window.syncTimetableModificationCheckboxes(this.checked)" class="w-3 h-3 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+                      <span>수정내역 표기</span>
+                    </label>
+                    <button id="btnExportStudentTimetable" type="button" onclick="window.exportStudentTimetableExcel()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer" title="학생 개개인의 1학기 및 2학기 시간표를 엑셀 파일(.xlsx)로 다운로드합니다">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                      <span>학생별 시간표</span>
+                    </button>
+                  </div>
                                     <button id="btnExportHtmlViewer" type="button" onclick="window.exportHtmlViewer()" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer" title="현재 표시된 시간표를 이름 검색 기능이 포함된 단일 웹페이지(.html)로 다운로드합니다">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/></svg>
                     <span>시간표 뷰어 다운로드</span>
@@ -1794,10 +1800,16 @@
                   <span>과목별 배치인원</span>
                 </button>
               </div>
-              <button id="btnExportStudentTimetable2" type="button" onclick="window.exportStudentTimetableExcel()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer" title="학생 개개인의 1학기 및 2학기 시간표를 엑셀 파일(.xlsx)로 다운로드합니다">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                <span>학생별 시간표</span>
-              </button>
+              <div class="inline-flex flex-col items-center gap-0.5">
+                <label class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 cursor-pointer select-none leading-none" title="체크 시 엑셀 학생별 시간표에 취소된 과목(취소선)과 새로 선택한 과목(수정)을 함께 표기합니다">
+                  <input type="checkbox" id="chkShowTimetableModifications2" onchange="window.syncTimetableModificationCheckboxes(this.checked)" class="w-3 h-3 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+                  <span>수정내역 표기</span>
+                </label>
+                <button id="btnExportStudentTimetable2" type="button" onclick="window.exportStudentTimetableExcel()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer" title="학생 개개인의 1학기 및 2학기 시간표를 엑셀 파일(.xlsx)로 다운로드합니다">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                  <span>학생별 시간표</span>
+                </button>
+              </div>
               <button id="btnExportHtmlViewer2" type="button" onclick="window.exportHtmlViewer()" class="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer" title="현재 표시된 시간표를 이름 검색 기능이 포함된 단일 웹페이지(.html)로 다운로드합니다">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/></svg>
                 <span>시간표 뷰어 다운로드</span>
@@ -16517,7 +16529,15 @@
 
     // Helper to build fully styled Timetable and Placement sheets
     // Helper to build Timetable sheet
+    window.syncTimetableModificationCheckboxes = function(checked) {
+      const c1 = document.getElementById('chkShowTimetableModifications');
+      const c2 = document.getElementById('chkShowTimetableModifications2');
+      if (c1) c1.checked = !!checked;
+      if (c2) c2.checked = !!checked;
+    };
+
     function buildTimetableSheet(wb, plan, customSheetName, classFilter = null) {
+      const showMods = !!(document.getElementById('chkShowTimetableModifications')?.checked || document.getElementById('chkShowTimetableModifications2')?.checked);
       const { groupCounts: expGroupCounts, studentGroupOverlaps: expOverlaps } = analyzeGroupConflicts(plan);
       const sem = plan.semester || AppState.currentSemester || 1;
       const acadYearStr = MultiState?.activeAcademicYear || '2027학년도';
@@ -16631,6 +16651,8 @@
       targetStudents.forEach(st => {
         const row = [st.classNum, st.studentNum, st.name, st.career];
         const overlaps = expOverlaps[st.id] || {};
+        const origList = showMods ? getStudentOriginalChoices(st, sem) : [];
+        const activeList = showMods ? getStudentActiveChoices(st, sem) : [];
         let hasConflict = false;
         const confList = [];
 
@@ -16645,7 +16667,15 @@
             row.push('-');
           } else {
             groupSubjs.forEach(sName => {
+              const parentName = sName.replace(/-[A-Z]$/, '');
+              const normParent = normalizeSubject(parentName);
+              const wasOrig = showMods && origList.some(s => normalizeSubject(s) === normParent);
+              const isAct = showMods && activeList.some(s => normalizeSubject(s) === normParent);
+
               if (inGrp.includes(sName)) {
+                const isNewlyAdded = showMods && !wasOrig && isAct;
+                row.push(isNewlyAdded ? '선택 (수정)' : '선택');
+              } else if (showMods && wasOrig && !isAct) {
                 row.push('선택');
               } else {
                 row.push('');
@@ -16844,6 +16874,8 @@
         const bottomBorder = isBlockEnd ? 'double' : 'thin';
         rowHeights.push({ hpt: 22 });
         const overlaps = expOverlaps[st.id] || {};
+        const origList = showMods ? getStudentOriginalChoices(st, sem) : [];
+        const activeList = showMods ? getStudentActiveChoices(st, sem) : [];
 
         ExcelStyler.setCell(wsTT, r, 0, ExcelStyler.dataCenter(isShaded, false, true, 'thin', bottomBorder));
         ExcelStyler.setCell(wsTT, r, 1, ExcelStyler.dataCenter(isShaded, false, false, 'thin', bottomBorder));
@@ -16863,13 +16895,25 @@
             groupSubjs.forEach((sName, sIdx) => {
               const isGroupRight = (sIdx === groupSubjs.length - 1);
               const isGroupLeft = (sIdx === 0);
+              const parentName = sName.replace(/-[A-Z]$/, '');
+              const normParent = normalizeSubject(parentName);
+              const wasOrig = showMods && origList.some(s => normalizeSubject(s) === normParent);
+              const isAct = showMods && activeList.some(s => normalizeSubject(s) === normParent);
 
               if (inGrp.includes(sName)) {
+                const isNewlyAdded = showMods && !wasOrig && isAct;
                 if (isGrpConf) {
                   hasConflict = true;
                   ExcelStyler.setCell(wsTT, r, curC, {
                     font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: 'DC2626' } },
                     fill: { fgColor: { rgb: 'FEE2E2' } },
+                    alignment: { horizontal: 'center', vertical: 'center' },
+                    border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
+                  });
+                } else if (isNewlyAdded) {
+                  ExcelStyler.setCell(wsTT, r, curC, {
+                    font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: '047857' } },
+                    fill: { fgColor: { rgb: 'ECFDF5' } },
                     alignment: { horizontal: 'center', vertical: 'center' },
                     border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
                   });
@@ -16881,6 +16925,13 @@
                     border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
                   });
                 }
+              } else if (showMods && wasOrig && !isAct) {
+                ExcelStyler.setCell(wsTT, r, curC, {
+                  font: { name: ExcelStyler.fontFamily, sz: 9.5, strike: true, color: { rgb: 'E11D48' } },
+                  fill: { fgColor: { rgb: 'FFF1F2' } },
+                  alignment: { horizontal: 'center', vertical: 'center' },
+                  border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
+                });
               } else {
                 ExcelStyler.setCell(wsTT, r, curC, ExcelStyler.dataCenter(isShaded, isGroupRight, isGroupLeft, 'thin', bottomBorder));
               }
