@@ -2466,7 +2466,6 @@
             });
           }
           const combined = [...baseSubjs, ...extraNeis];
-          const sortMode = document.getElementById('step1SubjectSortSelect')?.value || 'default';
           const items = combined.map((s, idx) => {
             const normS = normalizeSubject(s);
             let count = 0;
@@ -2494,7 +2493,7 @@
             };
           });
           const sortItemFn = (a, b) => compareStep1SummaryByMode(
-            sortMode,
+            'group_asc',
             a.name, a.count, a.minGroup, a.origIdx,
             b.name, b.count, b.minGroup, b.origIdx
           );
