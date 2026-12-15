@@ -388,21 +388,10 @@
         return true; // 'all'
       });
 
-      // 2. Sort
+      // 2. Sort: 신청 인원 합계가 높은 과목부터 왼쪽(내림차순), 동률 시 과목명 가나다순
       result.sort((a, b) => {
-        if (sortMode === 'name_asc') {
-          return a.localeCompare(b, 'ko');
-        } else if (sortMode === 'name_desc') {
-          return b.localeCompare(a, 'ko');
-        } else if (sortMode === 'count_desc') {
-          const diff = (counts[b] || 0) - (counts[a] || 0);
-          return diff !== 0 ? diff : a.localeCompare(b, 'ko');
-        } else if (sortMode === 'count_asc') {
-          const diff = (counts[a] || 0) - (counts[b] || 0);
-          return diff !== 0 ? diff : a.localeCompare(b, 'ko');
-        }
-        // 'default' - preserve original order in baseSubjects
-        return baseSubjects.indexOf(a) - baseSubjects.indexOf(b);
+        const diff = (counts[b] || 0) - (counts[a] || 0);
+        return diff !== 0 ? diff : a.localeCompare(b, 'ko');
       });
 
       return result;
@@ -2690,13 +2679,13 @@
       const wb = XLSX.utils.book_new();
 
       [1, 2].forEach(sem => {
-        const subjects = (sem === 1 ? AppState.sem1Subjects : AppState.sem2Subjects) || [];
+        const rawSubjects = (sem === 1 ? AppState.sem1Subjects : AppState.sem2Subjects) || [];
         const { closeMax, consultMin, consultMax, openMin } = getStep1Criteria();
       const threshold = closeMax;
       window.syncStep1ThresholdInputs();
         const counts = {};
         const normMap = {};
-        subjects.forEach(s => {
+        rawSubjects.forEach(s => {
           counts[s] = 0;
           normMap[normalizeSubject(s)] = s;
         });
@@ -2705,6 +2694,10 @@
             const canonical = normMap[normalizeSubject(s)] || s;
             if (counts[canonical] !== undefined) counts[canonical]++;
           });
+        });
+        const subjects = [...rawSubjects].sort((a, b) => {
+          const diff = (counts[b] || 0) - (counts[a] || 0);
+          return diff !== 0 ? diff : a.localeCompare(b, 'ko');
         });
 
         // Compute revision diffs for active date & grade (최신 회차가 왼쪽인 역순 정렬)
