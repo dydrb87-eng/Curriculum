@@ -10492,7 +10492,7 @@
       const threshold = AppState.step1Threshold;
 
       const acadYearStr = MultiState.activeAcademicYear || '2027학년도';
-      const activeGradeStr = AppState.detectedGrade || MultiState?.activeGrade || '2학년';
+      const activeGradeStr = MultiState?.activeGrade || AppState.detectedGrade || '2학년';
       const numGrade = parseInt(String(activeGradeStr).replace(/[^0-9]/g, '') || '2', 10);
 
       const titleEl = document.getElementById('subjectSummaryTitle');
