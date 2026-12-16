@@ -1534,9 +1534,9 @@
 
       // Build Table HTML
       let html = '<thead><tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300 sticky top-0 z-20">';
-      html += `<th onclick="window.handleStep1ColHeaderClick('classNum')" class="p-2.5 text-center border-r border-slate-200 w-12 bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 반 순서 정렬">반${getStep1SortIcon('classNum')}</th>`;
-      html += `<th onclick="window.handleStep1ColHeaderClick('studentNum')" class="p-2.5 text-center border-r border-slate-200 w-12 bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 번호 순서 정렬">번호${getStep1SortIcon('studentNum')}</th>`;
-      html += `<th onclick="window.handleStep1ColHeaderClick('name')" class="p-2.5 text-left border-r border-slate-200 min-w-[150px] w-36 whitespace-nowrap bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 이름 순서 정렬">이름${getStep1SortIcon('name')}</th>`;
+      html += `<th onclick="window.handleStep1ColHeaderClick('classNum')" class="p-2.5 text-center border-r border-slate-200 w-[48px] min-w-[48px] max-w-[48px] bg-slate-100 sticky left-0 z-30 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 반 순서 정렬">반${getStep1SortIcon('classNum')}</th>`;
+      html += `<th onclick="window.handleStep1ColHeaderClick('studentNum')" class="p-2.5 text-center border-r border-slate-200 w-[48px] min-w-[48px] max-w-[48px] bg-slate-100 sticky left-[48px] z-30 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 번호 순서 정렬">번호${getStep1SortIcon('studentNum')}</th>`;
+      html += `<th onclick="window.handleStep1ColHeaderClick('name')" class="p-2.5 text-left border-r-2 border-slate-300 min-w-[150px] w-36 whitespace-nowrap bg-slate-100 sticky left-[96px] z-30 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.12)] cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 이름 순서 정렬">이름${getStep1SortIcon('name')}</th>`;
       html += `<th onclick="window.handleStep1ColHeaderClick('career')" class="p-2.5 text-left border-r border-slate-200 w-28 bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 진로 순서 정렬">진로·관심학과${getStep1SortIcon('career')}</th>`;
 
       subjects.forEach(s => {
@@ -1600,10 +1600,11 @@
           dupSt ? dupSt.dupList.filter(d => d.semester === sem).map(d => d.normalized) : []
         );
 
-        html += `<tr class="${rowBg} hover:bg-blue-50/60 transition-colors">`;
-        html += `<td class="p-2 text-center border-r border-slate-200 font-medium">${st.classNum}</td>`;
-        html += `<td class="p-2 text-center border-r border-slate-200 font-medium">${st.studentNum}</td>`;
-        html += `<td class="p-2 border-r border-slate-200 whitespace-nowrap">
+        const stickyCellBg = idx % 2 === 0 ? 'bg-white' : 'bg-slate-50';
+        html += `<tr class="${rowBg} group/row hover:bg-blue-50/60 transition-colors">`;
+        html += `<td class="p-2 text-center border-r border-slate-200 font-medium w-[48px] min-w-[48px] max-w-[48px] ${stickyCellBg} group-hover/row:bg-blue-50 sticky left-0 z-10 transition-colors">${st.classNum}</td>`;
+        html += `<td class="p-2 text-center border-r border-slate-200 font-medium w-[48px] min-w-[48px] max-w-[48px] ${stickyCellBg} group-hover/row:bg-blue-50 sticky left-[48px] z-10 transition-colors">${st.studentNum}</td>`;
+        html += `<td class="p-2 border-r-2 border-slate-300 whitespace-nowrap min-w-[150px] w-36 ${stickyCellBg} group-hover/row:bg-blue-50 sticky left-[96px] z-10 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.12)] transition-colors">
           <div class="flex items-center justify-between gap-1.5 whitespace-nowrap">
             <span class="font-bold text-slate-900 whitespace-nowrap">${st.name}</span>
             <div class="flex items-center gap-0.5 shrink-0">
@@ -1691,8 +1692,9 @@
       html += '</tbody>';
 
       // Table Footer (Sum Totals)
-      html += '<tfoot><tr class="bg-slate-200/80 font-black text-slate-900 border-t-2 border-slate-300 sticky bottom-0 z-20">';
-      html += '<td colspan="4" class="p-2.5 text-center border-r border-slate-300 font-bold bg-slate-200">신청 인원 합계</td>';
+      html += '<tfoot><tr class="bg-slate-200 font-black text-slate-900 border-t-2 border-slate-300 sticky bottom-0 z-20">';
+      html += '<td colspan="3" class="p-2.5 text-center border-r-2 border-slate-300 font-bold bg-slate-200 sticky left-0 z-30 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.12)]">신청 인원 합계</td>';
+      html += '<td class="p-2.5 text-center border-r border-slate-300 bg-slate-200"></td>';
       subjects.forEach(s => {
         const isUnder = counts[s] <= threshold;
         const colStyle = isUnder ? 'style="background-color: #94a3b8; color: #ffffff;"' : '';
