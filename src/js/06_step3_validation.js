@@ -1050,6 +1050,7 @@
       { group: '사회', subject: '세계 문제와 미래 사회', subjectType: '진로 선택' },
       { group: '사회', subject: '사회 탐구 방법', subjectType: '진로 선택' },
       { group: '사회', subject: '사회과제 연구', subjectType: '진로 선택' },
+      { group: '사회', subject: '회계 원리', subjectType: '진로 선택' },
 
       // 과학 (24)
       { group: '과학', subject: '물리학', subjectType: '일반 선택' },
@@ -2743,6 +2744,11 @@
 
     function closeSubjectCategoryManagerModal() {
       try {
+        if (typeof getStep3Data === 'function' && typeof saveStep3Data === 'function') {
+          const sData = getStep3Data();
+          saveStep3Data(sData);
+        }
+        if (typeof saveAllState === 'function') saveAllState();
         const modal = document.getElementById('subjectCategoryManagerModal');
         if (modal) modal.classList.add('hidden');
         if (typeof renderAllGradesCurriculumTable === 'function') renderAllGradesCurriculumTable();

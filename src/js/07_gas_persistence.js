@@ -1347,6 +1347,9 @@ window.renderYearGradeNav = renderYearGradeNav;
     // ==========================================
 
     window.generateFullBackupJsonString = function() {
+      if (typeof getStep3Data === 'function' && typeof saveStep3Data === 'function') {
+        try { saveStep3Data(getStep3Data()); } catch (e) {}
+      }
       if (typeof syncStep3ValidationResultToState === 'function') {
         syncStep3ValidationResultToState();
       }
