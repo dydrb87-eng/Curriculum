@@ -7011,9 +7011,11 @@ function createSangjiCourseSelectionForm() {
     function processGasSpreadsheetData(res) {
       if (res.restoredState) {
         Object.assign(AppState, res.restoredState);
-        restoredBadge.classList.remove('hidden');
-        gradeBadge.textContent = `🎯 ${AppState.detectedGrade} 감지됨`;
-        gradeBadge.classList.remove('hidden');
+        if (restoredBadge) restoredBadge.classList.remove('hidden');
+        if (gradeBadge) {
+          gradeBadge.textContent = `🎯 ${AppState.detectedGrade} 감지됨`;
+          gradeBadge.classList.remove('hidden');
+        }
         btnResetAll.classList.remove('hidden');
         appBody.classList.remove('hidden');
         alert(`🎉 구글 시트에 저장되어 있던 [${AppState.detectedGrade}] 그룹핑 작업 상태를 복원했습니다!`);

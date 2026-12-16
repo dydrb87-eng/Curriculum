@@ -2914,9 +2914,11 @@
             Object.assign(AppState, restoredState);
             AppState._surveyCleared = false;
             AppState._cleared = false;
-            restoredBadge.classList.remove('hidden');
-            gradeBadge.textContent = `🎯 ${AppState.detectedGrade} 감지됨`;
-            gradeBadge.classList.remove('hidden');
+            if (restoredBadge) restoredBadge.classList.remove('hidden');
+            if (gradeBadge) {
+              gradeBadge.textContent = `🎯 ${AppState.detectedGrade} 감지됨`;
+              gradeBadge.classList.remove('hidden');
+            }
             btnResetAll.classList.remove('hidden');
             appBody.classList.remove('hidden');
             updatePriorDataUI();
