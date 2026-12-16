@@ -4167,6 +4167,13 @@
       renderChmModal();
     };
 
+    window.setHarmonizeItemStandard = function(index, standard) {
+      const item = window._chmWorkingList[index];
+      if (!item) return;
+      item.selectedStandard = standard;
+      renderChmModal();
+    };
+
     // 전체 나이스 기준으로 일괄 선택
     window.setHarmonizeAllStandard = function() {
       (window._chmWorkingList || []).forEach(item => {
@@ -4307,20 +4314,42 @@
           // DIFF
           const isNeis = (it.selectedStandard === 'NEIS');
           actionBtn = `
-            <button type="button" onclick="window.toggleHarmonizeItemChoice(${origIdx})" class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer w-full ${isNeis ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs font-extrabold' : 'bg-slate-200 text-slate-700 hover:bg-slate-300'}">
-              <span>${isNeis ? '✓ 나이스 기준' : '기존 표기 유지'}</span>
+            <button type="button" onclick="window.toggleHarmonizeItemChoice(${origIdx})" class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer w-full ${isNeis ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs font-extrabold' : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs font-extrabold'}" title="왼쪽(입학생교육과정) 또는 오른쪽(업로드 데이터) 칸을 직접 클릭해도 선택됩니다">
+              <span>${isNeis ? '⬅️ 입학생교육과정' : '➡️ 업로드 데이터'}</span>
             </button>
           `;
         }
+
+        const isDiff = it.status === 'DIFF';
+        const isNeisChosen = isDiff && it.selectedStandard === 'NEIS';
+        const isSysChosen = isDiff && it.selectedStandard === 'KEEP_SYSTEM';
+
+        const leftTdCls = isDiff
+          ? (isNeisChosen
+              ? 'py-2.5 px-3 align-middle bg-emerald-50 ring-2 ring-inset ring-emerald-500 border-r border-slate-200 cursor-pointer transition'
+              : 'py-2.5 px-3 align-middle bg-white hover:bg-emerald-50/40 opacity-65 hover:opacity-100 border-r border-slate-200 cursor-pointer transition')
+          : 'py-2.5 px-3 align-middle bg-emerald-50/20 border-r border-slate-200';
+        const rightTdCls = isDiff
+          ? (isSysChosen
+              ? 'py-2.5 px-3 align-middle bg-indigo-50 ring-2 ring-inset ring-indigo-500 border-r border-slate-200 cursor-pointer transition'
+              : 'py-2.5 px-3 align-middle bg-white hover:bg-indigo-50/40 opacity-65 hover:opacity-100 border-r border-slate-200 cursor-pointer transition')
+          : 'py-2.5 px-3 align-middle border-r border-slate-200';
+
+        const leftClickAttr = isDiff ? `onclick="window.setHarmonizeItemStandard(${origIdx}, 'NEIS')" title="클릭하여 왼쪽 [입학생교육과정] 선택"` : '';
+        const rightClickAttr = isDiff ? `onclick="window.setHarmonizeItemStandard(${origIdx}, 'KEEP_SYSTEM')" title="클릭하여 오른쪽 [업로드 데이터] 선택"` : '';
+        const leftChosenBadge = isNeisChosen ? '<div class="mb-1"><span class="inline-flex items-center px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[10px] font-black">✓ 선택됨</span></div>' : '';
+        const rightChosenBadge = isSysChosen ? '<div class="mb-1"><span class="inline-flex items-center px-1.5 py-0.2 rounded bg-indigo-600 text-white text-[10px] font-black">✓ 선택됨</span></div>' : '';
 
         return `
           <tr class="hover:bg-slate-50/80 transition-colors">
             <td class="py-2.5 px-3 text-center align-middle">${statusBadge}</td>
             <td class="py-2.5 px-3 text-center align-middle font-bold text-slate-600">${it.semester}학기</td>
-            <td class="py-2.5 px-3 align-middle bg-emerald-50/20 border-r border-slate-200">
+            <td class="${leftTdCls}" ${leftClickAttr}>
+              ${leftChosenBadge}
               ${neisContent}
             </td>
-            <td class="py-2.5 px-3 align-middle border-r border-slate-200">
+            <td class="${rightTdCls}" ${rightClickAttr}>
+              ${rightChosenBadge}
               ${sysContent}
               ${diffText}
             </td>
