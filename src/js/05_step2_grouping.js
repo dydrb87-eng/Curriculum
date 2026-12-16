@@ -3592,9 +3592,11 @@
       colIdx++;
 
       const totalCols = colIdx;
-      // 1행, 2행은 셀 병합 없이 '선택 영역의 가운데로' 정렬을 위해 전체 열 너비만큼 빈 셀 패딩
+      // 1행, 2행은 틀고정(xSplit: 4) 및 숨김 D열을 넘어 전체 열에 걸쳐 표시되도록 전체 병합
       while (ttRows[0].length < totalCols) ttRows[0].push('');
       while (ttRows[1].length < totalCols) ttRows[1].push('');
+      merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } });
+      merges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } });
       ttRows.push(h1);
       ttRows.push(h2);
 
@@ -3735,11 +3737,11 @@
         { hpt: 24 }
       ];
 
-      // Style TT Sheet Title & Subtitle ('선택 영역의 가운데로' horizontal: 'centerContinuous' 적용)
+      // Style TT Sheet Title & Subtitle (전체 열 병합 + 가운데 정렬)
       ExcelStyler.setRange(wsTT, 0, 0, 0, totalCols - 1, {
         font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: '1E3A8A' } },
         fill: { fgColor: { rgb: 'EEF2FF' } },
-        alignment: { horizontal: 'centerContinuous', vertical: 'center' },
+        alignment: { horizontal: 'center', vertical: 'center' },
         border: {
           top: { style: 'medium', color: { rgb: '93C5FD' } },
           bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
@@ -3750,7 +3752,7 @@
       ExcelStyler.setRange(wsTT, 1, 0, 1, totalCols - 1, {
         font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: '64748B' } },
         fill: { fgColor: { rgb: 'F8FAFC' } },
-        alignment: { horizontal: 'centerContinuous', vertical: 'center' },
+        alignment: { horizontal: 'center', vertical: 'center' },
         border: {
           top: { style: 'thin', color: { rgb: 'CBD5E1' } },
           bottom: { style: 'medium', color: { rgb: '93C5FD' } },
