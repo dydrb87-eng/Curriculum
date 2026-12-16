@@ -717,6 +717,7 @@
 
       window.resetAddStudentForm();
       renderAddStudentMissingList();
+      window.renderAddStudentReplaceOptions();
       renderAddStudentSubjectsGrid();
 
       document.getElementById('addStudentModal')?.classList.remove('hidden');
@@ -745,6 +746,11 @@
       if (numInp) numInp.value = '';
       if (nameInp) nameInp.value = '';
       if (careerInp) careerInp.value = '';
+      const repSearch = document.getElementById('addStudentReplaceSearchInput');
+      if (repSearch) repSearch.value = '';
+      const repSel = document.getElementById('addStudentReplaceSelect');
+      if (repSel) repSel.value = '';
+      if (typeof window.renderAddStudentReplaceOptions === 'function') window.renderAddStudentReplaceOptions();
 
       renderAddStudentMissingList();
       renderAddStudentSubjectsGrid();
@@ -835,6 +841,99 @@
       if (careerInp && !careerInp.value) careerInp.value = '탐색중';
 
       renderAddStudentMissingList();
+      if (typeof window.renderAddStudentReplaceOptions === 'function') window.renderAddStudentReplaceOptions();
+    };
+
+    window.renderAddStudentReplaceOptions = function() {
+      const sel = document.getElementById('addStudentReplaceSelect');
+      if (!sel) return;
+      const query = (document.getElementById('addStudentReplaceSearchInput')?.value || '').trim().toLowerCase();
+      const targetCls = (document.getElementById('addStudentClassInput')?.value || '').replace(/[^0-9]/g, '');
+      const targetNum = (document.getElementById('addStudentNumInput')?.value || '').replace(/[^0-9]/g, '');
+      const prevVal = sel.value;
+
+      const list = [...(AppState.students || [])].filter(st => {
+        if (!query) return true;
+        const label = `${st.classNum}반 ${st.studentNum}번 ${st.name}`.toLowerCase();
+        return label.includes(query) || String(st.name || '').toLowerCase().includes(query);
+      });
+
+      // 같은 반·번호 학생을 최상단에 우선 정렬
+      list.sort((a, b) => {
+        const aCls = String(a.classNum || '').replace(/[^0-9]/g, '');
+        const bCls = String(b.classNum || '').replace(/[^0-9]/g, '');
+        const aNum = String(a.studentNum || '').replace(/[^0-9]/g, '');
+        const bNum = String(b.studentNum || '').replace(/[^0-9]/g, '');
+        const aMatch = (targetCls && aCls === targetCls && targetNum && aNum === targetNum) ? 2 : ((targetCls && aCls === targetCls) ? 1 : 0);
+        const bMatch = (targetCls && bCls === targetCls && targetNum && bNum === targetNum) ? 2 : ((targetCls && bCls === targetCls) ? 1 : 0);
+        if (aMatch !== bMatch) return bMatch - aMatch;
+        return (parseInt(aCls || '0', 10) - parseInt(bCls || '0', 10)) || (parseInt(aNum || '0', 10) - parseInt(bNum || '0', 10));
+      });
+
+      let html = '<option value="">-- 대체할 기존 학생 선택 --</option>';
+      list.forEach(st => {
+        const c1 = (st.sem1 || []).length;
+        const c2 = (st.sem2 || []).length;
+        const stCls = String(st.classNum || '').replace(/[^0-9]/g, '');
+        const stNum = String(st.studentNum || '').replace(/[^0-9]/g, '');
+        const sameTag = (targetCls && stCls === targetCls && targetNum && stNum === targetNum) ? '★ [동일 반·번호] ' : '';
+        html += `<option value="${st.id}">${sameTag}${st.classNum}반 ${st.studentNum}번 ${escapeHtml(st.name)} (1학기 ${c1}과목 / 2학기 ${c2}과목)</option>`;
+      });
+      sel.innerHTML = html;
+      if (prevVal && list.some(st => st.id === prevVal)) {
+        sel.value = prevVal;
+      }
+    };
+
+    window.replaceExistingStudentWithMissing = function() {
+      const targetId = document.getElementById('addStudentReplaceSelect')?.value || '';
+      if (!targetId) {
+        alert('대체할 기존 학생을 목록에서 선택해주세요.');
+        return;
+      }
+      const clsRaw = (document.getElementById('addStudentClassInput')?.value || '').trim();
+      const numRaw = (document.getElementById('addStudentNumInput')?.value || '').trim();
+      const nameVal = (document.getElementById('addStudentNameInput')?.value || '').trim();
+      const careerVal = (document.getElementById('addStudentCareerInput')?.value || '').trim();
+
+      const clsClean = clsRaw.replace(/[^0-9]/g, '');
+      const numClean = numRaw.replace(/[^0-9]/g, '');
+      if (!clsClean || !numClean || !nameVal) {
+        alert('대체 적용할 학생의 [반], [번호], [이름]이 입력되어 있어야 합니다.');
+        return;
+      }
+
+      const targetStudent = (AppState.students || []).find(s => s.id === targetId);
+      if (!targetStudent) {
+        alert('선택한 기존 학생을 찾을 수 없습니다.');
+        return;
+      }
+
+      const oldLabel = `${targetStudent.classNum}반 ${targetStudent.studentNum}번 ${targetStudent.name}`;
+      const newLabel = `${clsClean}반 ${numClean}번 ${nameVal}`;
+      if (!confirm(`업로드된 [${oldLabel}] 학생의 선택과목 내역을 유지한 채,\n[${newLabel}] 학생으로 이름을 대체하시겠습니까?`)) {
+        return;
+      }
+
+      targetStudent.classNum = clsClean;
+      targetStudent.studentNum = numClean;
+      targetStudent.name = nameVal;
+      if (careerVal) targetStudent.career = careerVal;
+
+      sortStudentsByClassAndNum();
+      runCrossCheckAnalysis();
+      renderStep1();
+      if (AppState.currentPlan) {
+        renderStep2Results();
+      }
+      saveAllState();
+
+      window._step3LastValidationResult = null;
+      if (typeof runStep3Validation === 'function') {
+        runStep3Validation(false);
+      }
+      renderYearGradeNav();
+      window.closeAddStudentModal();
     };
 
     window.switchAddStudentModalSem = function(sem) {
