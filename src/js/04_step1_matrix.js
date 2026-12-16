@@ -2752,10 +2752,8 @@
           b.name, b.count, b.minGroup, b.origIdx
         );
         return [
-          ...items.filter(it => !it.isClosed && !it.isOpenedConfirmed && it.isConsult).sort(sortItemFn),
+          ...items.filter(it => !it.isClosed && (it.isOpenedConfirmed || !it.isUnder)).sort(sortItemFn),
           ...items.filter(it => !it.isClosed && !it.isOpenedConfirmed && it.isUnder).sort(sortItemFn),
-          ...items.filter(it => !it.isClosed && !it.isOpenedConfirmed && !it.isUnder && !it.isConsult).sort(sortItemFn),
-          ...items.filter(it => !it.isClosed && it.isOpenedConfirmed).sort(sortItemFn),
           ...items.filter(it => it.isClosed).sort(sortItemFn)
         ];
       };
