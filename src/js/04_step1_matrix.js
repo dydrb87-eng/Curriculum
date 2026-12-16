@@ -883,6 +883,19 @@
       if (prevVal && list.some(st => st.id === prevVal)) {
         sel.value = prevVal;
       }
+      if (typeof window.updateReplaceNameChoiceLabels === 'function') {
+        window.updateReplaceNameChoiceLabels();
+      }
+    };
+
+    window.updateReplaceNameChoiceLabels = function() {
+      const targetId = document.getElementById('addStudentReplaceSelect')?.value || '';
+      const targetStudent = (AppState.students || []).find(s => s.id === targetId);
+      const missingName = (document.getElementById('addStudentNameInput')?.value || '').trim();
+      const upEl = document.getElementById('replaceNameUploadedPreview');
+      const misEl = document.getElementById('replaceNameMissingPreview');
+      if (upEl) upEl.textContent = targetStudent ? `(${targetStudent.name})` : '';
+      if (misEl) misEl.textContent = missingName ? `(${missingName})` : '';
     };
 
     window.replaceExistingStudentWithMissing = function() {
@@ -909,16 +922,36 @@
         return;
       }
 
+      const mode = document.querySelector('input[name="replaceNameMode"]:checked')?.value || 'uploaded';
       const oldLabel = `${targetStudent.classNum}반 ${targetStudent.studentNum}번 ${targetStudent.name}`;
       const newLabel = `${clsClean}반 ${numClean}번 ${nameVal}`;
-      if (!confirm(`업로드된 [${oldLabel}] 학생의 선택과목 내역을 유지한 채,\n[${newLabel}] 학생으로 이름을 대체하시겠습니까?`)) {
-        return;
-      }
 
-      targetStudent.classNum = clsClean;
-      targetStudent.studentNum = numClean;
-      targetStudent.name = nameVal;
-      if (careerVal) targetStudent.career = careerVal;
+      if (mode === 'uploaded') {
+        // 선택한 업로드 학생의 모든 데이터(이름 포함)를 유지하고, 사전 명부(미신청 목록)의 이름만 선택한 학생 이름으로 교체
+        if (!confirm(`선택한 [${oldLabel}] 학생의 모든 데이터(이름 포함)를 유지한 채,\n미신청 명단의 [${newLabel}] 이름을 [${targetStudent.name}]으로 연결하시겠습니까?`)) {
+          return;
+        }
+        const priorList = AppState.priorData?.students || [];
+        const targetPrior = priorList.find(p =>
+          String(p.classNum).replace(/[^0-9]/g, '') === clsClean &&
+          String(p.studentNum).replace(/[^0-9]/g, '') === numClean &&
+          String(p.name || '').trim() === nameVal
+        ) || priorList.find(p => String(p.name || '').trim() === nameVal);
+        if (targetPrior) {
+          targetPrior.classNum = String(targetStudent.classNum).replace(/[^0-9]/g, '');
+          targetPrior.studentNum = String(targetStudent.studentNum).replace(/[^0-9]/g, '');
+          targetPrior.name = targetStudent.name;
+        }
+      } else {
+        // 미신청 명단 이름으로 업로드 학생 이름·반·번호 교체 (선택과목 유지)
+        if (!confirm(`업로드된 [${oldLabel}] 학생의 선택과목 내역을 유지한 채,\n[${newLabel}] 학생으로 이름을 대체하시겠습니까?`)) {
+          return;
+        }
+        targetStudent.classNum = clsClean;
+        targetStudent.studentNum = numClean;
+        targetStudent.name = nameVal;
+        if (careerVal) targetStudent.career = careerVal;
+      }
 
       sortStudentsByClassAndNum();
       runCrossCheckAnalysis();
