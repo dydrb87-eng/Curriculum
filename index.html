@@ -10134,7 +10134,6 @@
             <div class="flex items-center gap-0.5 shrink-0">
               ${isModified ? `
                 <span class="px-1 py-0.2 rounded text-[10px] bg-amber-100 text-amber-800 font-extrabold border border-amber-300 shadow-2xs" title="선택 과목이 수정됨">수정</span>
-                <button type="button" onclick="event.stopPropagation(); window.revertStudentChoices('${st.id}', ${sem});" class="text-blue-600 hover:text-blue-800 text-[10px] underline font-semibold cursor-pointer" title="이 학생 원래 선택으로 복원">↩</button>
               ` : ''}
               ${st.isNewlyAdded ? `<span class="px-1 py-0.2 rounded text-[10px] bg-indigo-100 text-indigo-800 font-extrabold border border-indigo-300 shadow-2xs" title="추가된 학생">추가</span>` : ''}
               <button type="button" onclick="event.stopPropagation(); window.openStudentChoiceEditModal('${st.id}', ${sem});" class="p-0.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition text-[11px] cursor-pointer" title="과목 일괄 편집 창 열기">✏️</button>
