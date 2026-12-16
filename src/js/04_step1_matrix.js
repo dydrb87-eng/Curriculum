@@ -2840,7 +2840,7 @@
       };
 
       const buildSemSheet = (gradeStr, gState, semNum, items, theme, topLineColor, sheetName) => {
-        const { closeMax } = getCriteriaForState(gState);
+        const { closeMax, consultMin, consultMax, openMin } = getCriteriaForState(gState);
         const semRows = [];
         const semRowHeights = [];
         const semMerges = [];
