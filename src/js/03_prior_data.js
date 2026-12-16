@@ -1691,9 +1691,47 @@
       const list = MultiState?.studentAliasRulesByAcademicYear?.[ay]?.[g];
       if (!Array.isArray(list) || idx < 0 || idx >= list.length) return;
       const r = list[idx];
-      if (!confirm(`[${r.fromName} → ${r.toName}] 대체 규칙을 삭제하시겠습니까?\n(다음 업로드부터 자동 인식되지 않습니다.)`)) return;
+      if (!confirm(`[${r.fromName} → ${r.toName}] 대체 연결을 해제하고 기존 미신청 상태로 되돌리시겠습니까?`)) return;
+
+      // 현재 데이터에서 대체되었던 학생/사전명부 이름을 원래대로 복원하여 미신청자로 전환
+      if (r.mode === 'uploaded') {
+        const priorList = AppState.priorData?.students || [];
+        const targetPrior = priorList.find(p =>
+          String(p.classNum).replace(/[^0-9]/g, '') === String(r.toClass || '').replace(/[^0-9]/g, '') &&
+          String(p.studentNum).replace(/[^0-9]/g, '') === String(r.toNum || '').replace(/[^0-9]/g, '') &&
+          String(p.name || '').trim() === String(r.toName || '').trim()
+        ) || priorList.find(p => String(p.name || '').trim() === String(r.toName || '').trim());
+        if (targetPrior) {
+          targetPrior.classNum = r.fromClass;
+          targetPrior.studentNum = r.fromNum;
+          targetPrior.name = r.fromName;
+        }
+      } else {
+        const studentsList = AppState.students || [];
+        const targetStudent = studentsList.find(s =>
+          String(s.classNum).replace(/[^0-9]/g, '') === String(r.toClass || '').replace(/[^0-9]/g, '') &&
+          String(s.studentNum).replace(/[^0-9]/g, '') === String(r.toNum || '').replace(/[^0-9]/g, '') &&
+          String(s.name || '').trim() === String(r.toName || '').trim()
+        ) || studentsList.find(s => String(s.name || '').trim() === String(r.toName || '').trim());
+        if (targetStudent) {
+          targetStudent.classNum = r.fromClass;
+          targetStudent.studentNum = r.fromNum;
+          targetStudent.name = r.fromName;
+          if (targetStudent.replacedFromName) delete targetStudent.replacedFromName;
+        }
+      }
+
       list.splice(idx, 1);
+      if (typeof sortStudentsByClassAndNum === 'function') sortStudentsByClassAndNum();
       runCrossCheckAnalysis();
+      if (typeof renderStep1 === 'function') renderStep1();
+      if (AppState.currentPlan && typeof renderStep2Results === 'function') {
+        renderStep2Results();
+      }
+      window._step3LastValidationResult = null;
+      if (typeof runStep3Validation === 'function') {
+        runStep3Validation(false);
+      }
       if (typeof saveAllState === 'function') saveAllState();
     };
 
