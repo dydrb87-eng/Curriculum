@@ -120,6 +120,7 @@
         '2027학년도': [] // '전체 시수 종합' 기초 데이터 (해당 학년도 하위 모든 날짜 탭에서 100% 공유)
       },
       neisCurriculumsByAcademicYear: {}, // 학년도별 나이스 입학생 교육과정 원본 ({ [acadYear]: { '2학년': {...}, '3학년': {...} } })
+      studentAliasRulesByAcademicYear: {}, // 학년도·학년별 학생 이름 대체 규칙 ({ [acadYear]: { [grade]: [ { fromClass, fromNum, fromName, toClass, toNum, toName, mode } ] } })
       sharedSubjectGroups: { categories: [], mappings: {}, excludedSubjects: {}, studentCategoryExceptions: {} }, // 교과군 및 이수조건 설정 전역 공유 저장소 (모든 학년도/기준날짜 공유)
       transferCreditAuditConfig: { categories: [], mappings: {}, explicitlyUnmapped: {} }, // [전입생 전용] 학기별 이수학점 점검 내 독립 교과군/학점/과목 배정 설정
       autoRecommendSubjectRules: null, // [웹앱 공통] 과목명 기반 자동 추천 규칙 데이터 (교과군별 포함 과목명 키워드)

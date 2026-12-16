@@ -887,8 +887,13 @@
       }
 
       const mode = document.querySelector('input[name="replaceNameMode"]:checked')?.value || 'uploaded';
+      const oldCls = String(targetStudent.classNum || '').replace(/[^0-9]/g, '');
+      const oldNum = String(targetStudent.studentNum || '').replace(/[^0-9]/g, '');
+      const oldName = String(targetStudent.name || '').trim();
       const oldLabel = `${targetStudent.classNum}반 ${targetStudent.studentNum}번 ${targetStudent.name}`;
       const newLabel = `${clsClean}반 ${numClean}번 ${nameVal}`;
+      const curAY = MultiState?.activeAcademicYear || '2027학년도';
+      const curGrade = MultiState?.activeGrade || AppState.detectedGrade || '2학년';
 
       if (mode === 'uploaded') {
         // 선택한 업로드 학생의 모든 데이터(이름 포함)를 유지하고, 사전 명부(미신청 목록)의 이름만 선택한 학생 이름으로 교체
@@ -902,19 +907,41 @@
           String(p.name || '').trim() === nameVal
         ) || priorList.find(p => String(p.name || '').trim() === nameVal);
         if (targetPrior) {
-          targetPrior.classNum = String(targetStudent.classNum).replace(/[^0-9]/g, '');
-          targetPrior.studentNum = String(targetStudent.studentNum).replace(/[^0-9]/g, '');
-          targetPrior.name = targetStudent.name;
+          targetPrior.classNum = oldCls;
+          targetPrior.studentNum = oldNum;
+          targetPrior.name = oldName;
+        }
+        if (typeof window.upsertStudentAliasRule === 'function') {
+          window.upsertStudentAliasRule(curAY, curGrade, {
+            fromClass: clsClean,
+            fromNum: numClean,
+            fromName: nameVal,
+            toClass: oldCls,
+            toNum: oldNum,
+            toName: oldName,
+            mode: 'uploaded'
+          });
         }
       } else {
-        // 미신청 명단 이름으로 업로드 학생 이름·반·번호 교체 (선택과목 유지)
-        if (!confirm(`업로드된 [${oldLabel}] 학생의 선택과목 내역을 유지한 채,\n[${newLabel}] 학생으로 이름을 대체하시겠습니까?`)) {
+        // 미신청 명단 이름으로 업로드 학생 이름·반·번호 교체 (선택과목 유지) + 영구 대체 규칙 저장
+        if (!confirm(`업로드된 [${oldLabel}] 학생의 선택과목 내역을 유지한 채,\n[${newLabel}] 학생으로 이름을 대체하시겠습니까?\n\n※ 이후 [${oldName}] 학생 데이터가 다시 업로드되어도 자동으로 [${nameVal}] 학생으로 인식됩니다.`)) {
           return;
         }
         targetStudent.classNum = clsClean;
         targetStudent.studentNum = numClean;
         targetStudent.name = nameVal;
         if (careerVal) targetStudent.career = careerVal;
+        if (typeof window.upsertStudentAliasRule === 'function') {
+          window.upsertStudentAliasRule(curAY, curGrade, {
+            fromClass: oldCls,
+            fromNum: oldNum,
+            fromName: oldName,
+            toClass: clsClean,
+            toNum: numClean,
+            toName: nameVal,
+            mode: 'missing'
+          });
+        }
       }
 
       sortStudentsByClassAndNum();

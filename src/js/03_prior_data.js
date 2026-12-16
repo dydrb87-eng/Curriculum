@@ -1612,6 +1612,95 @@
       }
     }
 
+    // =========================================================================
+    // [학생 이름 대체 규칙 관리] A학생 -> B학생 영구 매핑 (다음 업로드 시 자동 인식)
+    // =========================================================================
+    function getStudentAliasRules(acadYear, grade) {
+      const ay = acadYear || MultiState?.activeAcademicYear || '2027학년도';
+      const g = grade || MultiState?.activeGrade || AppState?.detectedGrade || '2학년';
+      const list = MultiState?.studentAliasRulesByAcademicYear?.[ay]?.[g];
+      return Array.isArray(list) ? list : [];
+    }
+
+    function upsertStudentAliasRule(acadYear, grade, rule) {
+      const ay = acadYear || MultiState?.activeAcademicYear || '2027학년도';
+      const g = grade || MultiState?.activeGrade || AppState?.detectedGrade || '2학년';
+      if (!MultiState.studentAliasRulesByAcademicYear) MultiState.studentAliasRulesByAcademicYear = {};
+      if (!MultiState.studentAliasRulesByAcademicYear[ay]) MultiState.studentAliasRulesByAcademicYear[ay] = {};
+      if (!Array.isArray(MultiState.studentAliasRulesByAcademicYear[ay][g])) {
+        MultiState.studentAliasRulesByAcademicYear[ay][g] = [];
+      }
+      const list = MultiState.studentAliasRulesByAcademicYear[ay][g];
+      const fCls = String(rule.fromClass || '').replace(/[^0-9]/g, '');
+      const fNum = String(rule.fromNum || '').replace(/[^0-9]/g, '');
+      const fName = String(rule.fromName || '').trim();
+      const tCls = String(rule.toClass || '').replace(/[^0-9]/g, '');
+      const tNum = String(rule.toNum || '').replace(/[^0-9]/g, '');
+      const tName = String(rule.toName || '').trim();
+      if (!fName || !tName) return;
+
+      const entry = {
+        fromClass: fCls,
+        fromNum: fNum,
+        fromName: fName,
+        toClass: tCls,
+        toNum: tNum,
+        toName: tName,
+        mode: rule.mode || 'missing',
+        createdAt: new Date().toISOString()
+      };
+
+      const existingIdx = list.findIndex(r =>
+        String(r.fromName || '').trim() === fName &&
+        String(r.fromClass || '').replace(/[^0-9]/g, '') === fCls &&
+        String(r.fromNum || '').replace(/[^0-9]/g, '') === fNum
+      );
+      if (existingIdx >= 0) {
+        list[existingIdx] = entry;
+      } else {
+        list.push(entry);
+      }
+    }
+
+    function resolveStudentAlias(acadYear, grade, classNum, studentNum, name) {
+      const list = getStudentAliasRules(acadYear, grade);
+      if (!list || list.length === 0) return null;
+      const clsClean = String(classNum || '').replace(/[^0-9]/g, '');
+      const numClean = String(studentNum || '').replace(/[^0-9]/g, '');
+      const nameClean = String(name || '').trim();
+      if (!nameClean) return null;
+
+      // 1순위: 반+번호+이름 모두 일치
+      const exact = list.find(r =>
+        String(r.fromName || '').trim() === nameClean &&
+        String(r.fromClass || '').replace(/[^0-9]/g, '') === clsClean &&
+        String(r.fromNum || '').replace(/[^0-9]/g, '') === numClean
+      );
+      if (exact) return exact;
+
+      // 2순위: 이름만 일치하는 규칙이 1개뿐인 경우 (진급/번호 변경 등 대비)
+      const byName = list.filter(r => String(r.fromName || '').trim() === nameClean);
+      if (byName.length === 1) return byName[0];
+
+      return null;
+    }
+
+    window.removeStudentAliasRuleByIndex = function(idx) {
+      const ay = MultiState?.activeAcademicYear || '2027학년도';
+      const g = MultiState?.activeGrade || AppState?.detectedGrade || '2학년';
+      const list = MultiState?.studentAliasRulesByAcademicYear?.[ay]?.[g];
+      if (!Array.isArray(list) || idx < 0 || idx >= list.length) return;
+      const r = list[idx];
+      if (!confirm(`[${r.fromName} → ${r.toName}] 대체 규칙을 삭제하시겠습니까?\n(다음 업로드부터 자동 인식되지 않습니다.)`)) return;
+      list.splice(idx, 1);
+      runCrossCheckAnalysis();
+      if (typeof saveAllState === 'function') saveAllState();
+    };
+
+    window.getStudentAliasRules = getStudentAliasRules;
+    window.upsertStudentAliasRule = upsertStudentAliasRule;
+    window.resolveStudentAlias = resolveStudentAlias;
+
     function runCrossCheckAnalysis() {
       if (!AppState.students || AppState.students.length === 0) {
         crossCheckAlertPanel?.classList.add('hidden');
@@ -1624,6 +1713,7 @@
 
       // 1. Missing Students Analysis (사전 명부에는 있으나 수강신청 하지 않은 학생)
       const missing = [];
+      const aliasRules = getStudentAliasRules(MultiState.activeAcademicYear, targetGrade);
       if (hasPrior) {
         const relevantPrior = AppState.priorData.students || [];
         relevantPrior.forEach(priorSt => {
@@ -1634,7 +1724,19 @@
             return (cMatch && nMatch && nameMatch) || (cMatch && nameMatch);
           });
 
-          if (!match) {
+          // uploaded 모드 대체 규칙으로 이미 다른 이름과 연결된 경우도 미신청에서 제외
+          const aliasedUploadedMatch = !match && aliasRules.some(r => {
+            if (r.mode !== 'uploaded') return false;
+            const samePrior = String(r.fromName || '').trim() === String(priorSt.name || '').trim() &&
+              String(r.fromClass || '').replace(/[^0-9]/g, '') === String(priorSt.classNum || '').replace(/[^0-9]/g, '');
+            if (!samePrior) return false;
+            return AppState.students.some(st =>
+              String(st.name || '').trim() === String(r.toName || '').trim() &&
+              String(st.classNum || '').replace(/[^0-9]/g, '') === String(r.toClass || '').replace(/[^0-9]/g, '')
+            );
+          });
+
+          if (!match && !aliasedUploadedMatch) {
             missing.push({
               grade: priorSt.grade || targetGrade,
               classNum: priorSt.classNum,
@@ -1650,6 +1752,32 @@
           return (parseInt(a.studentNum, 10) || 0) - (parseInt(b.studentNum, 10) || 0);
         });
       }
+
+      // 1-2. 대체 완료(이름 매핑 규칙) 내역 구성: 기존 미신청 학생 + 누구로 대체했는지 표시
+      const replacedStudents = aliasRules.map((r, idx) => {
+        if (r.mode === 'uploaded') {
+          return {
+            ruleIndex: idx,
+            grade: targetGrade,
+            classNum: r.fromClass,
+            studentNum: r.fromNum,
+            missingName: r.fromName,
+            replacedWithLabel: `${r.toClass}반 ${r.toNum}번 ${r.toName}`,
+            replacedWithName: r.toName,
+            statusLabel: `${r.fromName} → ${r.toName} 대체`
+          };
+        }
+        return {
+          ruleIndex: idx,
+          grade: targetGrade,
+          classNum: r.toClass,
+          studentNum: r.toNum,
+          missingName: r.toName,
+          replacedWithLabel: `${r.fromClass}반 ${r.fromNum}번 ${r.fromName}`,
+          replacedWithName: r.fromName,
+          statusLabel: `${r.fromName} → ${r.toName} 대체`
+        };
+      });
 
       // 2. Duplicate Enrollments Analysis (동일 과목 및 기이수 과목 중복 수강 신청 탐지)
       //    - 현재 학년 내 중복 (1학기 vs 2학기 동일 과목 중복 선택, 또는 동일 학기 내 중복)
@@ -1834,6 +1962,7 @@
 
       AppState.crossCheckResult = {
         missingStudents: missing,
+        replacedStudents: replacedStudents,
         duplicateEnrollments: duplicates
       };
 
@@ -1842,28 +1971,31 @@
 
     function renderCrossCheckResults() {
       if (!AppState.crossCheckResult) return;
-      const { missingStudents, duplicateEnrollments } = AppState.crossCheckResult;
+      const { missingStudents, replacedStudents = [], duplicateEnrollments } = AppState.crossCheckResult;
       const hasPrior = !!(AppState.priorData && AppState.priorData.students && AppState.priorData.students.length > 0);
 
-      if (!hasPrior && duplicateEnrollments.length === 0) {
+      if (!hasPrior && duplicateEnrollments.length === 0 && replacedStudents.length === 0) {
         crossCheckAlertPanel?.classList.add('hidden');
         return;
       }
 
       crossCheckAlertPanel?.classList.remove('hidden');
 
+      const missingCountText = hasPrior
+        ? (replacedStudents.length > 0 ? `${missingStudents.length}명 (대체 ${replacedStudents.length}명)` : `${missingStudents.length}명`)
+        : '사전 명부 미등록';
       if (missingCountDisplay) {
-        missingCountDisplay.textContent = hasPrior ? `${missingStudents.length}명` : '사전 명부 미등록';
+        missingCountDisplay.textContent = missingCountText;
       }
       if (duplicateCountDisplay) duplicateCountDisplay.textContent = `${duplicateEnrollments.length}명`;
       if (missingBadgeCount) {
-        missingBadgeCount.textContent = hasPrior ? `${missingStudents.length}명` : '미등록';
+        missingBadgeCount.textContent = missingCountText;
       }
       if (duplicateBadgeCount) duplicateBadgeCount.textContent = `${duplicateEnrollments.length}명`;
 
       // Render Missing Students Table
       if (missingStudentsTbody) {
-        if (!hasPrior) {
+        if (!hasPrior && replacedStudents.length === 0) {
           missingStudentsTbody.innerHTML = `
             <tr>
               <td colspan="6" class="p-4 text-center text-slate-400 font-medium bg-slate-50/50">
@@ -1871,7 +2003,7 @@
               </td>
             </tr>
           `;
-        } else if (missingStudents.length === 0) {
+        } else if (missingStudents.length === 0 && replacedStudents.length === 0) {
           missingStudentsTbody.innerHTML = `
             <tr>
               <td colspan="6" class="p-4 text-center text-emerald-600 font-bold bg-emerald-50/40">
@@ -1880,7 +2012,7 @@
             </tr>
           `;
         } else {
-          missingStudentsTbody.innerHTML = missingStudents.map((st, idx) => `
+          const missingRowsHtml = missingStudents.map((st, idx) => `
             <tr class="hover:bg-rose-50/40 transition-colors ${idx % 2 === 1 ? 'bg-slate-50/50' : 'bg-white'}">
               <td class="p-2 border-r border-slate-200 font-medium text-slate-500">${idx + 1}</td>
               <td class="p-2 border-r border-slate-200 font-medium">${st.grade}</td>
@@ -1895,6 +2027,27 @@
               </td>
             </tr>
           `).join('');
+
+          const replacedRowsHtml = replacedStudents.map((r, idx) => `
+            <tr class="hover:bg-indigo-50/40 transition-colors bg-indigo-50/20">
+              <td class="p-2 border-r border-slate-200 font-medium text-indigo-500">${missingStudents.length + idx + 1}</td>
+              <td class="p-2 border-r border-slate-200 font-medium">${r.grade}</td>
+              <td class="p-2 border-r border-slate-200 font-medium">${r.classNum}반</td>
+              <td class="p-2 border-r border-slate-200 font-medium">${r.studentNum}번</td>
+              <td class="p-2 border-r border-slate-200 font-bold text-slate-700">
+                <span>${r.missingName}</span>
+                <span class="ml-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-300">기존 미신청</span>
+              </td>
+              <td class="p-2 font-bold text-indigo-800 bg-indigo-50/60">
+                <div class="flex items-center justify-center gap-1.5 flex-wrap">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-300" title="다음 업로드 시 자동 인식 규칙 적용">🔄 ${r.statusLabel}</span>
+                  <button type="button" onclick="window.removeStudentAliasRuleByIndex(${r.ruleIndex})" class="px-1.5 py-0.5 text-[10px] font-bold text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded border border-slate-200 transition cursor-pointer" title="이 학생 이름 대체 규칙 삭제">해제</button>
+                </div>
+              </td>
+            </tr>
+          `).join('');
+
+          missingStudentsTbody.innerHTML = missingRowsHtml + replacedRowsHtml;
         }
       }
 
@@ -1944,7 +2097,7 @@
         alert('대조 검증 데이터가 없습니다.');
         return;
       }
-      const { missingStudents, duplicateEnrollments } = AppState.crossCheckResult;
+      const { missingStudents, replacedStudents = [], duplicateEnrollments } = AppState.crossCheckResult;
       const wb = XLSX.utils.book_new();
       const rawGrade = AppState.detectedGrade || '1학년';
       const grade = rawGrade.includes('학년') ? rawGrade : `${rawGrade}학년`;
@@ -1995,23 +2148,26 @@
       // Sheet 1: 미신청자 명단
       const missRows = [
         [`${grade} 수강신청 미신청 학생 명단`],
-        [`출력일시: ${new Date().toLocaleString()} | 미신청 학생 총: ${missingStudents.length}명 | 사전 등록 학생 명부 기준`],
+        [`출력일시: ${new Date().toLocaleString()} | 미신청 학생 총: ${missingStudents.length}명${replacedStudents.length > 0 ? ` (대체 완료: ${replacedStudents.length}명)` : ''} | 사전 등록 학생 명부 기준`],
         [],
         ['연번', '학년', '반', '번호', '성명', '신청 상태']
       ];
       missingStudents.forEach((st, idx) => {
         missRows.push([idx + 1, st.grade, `${st.classNum}반`, `${st.studentNum}번`, st.name, '미신청']);
       });
+      replacedStudents.forEach((r, idx) => {
+        missRows.push([missingStudents.length + idx + 1, r.grade, `${r.classNum}반`, `${r.studentNum}번`, `${r.missingName} (기존 미신청)`, r.statusLabel]);
+      });
       missRows.push([]);
-      missRows.push(['합계', '', '', '', '', `미신청 학생 총 ${missingStudents.length}명`]);
+      missRows.push(['합계', '', '', '', '', `미신청 ${missingStudents.length}명${replacedStudents.length > 0 ? ` / 대체 ${replacedStudents.length}명` : ''}`]);
 
       const wsMiss = XLSX.utils.aoa_to_sheet(missRows);
       wsMiss['!merges'] = [
         { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
         { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } }
       ];
-      wsMiss['!cols'] = [{ wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 16 }, { wch: 16 }];
-      wsMiss['!rows'] = makeRowHeights(missingStudents.length);
+      wsMiss['!cols'] = [{ wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 22 }, { wch: 26 }];
+      wsMiss['!rows'] = makeRowHeights(missingStudents.length + replacedStudents.length);
 
       // Sheet 1 파스텔 스타일 적용 (부드러운 소프트 블루 & 로즈)
       const missTitleStyle = {
@@ -2086,7 +2242,26 @@
         });
       });
 
-      const missSumR = 4 + missingStudents.length + 1;
+      replacedStudents.forEach((_, idx) => {
+        const r = 4 + missingStudents.length + idx;
+        const bg = 'EEF2FF';
+        for (let c = 0; c < 5; c++) {
+          setCellStyle(wsMiss, r, c, {
+            font: { name: fontKo, sz: 10, bold: c === 4, color: { rgb: '334155' } },
+            fill: { fgColor: { rgb: bg } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: pastelBorder
+          });
+        }
+        setCellStyle(wsMiss, r, 5, {
+          font: { name: fontKo, sz: 10, bold: true, color: { rgb: '3730A3' } },
+          fill: { fgColor: { rgb: 'E0E7FF' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: pastelBorder
+        });
+      });
+
+      const missSumR = 4 + missingStudents.length + replacedStudents.length + 1;
       for (let c = 0; c < 6; c++) {
         setCellStyle(wsMiss, missSumR, c, {
           font: { name: fontKo, sz: 10, bold: true, color: { rgb: '1E293B' } },
@@ -2910,12 +3085,24 @@
           else if (/^2\d{4}/.test(numVal) || /^2-/.test(numVal)) gradeVal = '2학년';
         }
 
+        const rawNameVal = nameVal;
+        const activeAY = MultiState?.activeAcademicYear || '2027학년도';
+        const activeG = MultiState?.activeGrade || gradeVal || '2학년';
+        const aliasRule = typeof resolveStudentAlias === 'function'
+          ? resolveStudentAlias(activeAY, activeG, classVal, numVal, rawNameVal)
+          : null;
+
+        const finalClass = aliasRule ? (aliasRule.toClass || classVal || '1') : (classVal || '1');
+        const finalNum = aliasRule ? (aliasRule.toNum || numVal || String(AppState.students.length + 1)) : (numVal || String(AppState.students.length + 1));
+        const finalName = aliasRule ? (aliasRule.toName || rawNameVal) : rawNameVal;
+
         AppState.students.push({
           id: `std_${AppState.students.length + 1}`,
           grade: gradeVal || '',
-          classNum: classVal || '1',
-          studentNum: numVal || String(AppState.students.length + 1),
-          name: nameVal,
+          classNum: finalClass,
+          studentNum: finalNum,
+          name: finalName,
+          replacedFromName: aliasRule ? rawNameVal : undefined,
           career: careerVal,
           sem1: s1Subjects,
           sem2: s2Subjects,

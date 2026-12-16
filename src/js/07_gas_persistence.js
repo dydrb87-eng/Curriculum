@@ -1135,6 +1135,9 @@ window.renderYearGradeNav = renderYearGradeNav;
       if (externalData.neisCurriculumsByAcademicYear && typeof externalData.neisCurriculumsByAcademicYear === 'object') {
         MultiState.neisCurriculumsByAcademicYear = JSON.parse(JSON.stringify(externalData.neisCurriculumsByAcademicYear));
       }
+      if (externalData.studentAliasRulesByAcademicYear && typeof externalData.studentAliasRulesByAcademicYear === 'object') {
+        MultiState.studentAliasRulesByAcademicYear = JSON.parse(JSON.stringify(externalData.studentAliasRulesByAcademicYear));
+      }
       if (externalData.neisCurriculum && typeof externalData.neisCurriculum === 'object') {
         if (!MultiState.neisCurriculumsByAcademicYear) MultiState.neisCurriculumsByAcademicYear = {};
         if (!MultiState.neisCurriculumsByAcademicYear[curAY]) MultiState.neisCurriculumsByAcademicYear[curAY] = {};
