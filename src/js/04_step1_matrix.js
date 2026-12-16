@@ -611,14 +611,76 @@
         titleEl.textContent = `${st.classNum}반 ${st.studentNum}번 ${st.name} - ${sem}학기 선택 과목 수정`;
       }
       if (subtitleEl) {
-        subtitleEl.textContent = `진로/희망: ${st.career || '미기재'} | 과목 카드를 클릭하여 추가하거나 취소할 수 있습니다.`;
+        subtitleEl.textContent = `진로/희망: ${st.career || '미기재'} | 기본정보 및 과목 카드를 수정할 수 있습니다.`;
       }
+
+      const clsInp = document.getElementById('studentEditClassInput');
+      const numInp = document.getElementById('studentEditNumInput');
+      const nameInp = document.getElementById('studentEditNameInput');
+      const careerInp = document.getElementById('studentEditCareerInput');
+      if (clsInp) clsInp.value = st.classNum ?? '';
+      if (numInp) numInp.value = st.studentNum ?? '';
+      if (nameInp) nameInp.value = st.name ?? '';
+      if (careerInp) careerInp.value = st.career ?? '';
 
       renderStudentChoiceEditModalContent();
       modal?.classList.remove('hidden');
     };
 
+    window.saveStudentBasicInfoFromModal = function(silent = false) {
+      if (!currentModalStudentId) return;
+      const st = (AppState.students || []).find(s => s.id === currentModalStudentId);
+      if (!st) return;
+
+      const clsVal = (document.getElementById('studentEditClassInput')?.value ?? '').trim();
+      const numVal = (document.getElementById('studentEditNumInput')?.value ?? '').trim();
+      const nameVal = (document.getElementById('studentEditNameInput')?.value ?? '').trim();
+      const careerVal = (document.getElementById('studentEditCareerInput')?.value ?? '').trim();
+
+      if (!nameVal) {
+        if (!silent) alert('학생 이름을 입력해주세요.');
+        return;
+      }
+
+      const changed =
+        String(st.classNum ?? '') !== clsVal ||
+        String(st.studentNum ?? '') !== numVal ||
+        String(st.name ?? '') !== nameVal ||
+        String(st.career ?? '') !== careerVal;
+
+      if (!changed) return;
+
+      st.classNum = clsVal || st.classNum;
+      st.studentNum = numVal || st.studentNum;
+      st.name = nameVal;
+      st.career = careerVal;
+
+      const titleEl = document.getElementById('studentEditModalTitle');
+      const subtitleEl = document.getElementById('studentEditModalSubtitle');
+      const sem = currentModalSemester || AppState.currentSemester || 1;
+      if (titleEl) titleEl.textContent = `${st.classNum}반 ${st.studentNum}번 ${st.name} - ${sem}학기 선택 과목 수정`;
+      if (subtitleEl) subtitleEl.textContent = `진로/희망: ${st.career || '미기재'} | 기본정보 및 과목 카드를 수정할 수 있습니다.`;
+
+      renderStep1TableOnly();
+      if (typeof renderStep2Results === 'function') renderStep2Results();
+      saveAllState();
+
+      if (!silent) {
+        const btn = document.getElementById('btnSaveStudentBasicInfo');
+        if (btn) {
+          const orig = btn.textContent;
+          btn.textContent = '✓ 적용됨';
+          btn.classList.replace('bg-indigo-600', 'bg-emerald-600');
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.replace('bg-emerald-600', 'bg-indigo-600');
+          }, 1000);
+        }
+      }
+    };
+
     window.closeStudentChoiceEditModal = function() {
+      window.saveStudentBasicInfoFromModal(true);
       document.getElementById('studentChoiceEditModal')?.classList.add('hidden');
       currentModalStudentId = null;
       currentModalSemester = null;

@@ -3640,6 +3640,33 @@
         </button>
       </div>
 
+      <!-- Student Basic Info Edit Bar (반 / 번호 / 이름 / 진로 수정) -->
+      <div class="p-3 bg-indigo-50/60 rounded-xl border border-indigo-200/80 shrink-0">
+        <div class="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
+          <div class="sm:col-span-2">
+            <label for="studentEditClassInput" class="block text-[11px] font-bold text-slate-600 mb-1">반</label>
+            <input type="text" id="studentEditClassInput" placeholder="예: 1" class="w-full px-2.5 py-1.5 text-xs font-bold text-center bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+          </div>
+          <div class="sm:col-span-2">
+            <label for="studentEditNumInput" class="block text-[11px] font-bold text-slate-600 mb-1">번호</label>
+            <input type="text" id="studentEditNumInput" placeholder="예: 5" class="w-full px-2.5 py-1.5 text-xs font-bold text-center bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+          </div>
+          <div class="sm:col-span-3">
+            <label for="studentEditNameInput" class="block text-[11px] font-bold text-slate-600 mb-1">이름</label>
+            <input type="text" id="studentEditNameInput" placeholder="학생 이름" class="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+          </div>
+          <div class="sm:col-span-3">
+            <label for="studentEditCareerInput" class="block text-[11px] font-bold text-slate-600 mb-1">진로/희망</label>
+            <input type="text" id="studentEditCareerInput" placeholder="진로/희망" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+          </div>
+          <div class="col-span-2 sm:col-span-2">
+            <button type="button" id="btnSaveStudentBasicInfo" onclick="window.saveStudentBasicInfoFromModal();" class="w-full py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs transition cursor-pointer">
+              정보 적용
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Legend & Info Bar -->
       <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2 flex-wrap">
@@ -9209,14 +9236,76 @@
         titleEl.textContent = `${st.classNum}반 ${st.studentNum}번 ${st.name} - ${sem}학기 선택 과목 수정`;
       }
       if (subtitleEl) {
-        subtitleEl.textContent = `진로/희망: ${st.career || '미기재'} | 과목 카드를 클릭하여 추가하거나 취소할 수 있습니다.`;
+        subtitleEl.textContent = `진로/희망: ${st.career || '미기재'} | 기본정보 및 과목 카드를 수정할 수 있습니다.`;
       }
+
+      const clsInp = document.getElementById('studentEditClassInput');
+      const numInp = document.getElementById('studentEditNumInput');
+      const nameInp = document.getElementById('studentEditNameInput');
+      const careerInp = document.getElementById('studentEditCareerInput');
+      if (clsInp) clsInp.value = st.classNum ?? '';
+      if (numInp) numInp.value = st.studentNum ?? '';
+      if (nameInp) nameInp.value = st.name ?? '';
+      if (careerInp) careerInp.value = st.career ?? '';
 
       renderStudentChoiceEditModalContent();
       modal?.classList.remove('hidden');
     };
 
+    window.saveStudentBasicInfoFromModal = function(silent = false) {
+      if (!currentModalStudentId) return;
+      const st = (AppState.students || []).find(s => s.id === currentModalStudentId);
+      if (!st) return;
+
+      const clsVal = (document.getElementById('studentEditClassInput')?.value ?? '').trim();
+      const numVal = (document.getElementById('studentEditNumInput')?.value ?? '').trim();
+      const nameVal = (document.getElementById('studentEditNameInput')?.value ?? '').trim();
+      const careerVal = (document.getElementById('studentEditCareerInput')?.value ?? '').trim();
+
+      if (!nameVal) {
+        if (!silent) alert('학생 이름을 입력해주세요.');
+        return;
+      }
+
+      const changed =
+        String(st.classNum ?? '') !== clsVal ||
+        String(st.studentNum ?? '') !== numVal ||
+        String(st.name ?? '') !== nameVal ||
+        String(st.career ?? '') !== careerVal;
+
+      if (!changed) return;
+
+      st.classNum = clsVal || st.classNum;
+      st.studentNum = numVal || st.studentNum;
+      st.name = nameVal;
+      st.career = careerVal;
+
+      const titleEl = document.getElementById('studentEditModalTitle');
+      const subtitleEl = document.getElementById('studentEditModalSubtitle');
+      const sem = currentModalSemester || AppState.currentSemester || 1;
+      if (titleEl) titleEl.textContent = `${st.classNum}반 ${st.studentNum}번 ${st.name} - ${sem}학기 선택 과목 수정`;
+      if (subtitleEl) subtitleEl.textContent = `진로/희망: ${st.career || '미기재'} | 기본정보 및 과목 카드를 수정할 수 있습니다.`;
+
+      renderStep1TableOnly();
+      if (typeof renderStep2Results === 'function') renderStep2Results();
+      saveAllState();
+
+      if (!silent) {
+        const btn = document.getElementById('btnSaveStudentBasicInfo');
+        if (btn) {
+          const orig = btn.textContent;
+          btn.textContent = '✓ 적용됨';
+          btn.classList.replace('bg-indigo-600', 'bg-emerald-600');
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.replace('bg-emerald-600', 'bg-indigo-600');
+          }, 1000);
+        }
+      }
+    };
+
     window.closeStudentChoiceEditModal = function() {
+      window.saveStudentBasicInfoFromModal(true);
       document.getElementById('studentChoiceEditModal')?.classList.add('hidden');
       currentModalStudentId = null;
       currentModalSemester = null;
