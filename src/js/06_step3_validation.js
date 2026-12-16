@@ -3124,11 +3124,62 @@
       sData.manualMappings[normKey] = true;
       sData.manualMappings[normSubject] = true;
 
+      if (typeof syncSubjectToCustomMaster === 'function') {
+        syncSubjectToCustomMaster(cleanSubj, activeCatId, sData);
+      }
+
       window._scmHighlightedSubject = subject;
       saveStep3Data(sData);
       renderScmModal();
       if (typeof renderStep3SubjectMappingTable === 'function') renderStep3SubjectMappingTable();
+      if (typeof renderScmCategoryConfigModal === 'function') renderScmCategoryConfigModal();
       window._step3LastValidationResult = null;
+    }
+
+    function syncSubjectToCustomMaster(cleanSubj, catId, sData) {
+      if (!cleanSubj || !catId || !sData || !Array.isArray(sData.categories)) return;
+      const targetCat = sData.categories.find(c => c.id === catId);
+      if (!targetCat || !targetCat.name) return;
+      const targetGroup = String(targetCat.name).trim();
+      const normSubj = (typeof normalizeSubject === 'function') ? normalizeSubject(cleanSubj) : cleanSubj.replace(/\s+/g, '');
+
+      const baseMaster = [
+        ...(typeof DEFAULT_2022_ELECTIVE_MASTER !== 'undefined' ? DEFAULT_2022_ELECTIVE_MASTER : []),
+        { group: '국어', subject: '공통국어1', subjectType: '공통' },
+        { group: '국어', subject: '공통국어2', subjectType: '공통' },
+        { group: '수학', subject: '공통수학1', subjectType: '공통' },
+        { group: '수학', subject: '공통수학2', subjectType: '공통' },
+        { group: '영어', subject: '공통영어1', subjectType: '공통' },
+        { group: '영어', subject: '공통영어2', subjectType: '공통' },
+        { group: '사회', subject: '통합사회1', subjectType: '공통' },
+        { group: '사회', subject: '통합사회2', subjectType: '공통' },
+        { group: '과학', subject: '통합과학1', subjectType: '공통' },
+        { group: '과학', subject: '통합과학2', subjectType: '공통' },
+        { group: '과학', subject: '과학탐구실험1', subjectType: '공통' },
+        { group: '과학', subject: '과학탐구실험2', subjectType: '공통' }
+      ];
+      const baseMatch = baseMaster.find(it => {
+        const n = (typeof normalizeSubject === 'function') ? normalizeSubject(it.subject) : it.subject.replace(/\s+/g, '');
+        return n === normSubj;
+      });
+      if (baseMatch && baseMatch.group === targetGroup) {
+        return; // 이미 기본 마스터에 동일 교과군으로 등록됨
+      }
+
+      const neisInfo = (typeof getSubjectNeisInfo === 'function') ? getSubjectNeisInfo(cleanSubj) : null;
+      const inferredType = (neisInfo && neisInfo.subjectType) ? neisInfo.subjectType : (baseMatch?.subjectType || '일반 선택');
+
+      const list = [...getCustomMasterSubjects()];
+      const existingIdx = list.findIndex(it => {
+        const n = (typeof normalizeSubject === 'function') ? normalizeSubject(it.subject) : String(it.subject || '').replace(/\s+/g, '');
+        return n === normSubj;
+      });
+      if (existingIdx >= 0) {
+        list[existingIdx] = { ...list[existingIdx], group: targetGroup, subject: cleanSubj, subjectType: list[existingIdx].subjectType || inferredType };
+      } else {
+        list.push({ group: targetGroup, subject: cleanSubj, subjectType: inferredType });
+      }
+      saveCustomMasterSubjects(list);
     }
     window.moveSubjectToLeft = moveSubjectToLeft;
 
@@ -5747,6 +5798,10 @@
         sData.manualMappings[subject] = true;
         sData.manualMappings[normKey] = true;
         sData.manualMappings[normSubject] = true;
+
+        if (typeof syncSubjectToCustomMaster === 'function') {
+          syncSubjectToCustomMaster(cleanSubj, categoryId, sData);
+        }
       } else {
         delete sData.mappings[key];
         delete sData.mappings[cleanKey];
@@ -6203,7 +6258,9 @@
       }));
 
       if (activeTab === 'master') {
-        const masterItems = [
+        const customList = getCustomMasterSubjects().map(it => ({ ...it, isCustom: true }));
+        const customNormSet = new Set(customList.map(it => (typeof normalizeSubject === 'function') ? normalizeSubject(it.subject) : String(it.subject || '').replace(/\s+/g, '')));
+        const baseItems = [
           ...(typeof DEFAULT_2022_ELECTIVE_MASTER !== 'undefined' ? DEFAULT_2022_ELECTIVE_MASTER : []),
           { group: '국어', subject: '공통국어1', subjectType: '공통' },
           { group: '국어', subject: '공통국어2', subjectType: '공통' },
@@ -6218,9 +6275,12 @@
           { group: '과학', subject: '과학탐구실험1', subjectType: '공통' },
           { group: '과학', subject: '과학탐구실험2', subjectType: '공통' },
           { group: '한국사', subject: '한국사1 (한국사* 규칙)', subjectType: '공통' },
-          { group: '한국사', subject: '한국사2 (한국사* 규칙)', subjectType: '공통' },
-          ...getCustomMasterSubjects().map(it => ({ ...it, isCustom: true }))
-        ];
+          { group: '한국사', subject: '한국사2 (한국사* 규칙)', subjectType: '공통' }
+        ].filter(it => {
+          const n = (typeof normalizeSubject === 'function') ? normalizeSubject(it.subject) : String(it.subject || '').replace(/\s+/g, '');
+          return !customNormSet.has(n);
+        });
+        const masterItems = [...baseItems, ...customList];
 
         const groupOrder = [];
         const groupMap = new Map();
