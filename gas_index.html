@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.16_21:56)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.16_22:01)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.16_21:56)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.16_22:01)</span></p>
         </div>
       </div>
 
@@ -13124,6 +13124,7 @@
       });
 
       // 시스템 시수표에만 있고 나이스에는 없는 과목 수집 (SYSTEM_ONLY)
+      const addedSysOnlyKeys = new Set();
       systemCurricGrade.forEach(c => {
         if (matchedSystemIds.has(c.id)) return;
         const normSys = (typeof window.normalizeSubject === 'function')
@@ -13131,6 +13132,7 @@
           : String(c.subject || '').replace(/\s+/g, '').toLowerCase();
         const sem = parseInt(c.semester || 1, 10);
         if (matchedSystemKeys.has(`${sem}::${normSys}`)) return;
+        addedSysOnlyKeys.add(`${sem}::${normSys}`);
 
         workingList.push({
           id: `item_sys_${c.id}`,
@@ -13149,8 +13151,43 @@
             inCurriculum: true,
             inStep1: false
           },
-          diffReasons: ['나이스 편성표에 없음 (시수표 전용/자체 개설)'],
+          diffReasons: ['나이스 편성표에 없음 (시수표/업로드 전용)'],
           selectedStandard: 'KEEP_SYSTEM' // 시스템 과목은 기존 유지 기본
+        });
+      });
+
+      // 1단계 선택과목(sem1Subjects, sem2Subjects)에만 있고 나이스/시수표에 없는 과목도 SYSTEM_ONLY로 수집 (학기별 구분)
+      [1, 2].forEach(semNum => {
+        const step1List = semNum === 1 ? step1Sem1 : step1Sem2;
+        step1List.forEach((subj, sIdx) => {
+          const normSys = (typeof window.normalizeSubject === 'function')
+            ? window.normalizeSubject(subj)
+            : String(subj || '').replace(/\s+/g, '').toLowerCase();
+          if (!normSys) return;
+          const k = `${semNum}::${normSys}`;
+          if (matchedSystemKeys.has(k) || addedSysOnlyKeys.has(k)) return;
+          addedSysOnlyKeys.add(k);
+
+          workingList.push({
+            id: `item_sys_step1_${semNum}_${sIdx}`,
+            status: 'SYSTEM_ONLY',
+            grade: activeGrade,
+            semester: semNum,
+            neisItem: null,
+            systemItem: {
+              id: null,
+              subject: subj,
+              hours: 4,
+              category: '선택(1단계)',
+              division: '',
+              teacher: '',
+              originalTeacher: '',
+              inCurriculum: false,
+              inStep1: true
+            },
+            diffReasons: ['나이스 편성표에 없음 (1단계 업로드 전용)'],
+            selectedStandard: 'KEEP_SYSTEM'
+          });
         });
       });
 
@@ -13356,27 +13393,40 @@
         }
 
         const isDiff = it.status === 'DIFF';
-        const isNeisChosen = isDiff && it.selectedStandard === 'NEIS';
-        const isSysChosen = isDiff && it.selectedStandard === 'KEEP_SYSTEM';
+        const isSysOnly = it.status === 'SYSTEM_ONLY';
+        const isNeisOnly = it.status === 'NEIS_ONLY';
+        const canSelectLeftRight = isDiff || isSysOnly || isNeisOnly;
 
-        const leftTdCls = isDiff
-          ? (isNeisChosen
+        const leftStd = isSysOnly ? 'IGNORE' : 'NEIS';
+        const rightStd = isNeisOnly ? 'IGNORE' : 'KEEP_SYSTEM';
+        const isLeftChosen = canSelectLeftRight && it.selectedStandard === leftStd;
+        const isRightChosen = canSelectLeftRight && it.selectedStandard === rightStd;
+
+        const leftTdCls = canSelectLeftRight
+          ? (isLeftChosen
               ? 'py-2.5 px-3 align-middle bg-emerald-50 ring-2 ring-inset ring-emerald-500 border-r border-slate-200 cursor-pointer transition'
               : 'py-2.5 px-3 align-middle bg-white hover:bg-emerald-50/40 opacity-65 hover:opacity-100 border-r border-slate-200 cursor-pointer transition')
           : 'py-2.5 px-3 align-middle bg-emerald-50/20 border-r border-slate-200';
-        const rightTdCls = isDiff
-          ? (isSysChosen
+        const rightTdCls = canSelectLeftRight
+          ? (isRightChosen
               ? 'py-2.5 px-3 align-middle bg-indigo-50 ring-2 ring-inset ring-indigo-500 border-r border-slate-200 cursor-pointer transition'
               : 'py-2.5 px-3 align-middle bg-white hover:bg-indigo-50/40 opacity-65 hover:opacity-100 border-r border-slate-200 cursor-pointer transition')
           : 'py-2.5 px-3 align-middle border-r border-slate-200';
 
-        const leftClickAttr = isDiff ? `onclick="window.setHarmonizeItemStandard(${origIdx}, 'NEIS')" title="클릭하여 왼쪽 [입학생교육과정] 선택"` : '';
-        const rightClickAttr = isDiff ? `onclick="window.setHarmonizeItemStandard(${origIdx}, 'KEEP_SYSTEM')" title="클릭하여 오른쪽 [업로드 데이터] 선택"` : '';
-        const leftChosenBadge = isDiff
-          ? `<div class="mb-1.5"><label class="inline-flex items-center gap-1.5 cursor-pointer select-none" onclick="event.stopPropagation();"><input type="radio" name="chm_diff_${origIdx}" ${isNeisChosen ? 'checked' : ''} onchange="window.setHarmonizeItemStandard(${origIdx}, 'NEIS')" class="w-3.5 h-3.5 text-emerald-600 focus:ring-emerald-500 cursor-pointer" /><span class="text-[11px] font-extrabold ${isNeisChosen ? 'text-emerald-700' : 'text-slate-500'}">${isNeisChosen ? '선택됨' : '이 항목 선택'}</span></label></div>`
+        const leftClickAttr = canSelectLeftRight ? `onclick="window.setHarmonizeItemStandard(${origIdx}, '${leftStd}')" title="클릭하여 왼쪽 [입학생교육과정] 기준 선택"` : '';
+        const rightClickAttr = canSelectLeftRight ? `onclick="window.setHarmonizeItemStandard(${origIdx}, '${rightStd}')" title="클릭하여 오른쪽 [업로드 데이터] 기준 선택"` : '';
+        const leftLabelText = isSysOnly
+          ? (isLeftChosen ? '선택됨 (없앰/제외)' : '없음 반영 (제외)')
+          : (isNeisOnly ? (isLeftChosen ? '선택됨 (추가)' : '이 항목 추가') : (isLeftChosen ? '선택됨' : '이 항목 선택'));
+        const rightLabelText = isSysOnly
+          ? (isRightChosen ? '선택됨 (유지/추가)' : '업로드 데이터 유지')
+          : (isNeisOnly ? (isRightChosen ? '선택됨 (제외)' : '추가 안 함') : (isRightChosen ? '선택됨' : '이 항목 선택'));
+
+        const leftChosenBadge = canSelectLeftRight
+          ? `<div class="mb-1.5"><label class="inline-flex items-center gap-1.5 cursor-pointer select-none" onclick="event.stopPropagation();"><input type="radio" name="chm_choice_${origIdx}" ${isLeftChosen ? 'checked' : ''} onchange="window.setHarmonizeItemStandard(${origIdx}, '${leftStd}')" class="w-3.5 h-3.5 text-emerald-600 focus:ring-emerald-500 cursor-pointer" /><span class="text-[11px] font-extrabold ${isLeftChosen ? 'text-emerald-700' : 'text-slate-500'}">${leftLabelText}</span></label></div>`
           : '';
-        const rightChosenBadge = isDiff
-          ? `<div class="mb-1.5"><label class="inline-flex items-center gap-1.5 cursor-pointer select-none" onclick="event.stopPropagation();"><input type="radio" name="chm_diff_${origIdx}" ${isSysChosen ? 'checked' : ''} onchange="window.setHarmonizeItemStandard(${origIdx}, 'KEEP_SYSTEM')" class="w-3.5 h-3.5 text-indigo-600 focus:ring-indigo-500 cursor-pointer" /><span class="text-[11px] font-extrabold ${isSysChosen ? 'text-indigo-700' : 'text-slate-500'}">${isSysChosen ? '선택됨' : '이 항목 선택'}</span></label></div>`
+        const rightChosenBadge = canSelectLeftRight
+          ? `<div class="mb-1.5"><label class="inline-flex items-center gap-1.5 cursor-pointer select-none" onclick="event.stopPropagation();"><input type="radio" name="chm_choice_${origIdx}" ${isRightChosen ? 'checked' : ''} onchange="window.setHarmonizeItemStandard(${origIdx}, '${rightStd}')" class="w-3.5 h-3.5 text-indigo-600 focus:ring-indigo-500 cursor-pointer" /><span class="text-[11px] font-extrabold ${isRightChosen ? 'text-indigo-700' : 'text-slate-500'}">${rightLabelText}</span></label></div>`
           : '';
 
         return `
@@ -13412,58 +13462,73 @@
       const activeYear = MultiState?.activeAcademicYear || '2027학년도';
       const numGrade = parseInt(activeGrade.replace(/[^0-9]/g, '') || '2', 10);
 
-      // 1. 과목명 치환 맵 (oldName -> newName) 및 제외(IGNORE) 대상 구성
-      const renameMap = {};
+      // 1. 과목명 치환 맵 (학기별 oldName -> newName) 및 제외(IGNORE) 대상 구성 (학년·학기 엄격 구분)
+      const renameMapBySem = { 1: {}, 2: {} };
       const ignoredSystemIds = new Set();
-      const ignoredStep1Keys = new Set();
+      const ignoredStep1Keys = new Set(); // `${sem}::${normSubj}`
       let updatedCount = 0;
       let newAddedCount = 0;
       let removedCount = 0;
 
       items.forEach(it => {
+        const sem = Number(it.semester) === 2 ? 2 : 1;
         if (it.status === 'DIFF' && it.selectedStandard === 'NEIS' && it.systemItem && it.neisItem) {
           const oldName = it.systemItem.subject;
           const newName = it.neisItem.subject;
           if (oldName !== newName) {
-            renameMap[oldName] = newName;
+            renameMapBySem[sem][oldName] = newName;
           }
         } else if (it.status === 'SYSTEM_ONLY' && it.selectedStandard === 'IGNORE' && it.systemItem) {
           if (it.systemItem.id) ignoredSystemIds.add(it.systemItem.id);
           const normSubj = (typeof window.normalizeSubject === 'function')
             ? window.normalizeSubject(it.systemItem.subject)
             : String(it.systemItem.subject || '').replace(/\s+/g, '').toLowerCase();
-          if (normSubj) ignoredStep1Keys.add(`${it.semester}::${normSubj}`);
+          if (normSubj) ignoredStep1Keys.add(`${sem}::${normSubj}`);
         }
       });
 
-      // 2. 전체 시수종합 (MultiState.curriculumByAcademicYear) 업데이트
+      // 2. 전체 시수종합 (MultiState.curriculumByAcademicYear) 업데이트 — 현재 학년(numGrade) 및 해당 학기만 반영
       if (!MultiState.curriculumByAcademicYear) MultiState.curriculumByAcademicYear = {};
       if (!Array.isArray(MultiState.curriculumByAcademicYear[activeYear])) {
         MultiState.curriculumByAcademicYear[activeYear] = [];
       }
-      if (ignoredSystemIds.size > 0) {
+      if (ignoredSystemIds.size > 0 || ignoredStep1Keys.size > 0) {
         const beforeLen = MultiState.curriculumByAcademicYear[activeYear].length;
-        MultiState.curriculumByAcademicYear[activeYear] = MultiState.curriculumByAcademicYear[activeYear].filter(c => !c || !ignoredSystemIds.has(c.id));
+        MultiState.curriculumByAcademicYear[activeYear] = MultiState.curriculumByAcademicYear[activeYear].filter(c => {
+          if (!c) return false;
+          if (ignoredSystemIds.has(c.id)) return false;
+          const cg = String(c.grade || '').trim();
+          const cSem = Number(c.semester || 1) === 2 ? 2 : 1;
+          if (cg.includes(String(numGrade))) {
+            const normC = (typeof window.normalizeSubject === 'function')
+              ? window.normalizeSubject(c.subject)
+              : String(c.subject || '').replace(/\s+/g, '').toLowerCase();
+            if (ignoredStep1Keys.has(`${cSem}::${normC}`)) return false;
+          }
+          return true;
+        });
         removedCount = beforeLen - MultiState.curriculumByAcademicYear[activeYear].length;
       }
       const curricList = MultiState.curriculumByAcademicYear[activeYear];
 
-      // 2-1) 기존 시수표 과목명/시수 업데이트 (교사·분반 유지)
+      // 2-1) 기존 시수표 과목명/시수 업데이트 (교사·분반 유지, 학년·학기 일치 항목만)
       curricList.forEach(c => {
         if (!c) return;
         const cg = String(c.grade || '').trim();
         if (!cg.includes(String(numGrade))) return;
+        const cSem = Number(c.semester || 1) === 2 ? 2 : 1;
+        const semRenameMap = renameMapBySem[cSem] || {};
 
         // 치환 맵 적용
-        if (renameMap[c.subject]) {
-          c.subject = renameMap[c.subject];
+        if (semRenameMap[c.subject]) {
+          c.subject = semRenameMap[c.subject];
           c.baseSubject = (typeof window.getBaseSubjectName === 'function') ? window.getBaseSubjectName(c.subject) : c.subject;
           c.isModified = true;
           updatedCount++;
         }
 
         // DIFF 중 시수 일치화 적용
-        const matchItem = items.find(it => it.systemItem && it.systemItem.id === c.id);
+        const matchItem = items.find(it => it.systemItem && it.systemItem.id === c.id && Number(it.semester) === cSem);
         if (matchItem && matchItem.selectedStandard === 'NEIS' && matchItem.neisItem) {
           c.hours = Number(matchItem.neisItem.hours);
           c.subject = matchItem.neisItem.subject;
@@ -13538,11 +13603,12 @@
       ['sem1Subjects', 'sem2Subjects'].forEach((semKey, sIdx) => {
         const sem = sIdx + 1;
         const semCanonMap = neisCanonicalBySem[sem];
+        const semRenameMap = renameMapBySem[sem] || {};
         let subjects = Array.isArray(AppState[semKey]) ? [...AppState[semKey]] : [];
 
-        // 치환 적용 (renameMap + 나이스 공식 표기 통일) 및 제외(IGNORE) 대상 제거
+        // 치환 적용 (renameMapBySem + 나이스 공식 표기 통일) 및 제외(IGNORE) 대상 제거
         subjects = subjects.map(s => {
-          const renamed = renameMap[s] || s;
+          const renamed = semRenameMap[s] || s;
           return semCanonMap?.get(normFn(renamed)) || renamed;
         }).filter(s => !ignoredStep1Keys.has(`${sem}::${normFn(s)}`));
 
@@ -13568,15 +13634,15 @@
 
         AppState[semKey] = subjects;
 
-        // 폐강·개설 확정 목록 표기도 공식 명칭으로 통일 및 중복 제거
+        // 폐강·개설 확정 목록 표기도 공식 명칭으로 통일 및 제외 대상 제거 (해당 학기만)
         ['closedSubjects', 'openedConfirmedSubjects', 'openedUnconfirmedSubjects'].forEach(listKey => {
           if (AppState[listKey] && Array.isArray(AppState[listKey][sem])) {
             const seenList = new Set();
             AppState[listKey][sem] = AppState[listKey][sem]
-              .map(s => semCanonMap?.get(normFn(renameMap[s] || s)) || renameMap[s] || s)
+              .map(s => semCanonMap?.get(normFn(semRenameMap[s] || s)) || semRenameMap[s] || s)
               .filter(s => {
                 const nKey = normFn(s);
-                if (!nKey || seenList.has(nKey)) return false;
+                if (!nKey || seenList.has(nKey) || ignoredStep1Keys.has(`${sem}::${nKey}`)) return false;
                 seenList.add(nKey);
                 return true;
               });
@@ -13584,43 +13650,55 @@
         });
       });
 
-      // 4. 학생 수강신청 선택 내역 과목명 치환 (AppState.students)
+      // 4. 학생 수강신청 선택 내역 과목명 치환 및 제외 과목 반영 (AppState.students — 학기별 구분)
       if (Array.isArray(AppState.students)) {
         AppState.students.forEach(st => {
           if (Array.isArray(st.sem1)) {
-            st.sem1 = st.sem1.map(s => {
-              const r = renameMap[s] || s;
-              return neisCanonicalBySem[1]?.get(normFn(r)) || r;
-            });
+            st.sem1 = st.sem1
+              .map(s => {
+                const r = renameMapBySem[1][s] || s;
+                return neisCanonicalBySem[1]?.get(normFn(r)) || r;
+              })
+              .filter(s => !ignoredStep1Keys.has(`1::${normFn(s)}`));
           }
           if (Array.isArray(st.sem2)) {
-            st.sem2 = st.sem2.map(s => {
-              const r = renameMap[s] || s;
-              return neisCanonicalBySem[2]?.get(normFn(r)) || r;
-            });
+            st.sem2 = st.sem2
+              .map(s => {
+                const r = renameMapBySem[2][s] || s;
+                return neisCanonicalBySem[2]?.get(normFn(r)) || r;
+              })
+              .filter(s => !ignoredStep1Keys.has(`2::${normFn(s)}`));
           }
         });
       }
 
-      // 5. 2단계 그룹핑 배치(currentPlans, savedPlans) 과목명 치환
-      const updatePlansList = (plans) => {
+      // 5. 2단계 그룹핑 배치(currentPlans, savedPlans) 과목명 치환 및 제외 반영 (해당 학기만)
+      const updatePlansList = (plans, fallbackSem) => {
         if (!Array.isArray(plans)) return;
         plans.forEach(plan => {
           if (!plan || !Array.isArray(plan.groups)) return;
-          plan.groups.forEach(g => {
-            if (Array.isArray(g.subjects)) {
-              g.subjects = g.subjects.map(s => renameMap[s] || s);
+          const pSem = Number(plan.semester || fallbackSem || 1) === 2 ? 2 : 1;
+          const semRenameMap = renameMapBySem[pSem] || {};
+          plan.groups.forEach((g, gIdx) => {
+            if (Array.isArray(g)) {
+              plan.groups[gIdx] = g
+                .map(s => semRenameMap[s] || s)
+                .filter(s => !ignoredStep1Keys.has(`${pSem}::${normFn(String(s).replace(/-[A-Z]$/, '').trim())}`));
+            } else if (g && Array.isArray(g.subjects)) {
+              g.subjects = g.subjects
+                .map(s => semRenameMap[s] || s)
+                .filter(s => !ignoredStep1Keys.has(`${pSem}::${normFn(String(s).replace(/-[A-Z]$/, '').trim())}`));
             }
           });
         });
       };
-      if (AppState.savedPlans) updatePlansList(AppState.savedPlans);
+      if (AppState.savedPlans) updatePlansList(AppState.savedPlans, AppState.currentSemester);
       if (AppState.currentPlans) {
         [1, 2].forEach(sem => {
-          if (AppState.currentPlans[sem]) updatePlansList([AppState.currentPlans[sem]]);
+          if (AppState.currentPlans[sem]) updatePlansList([AppState.currentPlans[sem]], sem);
         });
       }
-      if (AppState.currentPlan) updatePlansList([AppState.currentPlan]);
+      if (AppState.currentPlan) updatePlansList([AppState.currentPlan], AppState.currentSemester);
 
       // 6. 3단계 교과군 자동 연동 및 공통과목 검증 제외 자동 세팅
       if (typeof getStep3Data === 'function') {
@@ -13651,8 +13729,9 @@
 
       window.closeCurriculumHarmonizeModal();
 
-      const renameSummary = Object.keys(renameMap).length > 0
-        ? `\n- 과목명 정규화(띄어쓰기 등): ${Object.keys(renameMap).length}건`
+      const totalRenamed = Object.keys(renameMapBySem[1]).length + Object.keys(renameMapBySem[2]).length;
+      const renameSummary = totalRenamed > 0
+        ? `\n- 과목명 정규화(띄어쓰기 등): ${totalRenamed}건`
         : '';
       const newSummary = newAddedCount > 0
         ? `\n- 신규 과목 편성: ${newAddedCount}건`
