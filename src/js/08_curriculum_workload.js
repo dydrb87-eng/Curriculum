@@ -2020,9 +2020,9 @@
         { wch: 14 },  // 연간 총시수
         { wch: 16 },  // 학기당 평균시수
         { wch: 4 },   // I열: 여백
-        { wch: 12 },  // J열: 학년 / 검색 라벨
-        { wch: 34 },  // K열: 1학기 미배정 / 검색 입력·1학기 과목
-        { wch: 34 },  // L열: 2학기 미배정 / 검색 안내·2학기 과목
+        { wch: 24 },  // J열: 학년 / 검색 라벨·연간 총 시수
+        { wch: 36 },  // K열: 1학기 미배정 / 검색 입력·1학기 과목
+        { wch: 36 },  // L열: 2학기 미배정 / 검색 안내·2학기 과목
         { wch: 2, hidden: true }, // M열: 여백(숨김)
         { wch: 12, hidden: true }, // N열: 교사명 참조(숨김)
         { wch: 30, hidden: true }, // O열: 1학기 과목 참조(숨김)
@@ -2306,13 +2306,13 @@
         }
       });
 
-      // 우측 '교사별 수업 시수 및 담당 과목 검색' 스타일 적용
+      // 우측 '교사별 수업 시수 및 담당 과목 검색' 파스텔톤 스타일 적용
       for (let c = 9; c <= 11; c++) {
         const refT = XLSX.utils.encode_cell({ r: searchStartR, c });
         if (ws[refT]) {
           ws[refT].s = {
             font: { name: fontKo, sz: 11.5, bold: true, color: { rgb: '1E3A8A' } },
-            fill: { fgColor: { rgb: 'E0E7FF' } },
+            fill: { fgColor: { rgb: 'EEF2FF' } },
             alignment: { horizontal: 'center', vertical: 'center' },
             border: borderThin
           };
@@ -2320,32 +2320,34 @@
       }
       // R9: 검색어 입력 행
       const refLbl = XLSX.utils.encode_cell({ r: searchStartR + 1, c: 9 });
-      if (ws[refLbl]) ws[refLbl].s = { fill: { fgColor: { rgb: '4338CA' } }, font: { name: fontKo, sz: 10, bold: true, color: { rgb: 'FFFFFF' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
+      if (ws[refLbl]) ws[refLbl].s = { fill: { fgColor: { rgb: 'E0E7FF' } }, font: { name: fontKo, sz: 10, bold: true, color: { rgb: '312E81' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
       const refInp = XLSX.utils.encode_cell({ r: searchStartR + 1, c: 10 });
-      if (ws[refInp]) ws[refInp].s = { fill: { fgColor: { rgb: 'FEF08A' } }, font: { name: fontKo, sz: 11, bold: true, color: { rgb: '0F172A' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderTotal };
+      if (ws[refInp]) ws[refInp].s = { fill: { fgColor: { rgb: 'FEF9C3' } }, font: { name: fontKo, sz: 11, bold: true, color: { rgb: '0F172A' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderTotal };
       const refHint = XLSX.utils.encode_cell({ r: searchStartR + 1, c: 11 });
       if (ws[refHint]) ws[refHint].s = { fill: { fgColor: { rgb: 'F8FAFC' } }, font: { name: fontKo, sz: 9, italic: true, color: { rgb: '64748B' } }, alignment: { horizontal: 'left', vertical: 'center' }, border: borderThin };
 
-      // R10: 시수 요약 헤더 (연간 총 시수 / 1학기 / 2학기)
-      const hourHdrBgs = ['4F46E5', '1D4ED8', '047857'];
+      // R10: 시수 요약 헤더 (연간 총 시수 / 1학기 / 2학기 - 파스텔톤)
+      const hourHdrBgs = ['E0E7FF', 'DBEAFE', 'D1FAE5'];
+      const hourHdrColors = ['3730A3', '1E40AF', '065F46'];
       for (let i = 0; i < 3; i++) {
         const refH = XLSX.utils.encode_cell({ r: searchStartR + 2, c: 9 + i });
-        if (ws[refH]) ws[refH].s = { fill: { fgColor: { rgb: hourHdrBgs[i] } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: 'FFFFFF' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
+        if (ws[refH]) ws[refH].s = { fill: { fgColor: { rgb: hourHdrBgs[i] } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: hourHdrColors[i] } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
       }
       // R11: 시수 요약 값
-      const hourValBgs = ['EEF2FF', 'EFF6FF', 'ECFDF5'];
+      const hourValBgs = ['F5F7FF', 'F0F7FF', 'F0FDF4'];
       const hourValColors = ['3730A3', '1D4ED8', '047857'];
       for (let i = 0; i < 3; i++) {
         const refV = XLSX.utils.encode_cell({ r: searchStartR + 3, c: 9 + i });
         if (ws[refV]) ws[refV].s = { fill: { fgColor: { rgb: hourValBgs[i] } }, font: { name: fontKo, sz: 10.5, bold: true, color: { rgb: hourValColors[i] } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
       }
-      // R12: 담당 과목 헤더 (J13은 J13:J{end} 병합 셀)
+      // R12: 담당 과목 헤더 (J13은 J13:J{end} 병합 셀 - 옅은 파스텔 슬레이트)
       const refSLblHdr = XLSX.utils.encode_cell({ r: searchStartR + 4, c: 9 });
-      if (ws[refSLblHdr]) ws[refSLblHdr].s = { fill: { fgColor: { rgb: '334155' } }, font: { name: fontKo, sz: 10, bold: true, color: { rgb: 'FFFFFF' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
-      const subjHdrBgs = ['0284C7', '047857'];
+      if (ws[refSLblHdr]) ws[refSLblHdr].s = { fill: { fgColor: { rgb: 'F1F5F9' } }, font: { name: fontKo, sz: 10, bold: true, color: { rgb: '334155' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
+      const subjHdrBgs = ['DBEAFE', 'D1FAE5'];
+      const subjHdrColors = ['1E40AF', '065F46'];
       for (let i = 0; i < 2; i++) {
         const refSH = XLSX.utils.encode_cell({ r: searchStartR + 4, c: 10 + i });
-        if (ws[refSH]) ws[refSH].s = { fill: { fgColor: { rgb: subjHdrBgs[i] } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: 'FFFFFF' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
+        if (ws[refSH]) ws[refSH].s = { fill: { fgColor: { rgb: subjHdrBgs[i] } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: subjHdrColors[i] } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
       }
       // R13~: 행별 담당 과목 목록
       for (let k = 1; k <= maxCourseRows; k++) {
@@ -2353,11 +2355,11 @@
         const isLast = k === maxCourseRows;
         const bdr = isLast ? borderTotal : borderThin;
         const refSLbl = XLSX.utils.encode_cell({ r, c: 9 });
-        if (ws[refSLbl]) ws[refSLbl].s = { fill: { fgColor: { rgb: '334155' } }, font: { name: fontKo, sz: 10, bold: true, color: { rgb: 'FFFFFF' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: bdr };
+        if (ws[refSLbl]) ws[refSLbl].s = { fill: { fgColor: { rgb: 'F1F5F9' } }, font: { name: fontKo, sz: 10, bold: true, color: { rgb: '334155' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: bdr };
         const refS1Box = XLSX.utils.encode_cell({ r, c: 10 });
-        if (ws[refS1Box]) ws[refS1Box].s = { fill: { fgColor: { rgb: k % 2 === 1 ? 'F0F7FF' : 'EBF5FF' } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: '1E3A8A' } }, alignment: { horizontal: 'left', vertical: 'center' }, border: bdr };
+        if (ws[refS1Box]) ws[refS1Box].s = { fill: { fgColor: { rgb: k % 2 === 1 ? 'F8FBFF' : 'FFFFFF' } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: '1E3A8A' } }, alignment: { horizontal: 'left', vertical: 'center' }, border: bdr };
         const refS2Box = XLSX.utils.encode_cell({ r, c: 11 });
-        if (ws[refS2Box]) ws[refS2Box].s = { fill: { fgColor: { rgb: k % 2 === 1 ? 'F0FDF4' : 'ECFDF5' } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: '064E3B' } }, alignment: { horizontal: 'left', vertical: 'center' }, border: bdr };
+        if (ws[refS2Box]) ws[refS2Box].s = { fill: { fgColor: { rgb: k % 2 === 1 ? 'F7FEF9' : 'FFFFFF' } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: '064E3B' } }, alignment: { horizontal: 'left', vertical: 'center' }, border: bdr };
       }
 
       return { ws, count: teachersList.length, unassignedCount };
