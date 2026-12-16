@@ -1964,43 +1964,44 @@
         return Math.max(d.sem1Courses.length, d.sem2Courses.length);
       }));
 
-      // 숨김 참조 테이블 (N~P열, 5행부터 교사별 × 과목순번별 1행씩)
+      // 숨김 참조 테이블 (N~P열 = col 13..15, 5행부터 교사별 × 과목순번별 1행씩)
       let refRowIdx = 4;
       teachersList.forEach(tName => {
         const d = teacherMap[tName];
         for (let k = 1; k <= maxCourseRows; k++) {
-          ensureAoaRowWidth(refRowIdx, 13); // M열까지 확보 -> N,O,P열 기록
+          ensureAoaRowWidth(refRowIdx, 16);
           const s1Tag = d.sem1Courses[k - 1]?.tag || (k === 1 && d.sem1Courses.length === 0 ? '(없음)' : '');
           const s2Tag = d.sem2Courses[k - 1]?.tag || (k === 1 && d.sem2Courses.length === 0 ? '(없음)' : '');
-          aoa[refRowIdx].push(`${tName}|${k}`, s1Tag, s2Tag);
+          aoa[refRowIdx][13] = `${tName}|${k}`;
+          aoa[refRowIdx][14] = s1Tag;
+          aoa[refRowIdx][15] = s2Tag;
           refRowIdx++;
         }
       });
       const refEnd1B = Math.max(refRowIdx, 5);
 
-      ensureAoaRowWidth(searchStartR, 9);
-      aoa[searchStartR].push('🔍 교사별 수업 시수 및 담당 과목 검색', '', '');
+      const setRightBoxRow = (rIdx, c9, c10, c11) => {
+        ensureAoaRowWidth(rIdx, 12);
+        aoa[rIdx][9] = c9;
+        aoa[rIdx][10] = c10;
+        aoa[rIdx][11] = c11;
+      };
 
-      ensureAoaRowWidth(searchStartR + 1, 9);
-      aoa[searchStartR + 1].push('교사명 입력', defaultSearchTeacher, '← 노란색 셀에 교사명 입력');
-
-      ensureAoaRowWidth(searchStartR + 2, 9);
-      aoa[searchStartR + 2].push('연간 총 시수 / 평균', '1학기 시수', '2학기 시수');
-
-      ensureAoaRowWidth(searchStartR + 3, 9);
-      aoa[searchStartR + 3].push(
+      setRightBoxRow(searchStartR, '🔍 교사별 수업 시수 및 담당 과목 검색', '', '');
+      setRightBoxRow(searchStartR + 1, '교사명 입력', defaultSearchTeacher, '← 노란색 셀에 교사명 입력');
+      setRightBoxRow(searchStartR + 2, '연간 총 시수 / 평균', '1학기 시수', '2학기 시수');
+      setRightBoxRow(
+        searchStartR + 3,
         { f: `IF(TRIM(K10)="","-",IFERROR(INDEX($G$5:$G$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0))&"시수 (평균 "&INDEX($H$5:$H$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0))&")","검색 결과 없음"))` },
         { f: `IF(TRIM(K10)="","-",IFERROR(INDEX($E$5:$E$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0)),"-"))` },
         { f: `IF(TRIM(K10)="","-",IFERROR(INDEX($F$5:$F$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0)),"-"))` }
       );
-
-      ensureAoaRowWidth(searchStartR + 4, 9);
-      aoa[searchStartR + 4].push('담당 과목', '1학기 담당 과목', '2학기 담당 과목');
+      setRightBoxRow(searchStartR + 4, '담당 과목', '1학기 담당 과목', '2학기 담당 과목');
 
       for (let k = 1; k <= maxCourseRows; k++) {
         const rIdx = searchStartR + 4 + k;
-        ensureAoaRowWidth(rIdx, 9);
-        aoa[rIdx].push(
+        setRightBoxRow(
+          rIdx,
           '',
           { f: `IF(TRIM($K$10)="","",IFERROR(INDEX($O$5:$O$${refEnd1B},MATCH(TRIM($K$10)&"|${k}",$N$5:$N$${refEnd1B},0)),""))` },
           { f: `IF(TRIM($K$10)="","",IFERROR(INDEX($P$5:$P$${refEnd1B},MATCH(TRIM($K$10)&"|${k}",$N$5:$N$${refEnd1B},0)),""))` }
