@@ -1955,11 +1955,28 @@
         aoa[rIdx].push(ur.grade, ur.sem1Text, ur.sem2Text);
       });
 
-      // 우측 '교사별 수업 시수 및 담당 과목 검색' 영역 (J9:L14, 숨김 참조열 N:P)
+      // 우측 '교사별 수업 시수 및 담당 과목 검색' 영역 (J9:L..., 숨김 참조열 N:P)
       const searchStartR = 8; // Excel Row 9 (J9)
       const lastDataRow1B = 4 + Math.max(dataRowsMeta.length, 1);
-      const refTeacherEnd1B = 4 + Math.max(teachersList.length, 1);
       const defaultSearchTeacher = teachersList[0] || '';
+      const maxCourseRows = Math.max(1, ...teachersList.map(t => {
+        const d = teacherMap[t];
+        return Math.max(d.sem1Courses.length, d.sem2Courses.length);
+      }));
+
+      // 숨김 참조 테이블 (N~P열, 5행부터 교사별 × 과목순번별 1행씩)
+      let refRowIdx = 4;
+      teachersList.forEach(tName => {
+        const d = teacherMap[tName];
+        for (let k = 1; k <= maxCourseRows; k++) {
+          ensureAoaRowWidth(refRowIdx, 13); // M열까지 확보 -> N,O,P열 기록
+          const s1Tag = d.sem1Courses[k - 1]?.tag || (k === 1 && d.sem1Courses.length === 0 ? '(없음)' : '');
+          const s2Tag = d.sem2Courses[k - 1]?.tag || (k === 1 && d.sem2Courses.length === 0 ? '(없음)' : '');
+          aoa[refRowIdx].push(`${tName}|${k}`, s1Tag, s2Tag);
+          refRowIdx++;
+        }
+      });
+      const refEnd1B = Math.max(refRowIdx, 5);
 
       ensureAoaRowWidth(searchStartR, 9);
       aoa[searchStartR].push('🔍 교사별 수업 시수 및 담당 과목 검색', '', '');
@@ -1968,34 +1985,27 @@
       aoa[searchStartR + 1].push('교사명 입력', defaultSearchTeacher, '← 노란색 셀에 교사명 입력');
 
       ensureAoaRowWidth(searchStartR + 2, 9);
-      aoa[searchStartR + 2].push('1학기 시수', '2학기 시수', '연간 총시수 / 평균');
+      aoa[searchStartR + 2].push('연간 총 시수 / 평균', '1학기 시수', '2학기 시수');
 
       ensureAoaRowWidth(searchStartR + 3, 9);
       aoa[searchStartR + 3].push(
-        { f: `IF(TRIM(K10)="","-",IFERROR(INDEX($E$5:$E$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0)),"검색 결과 없음"))` },
-        { f: `IF(TRIM(K10)="","-",IFERROR(INDEX($F$5:$F$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0)),"-"))` },
-        { f: `IF(TRIM(K10)="","-",IFERROR(INDEX($G$5:$G$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0))&"시수 (평균 "&INDEX($H$5:$H$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0))&")","-"))` }
+        { f: `IF(TRIM(K10)="","-",IFERROR(INDEX($G$5:$G$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0))&"시수 (평균 "&INDEX($H$5:$H$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0))&")","검색 결과 없음"))` },
+        { f: `IF(TRIM(K10)="","-",IFERROR(INDEX($E$5:$E$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0)),"-"))` },
+        { f: `IF(TRIM(K10)="","-",IFERROR(INDEX($F$5:$F$${lastDataRow1B},MATCH(TRIM(K10),$B$5:$B$${lastDataRow1B},0)),"-"))` }
       );
 
       ensureAoaRowWidth(searchStartR + 4, 9);
-      aoa[searchStartR + 4].push('구분', '1학기 담당 과목', '2학기 담당 과목');
+      aoa[searchStartR + 4].push('담당 과목', '1학기 담당 과목', '2학기 담당 과목');
 
-      ensureAoaRowWidth(searchStartR + 5, 9);
-      aoa[searchStartR + 5].push(
-        '담당 과목',
-        { f: `IF(TRIM(K10)="","-",IFERROR(INDEX($O$5:$O$${refTeacherEnd1B},MATCH(TRIM(K10),$N$5:$N$${refTeacherEnd1B},0)),"-"))` },
-        { f: `IF(TRIM(K10)="","-",IFERROR(INDEX($P$5:$P$${refTeacherEnd1B},MATCH(TRIM(K10),$N$5:$N$${refTeacherEnd1B},0)),"-"))` }
-      );
-
-      // 숨김 참조 테이블 (N~P열, 5행부터 교사별 1줄 요약)
-      teachersList.forEach((tName, tIdx) => {
-        const d = teacherMap[tName];
-        const rIdx = 4 + tIdx;
-        ensureAoaRowWidth(rIdx, 13); // M열(col 12)까지 채움 -> N열(col 13)부터 입력
-        const s1Text = d.sem1Courses.length > 0 ? d.sem1Courses.map(c => c.tag).join('\n') : '(없음)';
-        const s2Text = d.sem2Courses.length > 0 ? d.sem2Courses.map(c => c.tag).join('\n') : '(없음)';
-        aoa[rIdx].push(tName, s1Text, s2Text);
-      });
+      for (let k = 1; k <= maxCourseRows; k++) {
+        const rIdx = searchStartR + 4 + k;
+        ensureAoaRowWidth(rIdx, 9);
+        aoa[rIdx].push(
+          '',
+          { f: `IF(TRIM($K$10)="","",IFERROR(INDEX($O$5:$O$${refEnd1B},MATCH(TRIM($K$10)&"|${k}",$N$5:$N$${refEnd1B},0)),""))` },
+          { f: `IF(TRIM($K$10)="","",IFERROR(INDEX($P$5:$P$${refEnd1B},MATCH(TRIM($K$10)&"|${k}",$N$5:$N$${refEnd1B},0)),""))` }
+        );
+      }
 
       const ws = XLSX.utils.aoa_to_sheet(aoa);
 
@@ -2036,18 +2046,25 @@
         while (rowsConfig.length <= rIdx) rowsConfig.push({ hpt: 22 });
         rowsConfig[rIdx] = { hpt: Math.max(rowsConfig[rIdx].hpt || 22, neededH) };
       });
-      // 우측 검색 영역 행 높이 확보 (R8~R13)
-      const searchRowHeights = [26, 24, 22, 24, 22, 108];
-      searchRowHeights.forEach((h, i) => {
+      // 우측 검색 영역 행 높이 확보 (왼쪽과 동일하게 과목별 22pt 유지)
+      const searchBaseHeights = [26, 24, 22, 24, 22];
+      searchBaseHeights.forEach((h, i) => {
         const rIdx = searchStartR + i;
         while (rowsConfig.length <= rIdx) rowsConfig.push({ hpt: 22 });
         rowsConfig[rIdx] = { hpt: Math.max(rowsConfig[rIdx].hpt || 22, h) };
       });
+      for (let k = 1; k <= maxCourseRows; k++) {
+        const rIdx = searchStartR + 4 + k;
+        while (rowsConfig.length <= rIdx) rowsConfig.push({ hpt: 22 });
+        rowsConfig[rIdx] = { hpt: Math.max(rowsConfig[rIdx].hpt || 22, 22) };
+      }
       ws['!rows'] = rowsConfig;
 
       ws['!merges'] = [
         { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } }
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } },
+        { s: { r: searchStartR, c: 9 }, e: { r: searchStartR, c: 11 } },
+        { s: { r: searchStartR + 4, c: 9 }, e: { r: searchStartR + 4 + maxCourseRows, c: 9 } }
       ];
 
       // R0 Title
@@ -2288,20 +2305,15 @@
         }
       });
 
-      // 우측 '교사별 수업 시수 및 담당 과목 검색' 스타일 적용 (J9:L14)
+      // 우측 '교사별 수업 시수 및 담당 과목 검색' 스타일 적용
       for (let c = 9; c <= 11; c++) {
         const refT = XLSX.utils.encode_cell({ r: searchStartR, c });
         if (ws[refT]) {
           ws[refT].s = {
             font: { name: fontKo, sz: 11.5, bold: true, color: { rgb: '1E3A8A' } },
             fill: { fgColor: { rgb: 'E0E7FF' } },
-            alignment: { horizontal: 'centerContinuous', vertical: 'center' },
-            border: {
-              top: borderThin.top,
-              bottom: borderThin.bottom,
-              left: c === 9 ? borderThin.left : undefined,
-              right: c === 11 ? borderThin.right : undefined
-            }
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: borderThin
           };
         }
       }
@@ -2313,32 +2325,39 @@
       const refHint = XLSX.utils.encode_cell({ r: searchStartR + 1, c: 11 });
       if (ws[refHint]) ws[refHint].s = { fill: { fgColor: { rgb: 'F8FAFC' } }, font: { name: fontKo, sz: 9, italic: true, color: { rgb: '64748B' } }, alignment: { horizontal: 'left', vertical: 'center' }, border: borderThin };
 
-      // R10: 시수 요약 헤더
-      const hourHdrBgs = ['1D4ED8', '047857', '4F46E5'];
+      // R10: 시수 요약 헤더 (연간 총 시수 / 1학기 / 2학기)
+      const hourHdrBgs = ['4F46E5', '1D4ED8', '047857'];
       for (let i = 0; i < 3; i++) {
         const refH = XLSX.utils.encode_cell({ r: searchStartR + 2, c: 9 + i });
         if (ws[refH]) ws[refH].s = { fill: { fgColor: { rgb: hourHdrBgs[i] } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: 'FFFFFF' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
       }
       // R11: 시수 요약 값
-      const hourValBgs = ['EFF6FF', 'ECFDF5', 'EEF2FF'];
-      const hourValColors = ['1D4ED8', '047857', '3730A3'];
+      const hourValBgs = ['EEF2FF', 'EFF6FF', 'ECFDF5'];
+      const hourValColors = ['3730A3', '1D4ED8', '047857'];
       for (let i = 0; i < 3; i++) {
         const refV = XLSX.utils.encode_cell({ r: searchStartR + 3, c: 9 + i });
         if (ws[refV]) ws[refV].s = { fill: { fgColor: { rgb: hourValBgs[i] } }, font: { name: fontKo, sz: 10.5, bold: true, color: { rgb: hourValColors[i] } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
       }
-      // R12: 담당 과목 헤더
-      const subjHdrBgs = ['334155', '0284C7', '047857'];
-      for (let i = 0; i < 3; i++) {
-        const refSH = XLSX.utils.encode_cell({ r: searchStartR + 4, c: 9 + i });
+      // R12: 담당 과목 헤더 (J13은 J13:J{end} 병합 셀)
+      const refSLblHdr = XLSX.utils.encode_cell({ r: searchStartR + 4, c: 9 });
+      if (ws[refSLblHdr]) ws[refSLblHdr].s = { fill: { fgColor: { rgb: '334155' } }, font: { name: fontKo, sz: 10, bold: true, color: { rgb: 'FFFFFF' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
+      const subjHdrBgs = ['0284C7', '047857'];
+      for (let i = 0; i < 2; i++) {
+        const refSH = XLSX.utils.encode_cell({ r: searchStartR + 4, c: 10 + i });
         if (ws[refSH]) ws[refSH].s = { fill: { fgColor: { rgb: subjHdrBgs[i] } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: 'FFFFFF' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderThin };
       }
-      // R13: 담당 과목 목록
-      const refSLbl = XLSX.utils.encode_cell({ r: searchStartR + 5, c: 9 });
-      if (ws[refSLbl]) ws[refSLbl].s = { fill: { fgColor: { rgb: 'F8FAFC' } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: '334155' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: borderTotal };
-      const refS1Box = XLSX.utils.encode_cell({ r: searchStartR + 5, c: 10 });
-      if (ws[refS1Box]) ws[refS1Box].s = { fill: { fgColor: { rgb: 'F0F7FF' } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: '1E3A8A' } }, alignment: { horizontal: 'left', vertical: 'top', wrapText: true }, border: borderTotal };
-      const refS2Box = XLSX.utils.encode_cell({ r: searchStartR + 5, c: 11 });
-      if (ws[refS2Box]) ws[refS2Box].s = { fill: { fgColor: { rgb: 'F0FDF4' } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: '064E3B' } }, alignment: { horizontal: 'left', vertical: 'top', wrapText: true }, border: borderTotal };
+      // R13~: 행별 담당 과목 목록
+      for (let k = 1; k <= maxCourseRows; k++) {
+        const r = searchStartR + 4 + k;
+        const isLast = k === maxCourseRows;
+        const bdr = isLast ? borderTotal : borderThin;
+        const refSLbl = XLSX.utils.encode_cell({ r, c: 9 });
+        if (ws[refSLbl]) ws[refSLbl].s = { fill: { fgColor: { rgb: '334155' } }, font: { name: fontKo, sz: 10, bold: true, color: { rgb: 'FFFFFF' } }, alignment: { horizontal: 'center', vertical: 'center' }, border: bdr };
+        const refS1Box = XLSX.utils.encode_cell({ r, c: 10 });
+        if (ws[refS1Box]) ws[refS1Box].s = { fill: { fgColor: { rgb: k % 2 === 1 ? 'F0F7FF' : 'EBF5FF' } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: '1E3A8A' } }, alignment: { horizontal: 'left', vertical: 'center' }, border: bdr };
+        const refS2Box = XLSX.utils.encode_cell({ r, c: 11 });
+        if (ws[refS2Box]) ws[refS2Box].s = { fill: { fgColor: { rgb: k % 2 === 1 ? 'F0FDF4' : 'ECFDF5' } }, font: { name: fontKo, sz: 9.5, bold: true, color: { rgb: '064E3B' } }, alignment: { horizontal: 'left', vertical: 'center' }, border: bdr };
+      }
 
       return { ws, count: teachersList.length, unassignedCount };
     }
