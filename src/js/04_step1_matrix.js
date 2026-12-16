@@ -2286,11 +2286,7 @@
           seenNeisNorms.add(norm);
           neisUnopenedNorms.add(norm);
           neisExtraSubjects.push(nSubj.subject);
-
-          // 개설되지 않은 NEIS 교육과정 과목은 기본적으로 폐강 확정 과목으로 자동 등록 (사용자가 수동 해제한 경우 제외)
-          if (!reopenedNorms.has(norm) && !AppState.closedSubjects[sem].some(c => normalizeSubject(c) === norm)) {
-            AppState.closedSubjects[sem].push(nSubj.subject);
-          }
+          // 0명(미개설) 과목도 자동 폐강 확정하지 않고 인원에 따라 '폐강 예정' 상태로 유지 (사용자 체크 시 확정)
         });
       }
 
@@ -2326,7 +2322,19 @@
         b, counts[b] || 0, groupMap[normalizeSubject(b)]?.minGroup ?? 9999, allSubjects.indexOf(b)
       );
 
-      const openedSubjectsList = allSubjects.filter(s => !closedNorms.has(normalizeSubject(s))).sort(sortFn);
+      const openGroupList = allSubjects.filter(s => {
+        const norm = normalizeSubject(s);
+        if (closedNorms.has(norm)) return false;
+        const c = counts[s] || 0;
+        return openedConfirmedNorms.has(norm) || c > closeMax;
+      }).sort(sortFn);
+      const underPlannedList = allSubjects.filter(s => {
+        const norm = normalizeSubject(s);
+        if (closedNorms.has(norm) || openedConfirmedNorms.has(norm)) return false;
+        const c = counts[s] || 0;
+        return c <= closeMax;
+      }).sort(sortFn);
+      const openedSubjectsList = [...openGroupList, ...underPlannedList];
       const closedSubjectsList = allSubjects.filter(s => closedNorms.has(normalizeSubject(s))).sort(sortFn);
 
       updateSubjectSummaryFilterButtons(allSubjects.length, openedSubjectsList.length, closedSubjectsList.length);
@@ -2425,8 +2433,17 @@
       if (subjectData.length === 0) {
         html += `<tr><td colspan="8" class="p-8 text-center text-slate-400 font-medium">선택된 필터 조건에 해당하는 과목이 없습니다.</td></tr>`;
       } else {
+        let underSectionRendered = false;
         let closedSectionRendered = false;
         subjectData.forEach((item, idx) => {
+          if (!item.isClosed && !item.isOpenedConfirmed && item.isUnder && !underSectionRendered) {
+            underSectionRendered = true;
+            html += `<tr class="bg-rose-50/90 border-y border-rose-200">
+              <td colspan="8" class="px-3 py-1.5 text-[11px] font-bold text-rose-800 tracking-wide">
+                ⚠️ 폐강 예정 과목 목록 (${underPlannedList.length}개 · 아래쪽 모아보기)
+              </td>
+            </tr>`;
+          }
           if (subjectSummaryFilterMode === 'all' && item.isClosed && !closedSectionRendered) {
             closedSectionRendered = true;
             html += `<tr class="bg-rose-100/90 border-y-2 border-rose-300">
@@ -2604,7 +2621,6 @@
             if (!norm || baseNormSet.has(norm) || seen.has(norm)) return;
             seen.add(norm);
             extraNeis.push(nSubj.subject);
-            if (!reopenedNorms.has(norm)) closedNorms.add(norm);
           });
         }
         const combined = [...baseSubjs, ...extraNeis];
@@ -2661,7 +2677,8 @@
           b.name, b.count, b.minGroup, b.origIdx
         );
         return [
-          ...items.filter(it => !it.isClosed).sort(sortItemFn),
+          ...items.filter(it => !it.isClosed && (it.isOpenedConfirmed || !it.isUnder)).sort(sortItemFn),
+          ...items.filter(it => !it.isClosed && !it.isOpenedConfirmed && it.isUnder).sort(sortItemFn),
           ...items.filter(it => it.isClosed).sort(sortItemFn)
         ];
       };
