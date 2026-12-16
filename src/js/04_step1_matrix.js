@@ -1963,6 +1963,113 @@
     // ==========================================
     // 1단계 과목 추가 모달 및 로직 (2단계 1그룹 자동 연동)
     // ==========================================
+    window.openStep1SubjectEditModal = function() {
+      const modal = document.getElementById('step1SubjectEditModal');
+      if (!modal) return;
+      renderStep1SubjectEditModal();
+      modal.classList.remove('hidden');
+    };
+
+    window.closeStep1SubjectEditModal = function() {
+      const modal = document.getElementById('step1SubjectEditModal');
+      if (modal) modal.classList.add('hidden');
+    };
+
+    function renderStep1SubjectEditModal() {
+      const titleEl = document.getElementById('step1SubjectEditModalTitle');
+      const listEl = document.getElementById('step1SubjectEditModalList');
+      const countEl = document.getElementById('step1SubjectEditModalCount');
+      if (!listEl) return;
+
+      const sem = AppState.currentSemester || 1;
+      const gradeStr = AppState.detectedGrade || MultiState?.activeGrade || '2학년';
+      if (titleEl) titleEl.textContent = `✏️ ${gradeStr} [${sem}학기] 과목 편집`;
+
+      const subjects = sem === 1 ? (AppState.sem1Subjects || []) : (AppState.sem2Subjects || []);
+      const closedNorms = new Set((AppState.closedSubjects?.[sem] || []).map(s => normalizeSubject(s)));
+
+      if (countEl) countEl.textContent = `총 ${subjects.length}과목`;
+
+      if (subjects.length === 0) {
+        listEl.innerHTML = '<div class="text-center py-10 text-xs text-slate-400 font-medium">등록된 과목이 없습니다.</div>';
+        return;
+      }
+
+      listEl.innerHTML = subjects.map((subj, idx) => {
+        const normS = normalizeSubject(subj);
+        let stCount = 0;
+        (AppState.students || []).forEach(st => {
+          const arr = sem === 1 ? (st.sem1 || []) : (st.sem2 || []);
+          if (arr.some(s => normalizeSubject(s) === normS)) stCount++;
+        });
+        const isClosed = closedNorms.has(normS);
+        const safeSubj = String(subj || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+        return `
+          <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-white rounded-xl border border-slate-200 shadow-3xs">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xs font-bold text-slate-400 w-5 text-center shrink-0">${idx + 1}</span>
+              <span class="text-sm font-bold text-slate-800 truncate">${escapeHtml(subj)}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${stCount === 0 ? 'bg-slate-100 text-slate-500' : 'bg-blue-50 text-blue-700 border border-blue-200'} shrink-0">${stCount}명</span>
+              ${isClosed ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 shrink-0">폐강 확정</span>' : ''}
+            </div>
+            <button type="button" onclick="window.deleteStep1Subject('${safeSubj}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 rounded-lg text-xs font-bold transition cursor-pointer shrink-0">
+              🗑️ 삭제
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.deleteStep1Subject = function(subjName) {
+      const sem = AppState.currentSemester || 1;
+      const normTarget = normalizeSubject(subjName);
+      let stCount = 0;
+      (AppState.students || []).forEach(st => {
+        const arr = sem === 1 ? (st.sem1 || []) : (st.sem2 || []);
+        if (arr.some(s => normalizeSubject(s) === normTarget)) stCount++;
+      });
+
+      const warnMsg = stCount > 0
+        ? `[${sem}학기] '${subjName}' 과목을 삭제하시겠습니까?\n(이 과목을 선택한 학생 ${stCount}명의 선택 내역에서도 함께 제거됩니다.)`
+        : `[${sem}학기] '${subjName}' 과목을 삭제하시겠습니까?`;
+      if (!confirm(warnMsg)) return;
+
+      const semKey = sem === 1 ? 'sem1Subjects' : 'sem2Subjects';
+      AppState[semKey] = (AppState[semKey] || []).filter(s => normalizeSubject(s) !== normTarget);
+
+      (AppState.students || []).forEach(st => {
+        const sKey = sem === 1 ? 'sem1' : 'sem2';
+        if (Array.isArray(st[sKey])) {
+          st[sKey] = st[sKey].filter(s => normalizeSubject(s) !== normTarget);
+        }
+      });
+
+      ['closedSubjects', 'openedConfirmedSubjects', 'openedUnconfirmedSubjects'].forEach(k => {
+        if (AppState[k] && Array.isArray(AppState[k][sem])) {
+          AppState[k][sem] = AppState[k][sem].filter(s => normalizeSubject(s) !== normTarget);
+        }
+      });
+      if (AppState.subjectMemos?.[sem]) {
+        delete AppState.subjectMemos[sem][subjName];
+      }
+
+      const removeFromPlan = (plan) => {
+        if (!plan || !Array.isArray(plan.groups)) return;
+        plan.groups.forEach((grp, gIdx) => {
+          if (Array.isArray(grp)) {
+            plan.groups[gIdx] = grp.filter(s => normalizeSubject(String(s).replace(/-[A-Z]$/, '').trim()) !== normTarget);
+          }
+        });
+      };
+      if (AppState.currentPlans?.[sem]) removeFromPlan(AppState.currentPlans[sem]);
+      if (AppState.currentSemester === sem && AppState.currentPlan) removeFromPlan(AppState.currentPlan);
+
+      if (typeof saveAllState === 'function') saveAllState();
+      renderStep1();
+      renderStep1SubjectEditModal();
+    };
+
     window.openAddSubjectStep1Modal = function() {
       const activeGrade = MultiState.activeGrade || AppState.detectedGrade || '2학년';
       const activeSem = AppState.currentSemester || 1;
