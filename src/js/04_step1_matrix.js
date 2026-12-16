@@ -4337,8 +4337,12 @@
 
         const leftClickAttr = isDiff ? `onclick="window.setHarmonizeItemStandard(${origIdx}, 'NEIS')" title="클릭하여 왼쪽 [입학생교육과정] 선택"` : '';
         const rightClickAttr = isDiff ? `onclick="window.setHarmonizeItemStandard(${origIdx}, 'KEEP_SYSTEM')" title="클릭하여 오른쪽 [업로드 데이터] 선택"` : '';
-        const leftChosenBadge = isNeisChosen ? '<div class="mb-1"><span class="inline-flex items-center px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[10px] font-black">✓ 선택됨</span></div>' : '';
-        const rightChosenBadge = isSysChosen ? '<div class="mb-1"><span class="inline-flex items-center px-1.5 py-0.2 rounded bg-indigo-600 text-white text-[10px] font-black">✓ 선택됨</span></div>' : '';
+        const leftChosenBadge = isDiff
+          ? `<div class="mb-1.5"><label class="inline-flex items-center gap-1.5 cursor-pointer select-none" onclick="event.stopPropagation();"><input type="radio" name="chm_diff_${origIdx}" ${isNeisChosen ? 'checked' : ''} onchange="window.setHarmonizeItemStandard(${origIdx}, 'NEIS')" class="w-3.5 h-3.5 text-emerald-600 focus:ring-emerald-500 cursor-pointer" /><span class="text-[11px] font-extrabold ${isNeisChosen ? 'text-emerald-700' : 'text-slate-500'}">${isNeisChosen ? '선택됨' : '이 항목 선택'}</span></label></div>`
+          : '';
+        const rightChosenBadge = isDiff
+          ? `<div class="mb-1.5"><label class="inline-flex items-center gap-1.5 cursor-pointer select-none" onclick="event.stopPropagation();"><input type="radio" name="chm_diff_${origIdx}" ${isSysChosen ? 'checked' : ''} onchange="window.setHarmonizeItemStandard(${origIdx}, 'KEEP_SYSTEM')" class="w-3.5 h-3.5 text-indigo-600 focus:ring-indigo-500 cursor-pointer" /><span class="text-[11px] font-extrabold ${isSysChosen ? 'text-indigo-700' : 'text-slate-500'}">${isSysChosen ? '선택됨' : '이 항목 선택'}</span></label></div>`
+          : '';
 
         return `
           <tr class="hover:bg-slate-50/80 transition-colors">
