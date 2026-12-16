@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.16_11:58)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.16_12:24)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -83,7 +83,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.16_11:58)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.16_12:24)</span></p>
         </div>
       </div>
 
@@ -8806,9 +8806,9 @@
       switchSemester(2);
     });
 
-    function getStep1Criteria() {
-      const closeMax = Math.max(0, Number(AppState.step1Threshold ?? 3));
-      const rawConsult = AppState.step1ConsultMax;
+    function getCriteriaForState(targetState) {
+      const closeMax = Math.max(0, Number(targetState?.step1Threshold ?? 3));
+      const rawConsult = targetState?.step1ConsultMax;
       const consultMax = (rawConsult !== undefined && rawConsult !== null && !isNaN(Number(rawConsult)))
         ? Math.max(closeMax, Number(rawConsult))
         : Math.max(closeMax + 8, 11);
@@ -8818,6 +8818,10 @@
         consultMax,
         openMin: consultMax + 1
       };
+    }
+
+    function getStep1Criteria() {
+      return getCriteriaForState(AppState);
     }
 
     window.syncStep1ThresholdInputs = function() {
@@ -10723,8 +10727,8 @@
       renderSubjectSummaryTable();
     };
 
-    function getSubjectGroupMap(sem) {
-      const plan = AppState.currentPlans?.[sem] || (AppState.currentSemester === sem ? AppState.currentPlan : null);
+    function getSubjectGroupMapForState(targetState, sem) {
+      const plan = targetState?.currentPlans?.[sem] || (targetState?.currentSemester === sem ? targetState?.currentPlan : null);
       const map = {};
       if (!plan || !Array.isArray(plan.groups)) return map;
       plan.groups.forEach((grp, gIdx) => {
@@ -10745,6 +10749,10 @@
         map[norm].label = sortedNums.map(n => `${n}그룹`).join(', ');
       });
       return map;
+    }
+
+    function getSubjectGroupMap(sem) {
+      return getSubjectGroupMapForState(AppState, sem);
     }
 
     function compareStep1SummaryByMode(sortMode, nameA, countA, minGroupA, idxA, nameB, countB, minGroupB, idxB) {
@@ -11099,301 +11107,463 @@
       exportSubjectSummaryExcel();
     });
 
-    function appendSubjectSummarySheetsToWorkbook(wb) {
-      const { closeMax, consultMin, consultMax, openMin } = getStep1Criteria();
+    function resolveGradeStateForSummaryExport(gradeStr, activeGradeStr, acadYearStr) {
+      if (gradeStr === activeGradeStr) return AppState;
+      const activeDateStr = MultiState?.activeYear;
+      const found = MultiState?.data?.[acadYearStr]?.[activeDateStr]?.[gradeStr];
+      if (found && typeof found === 'object') return found;
+      return { students: [], sem1Subjects: [], sem2Subjects: [], closedSubjects: { 1: [], 2: [] }, subjectMemos: { 1: {}, 2: {} } };
+    }
+
+    function appendSubjectSummarySheetsToWorkbook(wb, options = {}) {
+      if (typeof saveAllState === 'function') saveAllState();
       window.syncStep1ThresholdInputs();
 
+      const includeAllGrades = Boolean(options.includeAllGrades);
       const acadYearStr = MultiState.activeAcademicYear || '2027학년도';
       const activeGradeStr = MultiState?.activeGrade || AppState.detectedGrade || '2학년';
-      const numGrade = parseInt(String(activeGradeStr).replace(/[^0-9]/g, '') || '2', 10);
       const neisMap = MultiState?.neisCurriculumsByAcademicYear?.[acadYearStr] || {};
-      const neisData = AppState?.neisCurriculum || neisMap[activeGradeStr];
+      const targetGrades = includeAllGrades ? ['2학년', '3학년'] : [activeGradeStr];
 
-      const buildSemData = (semNum, baseSubjs) => {
-          const closedList = AppState.closedSubjects?.[semNum] || [];
-          const closedNorms = new Set(closedList.map(c => normalizeSubject(c)));
-          const openedConfirmedNorms = new Set((AppState.openedConfirmedSubjects?.[semNum] || []).map(c => normalizeSubject(c)));
-          const openedUnconfirmedNorms = new Set((AppState.openedUnconfirmedSubjects?.[semNum] || []).map(c => normalizeSubject(c)));
-          const reopenedNorms = new Set((AppState.neisReopenedSubjects?.[semNum] || []).map(c => normalizeSubject(c)));
-          const memoMap = AppState.subjectMemos?.[semNum] || {};
-          const groupMap = getSubjectGroupMap(semNum);
+      const buildSemDataForGrade = (gradeStr, gState, semNum) => {
+        const numGrade = parseInt(String(gradeStr).replace(/[^0-9]/g, '') || '2', 10);
+        const neisData = gState?.neisCurriculum || neisMap[gradeStr];
+        const { closeMax, consultMax } = getCriteriaForState(gState);
+        const baseSubjs = semNum === 1 ? (gState?.sem1Subjects || []) : (gState?.sem2Subjects || []);
+        const students = gState?.students || [];
+        const closedList = gState?.closedSubjects?.[semNum] || [];
+        const closedNorms = new Set(closedList.map(c => normalizeSubject(c)));
+        const openedConfirmedNorms = new Set((gState?.openedConfirmedSubjects?.[semNum] || []).map(c => normalizeSubject(c)));
+        const openedUnconfirmedNorms = new Set((gState?.openedUnconfirmedSubjects?.[semNum] || []).map(c => normalizeSubject(c)));
+        const reopenedNorms = new Set((gState?.neisReopenedSubjects?.[semNum] || []).map(c => normalizeSubject(c)));
+        const memoMap = gState?.subjectMemos?.[semNum] || {};
+        const groupMap = getSubjectGroupMapForState(gState, semNum);
 
-          const baseNormSet = new Set(baseSubjs.map(s => normalizeSubject(s)));
-          const extraNeis = [];
-          if (neisData && Array.isArray(neisData.subjects)) {
-            const seen = new Set();
-            neisData.subjects.forEach(nSubj => {
-              if (!nSubj || !nSubj.subject) return;
-              if (Number(nSubj.grade) !== numGrade || Number(nSubj.semester) !== semNum || nSubj.type !== '학생선택') return;
-              const norm = normalizeSubject(nSubj.subject);
-              if (!norm || baseNormSet.has(norm) || seen.has(norm)) return;
-              seen.add(norm);
-              extraNeis.push(nSubj.subject);
-              if (!reopenedNorms.has(norm)) closedNorms.add(norm);
-            });
+        const baseNormSet = new Set(baseSubjs.map(s => normalizeSubject(s)));
+        const extraNeis = [];
+        if (neisData && Array.isArray(neisData.subjects)) {
+          const seen = new Set();
+          neisData.subjects.forEach(nSubj => {
+            if (!nSubj || !nSubj.subject) return;
+            if (Number(nSubj.grade) !== numGrade || Number(nSubj.semester) !== semNum || nSubj.type !== '학생선택') return;
+            const norm = normalizeSubject(nSubj.subject);
+            if (!norm || baseNormSet.has(norm) || seen.has(norm)) return;
+            seen.add(norm);
+            extraNeis.push(nSubj.subject);
+            if (!reopenedNorms.has(norm)) closedNorms.add(norm);
+          });
+        }
+        const combined = [...baseSubjs, ...extraNeis];
+        const items = combined.map((s, idx) => {
+          const normS = normalizeSubject(s);
+          let count = 0;
+          students.forEach(st => {
+            const arr = semNum === 1 ? (st.sem1 || []) : (st.sem2 || []);
+            if (arr.some(sub => normalizeSubject(sub) === normS)) count++;
+          });
+          const isClosed = closedNorms.has(normS);
+          const isUnder = count <= closeMax;
+          const isConsult = !isUnder && count <= consultMax;
+          const isOpenedConfirmed = !isClosed && ((count > consultMax && !openedUnconfirmedNorms.has(normS)) || (count <= consultMax && openedConfirmedNorms.has(normS)));
+          const groupLabel = (!isClosed && groupMap[normS]?.label) ? groupMap[normS].label : '-';
+          const minGroup = (!isClosed && groupMap[normS]?.minGroup !== undefined) ? groupMap[normS].minGroup : 9999;
+          let categoryLabel = '-';
+          if (typeof window.formatSubjectWithCategory === 'function') {
+            const formatted = window.formatSubjectWithCategory(s, gradeStr);
+            const catMatch = formatted && formatted.match(/^\[(.+?)\]\s*/);
+            if (catMatch && catMatch[1] && catMatch[1] !== '선택') {
+              categoryLabel = catMatch[1];
+            }
           }
-          const combined = [...baseSubjs, ...extraNeis];
-          const items = combined.map((s, idx) => {
-            const normS = normalizeSubject(s);
-            let count = 0;
-            AppState.students.forEach(st => {
-              const arr = semNum === 1 ? (st.sem1 || []) : (st.sem2 || []);
-              if (arr.some(sub => normalizeSubject(sub) === normS)) count++;
-            });
-            const isClosed = closedNorms.has(normS);
-            const isUnder = count <= closeMax;
-            const isConsult = !isUnder && count <= consultMax;
-            const isOpenedConfirmed = !isClosed && ((count > consultMax && !openedUnconfirmedNorms.has(normS)) || (count <= consultMax && openedConfirmedNorms.has(normS)));
-            const groupLabel = (!isClosed && groupMap[normS]?.label) ? groupMap[normS].label : '-';
-            const minGroup = (!isClosed && groupMap[normS]?.minGroup !== undefined) ? groupMap[normS].minGroup : 9999;
-            let categoryLabel = '-';
-            if (typeof window.formatSubjectWithCategory === 'function') {
-              const formatted = window.formatSubjectWithCategory(s, activeGradeStr);
-              const catMatch = formatted && formatted.match(/^\[(.+?)\]\s*/);
-              if (catMatch && catMatch[1] && catMatch[1] !== '선택') {
-                categoryLabel = catMatch[1];
-              }
+          if (categoryLabel === '-' && neisData && Array.isArray(neisData.subjects)) {
+            const matchedNeis = neisData.subjects.find(nSubj =>
+              nSubj && nSubj.subject &&
+              Number(nSubj.grade) === numGrade &&
+              Number(nSubj.semester) === semNum &&
+              normalizeSubject(nSubj.subject) === normS &&
+              nSubj.category
+            );
+            if (matchedNeis) {
+              categoryLabel = String(matchedNeis.category).trim();
             }
-            if (categoryLabel === '-' && neisData && Array.isArray(neisData.subjects)) {
-              const matchedNeis = neisData.subjects.find(nSubj =>
-                nSubj && nSubj.subject &&
-                Number(nSubj.grade) === numGrade &&
-                Number(nSubj.semester) === semNum &&
-                normalizeSubject(nSubj.subject) === normS &&
-                nSubj.category
-              );
-              if (matchedNeis) {
-                categoryLabel = String(matchedNeis.category).trim();
-              }
-            }
-            return {
-              origIdx: idx,
-              name: s,
-              categoryLabel,
-              groupLabel,
-              minGroup,
-              count,
-              isUnder,
-              isConsult,
-              isClosed,
-              isOpenedConfirmed,
-              memo: memoMap[s] || ''
-            };
-          });
-          const sortItemFn = (a, b) => compareStep1SummaryByMode(
-            'group_asc',
-            a.name, a.count, a.minGroup, a.origIdx,
-            b.name, b.count, b.minGroup, b.origIdx
-          );
-          return [
-            ...items.filter(it => !it.isClosed).sort(sortItemFn),
-            ...items.filter(it => it.isClosed).sort(sortItemFn)
-          ];
+          }
+          return {
+            grade: gradeStr,
+            semester: semNum,
+            origIdx: idx,
+            name: s,
+            categoryLabel,
+            groupLabel,
+            minGroup,
+            count,
+            isUnder,
+            isConsult,
+            isClosed,
+            isOpenedConfirmed,
+            memo: memoMap[s] || ''
+          };
+        });
+        const sortItemFn = (a, b) => compareStep1SummaryByMode(
+          'group_asc',
+          a.name, a.count, a.minGroup, a.origIdx,
+          b.name, b.count, b.minGroup, b.origIdx
+        );
+        return [
+          ...items.filter(it => !it.isClosed).sort(sortItemFn),
+          ...items.filter(it => it.isClosed).sort(sortItemFn)
+        ];
+      };
+
+      const pastelSem1 = {
+        titleBg: 'EEF2FF', titleText: '1E3A8A', subBg: 'F8FAFC', subText: '64748B',
+        headerBg: 'E0E7FF', headerText: '1E3A8A', headerBorder: 'A5B4FC', sumBg: 'EEF2FF', sumText: '1E3A8A'
+      };
+      const pastelSem2 = {
+        titleBg: 'ECFDF5', titleText: '065F46', subBg: 'F8FAFC', subText: '64748B',
+        headerBg: 'CCFBF1', headerText: '0F766E', headerBorder: '5EEAD4', sumBg: 'ECFDF5', sumText: '065F46'
+      };
+      const pastelCombined = {
+        titleBg: 'F1F5F9', titleText: '0F172A', subBg: 'F8FAFC', subText: '64748B',
+        headerBg: 'E2E8F0', headerText: '1E293B', headerBorder: '94A3B8', sumBg: 'F1F5F9', sumText: '0F172A'
+      };
+      const pastelCommon = {
+        rowEven: 'F8FAFC', rowOdd: 'FFFFFF', borderSoft: 'CBD5E1',
+        closedBg: 'FEE2E2', closedStatusBg: 'FECACA', closedText: 'B91C1C',
+        underBg: 'FFEDD5', underStatusBg: 'FED7AA', underText: '9A3412',
+        consultBg: 'FEFCE8', consultStatusBg: 'FEF08A', consultText: '854D0E',
+        openBg: 'F0FDF4', openStatusBg: 'DCFCE7', openText: '15803D'
+      };
+      const softBorder = {
+        top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+        bottom: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+        left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+        right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
+      };
+      const step2GroupExcelThemes = [
+        { bg: 'DBEAFE', text: '1E3A8A' },
+        { bg: 'D1FAE5', text: '064E3B' },
+        { bg: 'F3E8FF', text: '581C87' },
+        { bg: 'FEF3C7', text: '78350F' },
+        { bg: 'E0F2FE', text: '0C4A6E' },
+        { bg: 'FFE4E6', text: '881337' },
+        { bg: 'CCFBF1', text: '134E4A' }
+      ];
+
+      wb.Workbook = wb.Workbook || {};
+      wb.Workbook.Names = wb.Workbook.Names || [];
+
+      const getStatusColors = (it, isEven) => {
+        const rowBg = it.isClosed
+          ? pastelCommon.closedBg
+          : (it.isOpenedConfirmed
+            ? pastelCommon.openBg
+            : (it.isConsult
+              ? pastelCommon.consultBg
+              : (it.isUnder ? pastelCommon.underBg : (isEven ? pastelCommon.rowEven : pastelCommon.rowOdd))));
+        const textColor = it.isClosed
+          ? pastelCommon.closedText
+          : (it.isUnder && !it.isOpenedConfirmed
+            ? pastelCommon.underText
+            : (it.isConsult && !it.isOpenedConfirmed ? pastelCommon.consultText : ExcelStyler.colors.slateText));
+        const statusBg = it.isClosed
+          ? pastelCommon.closedStatusBg
+          : (it.isOpenedConfirmed
+            ? pastelCommon.openStatusBg
+            : (it.isConsult
+              ? pastelCommon.consultStatusBg
+              : (it.isUnder ? pastelCommon.underStatusBg : pastelCommon.openStatusBg)));
+        const statusColor = it.isClosed
+          ? pastelCommon.closedText
+          : (it.isOpenedConfirmed
+            ? pastelCommon.openText
+            : (it.isConsult
+              ? pastelCommon.consultText
+              : (it.isUnder ? pastelCommon.underText : pastelCommon.openText)));
+        const grpTheme = (!it.isClosed && it.minGroup >= 1 && it.minGroup !== 9999)
+          ? step2GroupExcelThemes[(it.minGroup - 1) % step2GroupExcelThemes.length]
+          : null;
+        return {
+          rowBg,
+          textColor,
+          statusBg,
+          statusColor,
+          grpBg: grpTheme ? grpTheme.bg : rowBg,
+          grpText: grpTheme ? grpTheme.text : textColor
         };
+      };
 
-        const pastelSem1 = {
-          titleBg: 'EEF2FF', titleText: '1E3A8A', subBg: 'F8FAFC', subText: '64748B',
-          headerBg: 'E0E7FF', headerText: '1E3A8A', headerBorder: 'A5B4FC', sumBg: 'EEF2FF', sumText: '1E3A8A'
-        };
-        const pastelSem2 = {
-          titleBg: 'ECFDF5', titleText: '065F46', subBg: 'F8FAFC', subText: '64748B',
-          headerBg: 'CCFBF1', headerText: '0F766E', headerBorder: '5EEAD4', sumBg: 'ECFDF5', sumText: '065F46'
-        };
-        const pastelCommon = {
-          rowEven: 'F8FAFC', rowOdd: 'FFFFFF', borderSoft: 'CBD5E1',
-          closedBg: 'FEE2E2', closedStatusBg: 'FECACA', closedText: 'B91C1C',
-          underBg: 'FFEDD5', underStatusBg: 'FED7AA', underText: '9A3412',
-          consultBg: 'FEFCE8', consultStatusBg: 'FEF08A', consultText: '854D0E',
-          openBg: 'F0FDF4', openStatusBg: 'DCFCE7', openText: '15803D'
-        };
-        const softBorder = {
-          top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-          bottom: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-          left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-          right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
-        };
+      const buildSemSheet = (gradeStr, gState, semNum, items, theme, topLineColor, sheetName) => {
+        const { closeMax, consultMin, consultMax, openMin } = getCriteriaForState(gState);
+        const semRows = [];
+        const semRowHeights = [];
+        const semMerges = [];
 
-        wb.Workbook = wb.Workbook || {};
-        wb.Workbook.Names = wb.Workbook.Names || [];
+        semRows.push([`${acadYearStr} ${gradeStr} [${semNum}학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
+        semRows.push([`폐강 기준: ${closeMax}명 이하 | 협의: ${consultMax >= consultMin ? `${consultMin}~${consultMax}명` : '없음'} | 개설: ${openMin}명 이상 | 전체: ${items.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
+        semRows.push([]);
+        semRows.push(['연번', '그룹', '교과군', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '폐강 보류 및 비고 메모']);
 
-        const buildSemSheet = (semNum, items, theme, topLineColor, sheetIdx) => {
-          const semRows = [];
-          const semRowHeights = [];
-          const semMerges = [];
+        semMerges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } });
+        semMerges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: 8 } });
+        semRowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
 
-          semRows.push([`${acadYearStr} ${activeGradeStr} [${semNum}학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
-          semRows.push([`폐강 기준: ${closeMax}명 이하 | 협의: ${consultMax >= consultMin ? `${consultMin}~${consultMax}명` : '없음'} | 개설: ${openMin}명 이상 | 전체: ${items.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
-          semRows.push([]);
-          semRows.push(['연번', '그룹', '교과군', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '폐강 보류 및 비고 메모']);
+        let underCnt = 0, closedCnt = 0, openedCnt = 0, totalCnt = 0;
+        items.forEach((it, idx) => {
+          totalCnt += it.count;
+          if (it.isClosed) closedCnt++;
+          else if (it.isOpenedConfirmed) openedCnt++;
+          else if (it.isUnder) underCnt++;
+          const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isConsult ? '협의' : (it.isUnder ? '[폐강 예정]' : '개설')));
+          semRows.push([idx + 1, it.groupLabel, it.categoryLabel, it.name, `${it.count}명`, status, it.isClosed ? '확정 (제외)' : '', it.isOpenedConfirmed ? '확정' : '', it.memo]);
+          semRowHeights.push({ hpt: 20 });
+        });
 
-          semMerges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } });
-          semMerges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: 8 } });
-          semRowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
+        const sumRow = semRows.length;
+        semRows.push(['합계', '-', '-', `전체 ${items.length}개 과목`, `총 ${totalCnt}건`, `[예정] ${underCnt}개`, `[폐강] ${closedCnt}개`, `[개설] ${openedCnt}개`, '']);
+        semRowHeights.push({ hpt: 24 });
 
-          let underCnt = 0, closedCnt = 0, openedCnt = 0, totalCnt = 0;
-          items.forEach((it, idx) => {
-            totalCnt += it.count;
-            if (it.isClosed) closedCnt++;
-            else if (it.isOpenedConfirmed) openedCnt++;
-            else if (it.isUnder) underCnt++;
-            const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isConsult ? '협의' : (it.isUnder ? '[폐강 예정]' : '개설')));
-            semRows.push([idx + 1, it.groupLabel, it.categoryLabel, it.name, `${it.count}명`, status, it.isClosed ? '확정 (제외)' : '', it.isOpenedConfirmed ? '확정' : '', it.memo]);
-            semRowHeights.push({ hpt: 20 });
-          });
+        const ws = XLSX.utils.aoa_to_sheet(semRows);
+        ws['!merges'] = semMerges;
+        ws['!cols'] = [
+          { wch: 7 }, { wch: 12 }, { wch: 14 }, { wch: 26 },
+          { wch: 15 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 30 }
+        ];
+        ws['!rows'] = semRowHeights;
 
-          const sumRow = semRows.length;
-          semRows.push(['합계', '-', '-', `전체 ${items.length}개 과목`, `총 ${totalCnt}건`, `[예정] ${underCnt}개`, `[폐강] ${closedCnt}개`, `[개설] ${openedCnt}개`, '']);
-          semRowHeights.push({ hpt: 24 });
-
-          const ws = XLSX.utils.aoa_to_sheet(semRows);
-          ws['!merges'] = semMerges;
-          ws['!cols'] = [
-            { wch: 7 },
-            { wch: 12 },
-            { wch: 14 },
-            { wch: 26 },
-            { wch: 15 },
-            { wch: 14 },
-            { wch: 14 },
-            { wch: 12 },
-            { wch: 30 }
-          ];
-          ws['!rows'] = semRowHeights;
-
-          ExcelStyler.setRange(ws, 0, 0, 0, 8, {
-            font: { name: ExcelStyler.fontFamily, sz: 13, bold: true, color: { rgb: theme.titleText } },
-            fill: { fgColor: { rgb: theme.titleBg } },
+        ExcelStyler.setRange(ws, 0, 0, 0, 8, {
+          font: { name: ExcelStyler.fontFamily, sz: 13, bold: true, color: { rgb: theme.titleText } },
+          fill: { fgColor: { rgb: theme.titleBg } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: {
+            top: { style: 'medium', color: { rgb: topLineColor } },
+            bottom: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+            left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+            right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
+          }
+        });
+        ExcelStyler.setRange(ws, 1, 0, 1, 8, {
+          font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: theme.subText } },
+          fill: { fgColor: { rgb: theme.subBg } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: {
+            top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+            bottom: { style: 'medium', color: { rgb: topLineColor } },
+            left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+            right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
+          }
+        });
+        for (let c = 0; c < 9; c++) {
+          ExcelStyler.setCell(ws, 3, c, {
+            font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: theme.headerText } },
+            fill: { fgColor: { rgb: theme.headerBg } },
             alignment: { horizontal: 'center', vertical: 'center' },
             border: {
-              top: { style: 'medium', color: { rgb: topLineColor } },
-              bottom: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+              top: { style: 'medium', color: { rgb: theme.headerBorder } },
+              bottom: { style: 'medium', color: { rgb: theme.headerBorder } },
               left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
               right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
             }
           });
-          ExcelStyler.setRange(ws, 1, 0, 1, 8, {
-            font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: theme.subText } },
-            fill: { fgColor: { rgb: theme.subBg } },
-            alignment: { horizontal: 'center', vertical: 'center' },
+        }
+        items.forEach((it, idx) => {
+          const r = 4 + idx;
+          const sc = getStatusColors(it, idx % 2 === 1);
+          ExcelStyler.setCell(ws, r, 0, { font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: sc.textColor } }, fill: { fgColor: { rgb: sc.rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 1, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.groupLabel !== '-', color: { rgb: sc.grpText } }, fill: { fgColor: { rgb: sc.grpBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 2, { font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: sc.textColor } }, fill: { fgColor: { rgb: sc.rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 3, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: sc.textColor } }, fill: { fgColor: { rgb: sc.rowBg } }, alignment: { horizontal: 'left', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 4, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: sc.textColor } }, fill: { fgColor: { rgb: sc.rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 5, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: sc.statusColor } }, fill: { fgColor: { rgb: sc.statusBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 6, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isClosed, color: { rgb: it.isClosed ? pastelCommon.closedText : sc.textColor } }, fill: { fgColor: { rgb: it.isClosed ? pastelCommon.closedStatusBg : sc.rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 7, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isOpenedConfirmed, color: { rgb: it.isOpenedConfirmed ? pastelCommon.openText : sc.textColor } }, fill: { fgColor: { rgb: it.isOpenedConfirmed ? pastelCommon.openStatusBg : sc.rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 8, { font: { name: ExcelStyler.fontFamily, sz: 9, color: { rgb: ExcelStyler.colors.slateMuted } }, fill: { fgColor: { rgb: sc.rowBg } }, alignment: { horizontal: 'left', vertical: 'center', wrapText: true }, border: softBorder });
+        });
+        for (let c = 0; c < 9; c++) {
+          ExcelStyler.setCell(ws, sumRow, c, {
+            font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: theme.sumText } },
+            fill: { fgColor: { rgb: theme.sumBg } },
+            alignment: { horizontal: c === 3 || c === 8 ? 'left' : 'center', vertical: 'center' },
             border: {
-              top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-              bottom: { style: 'medium', color: { rgb: topLineColor } },
+              top: { style: 'thin', color: { rgb: theme.headerBorder } },
+              bottom: { style: 'double', color: { rgb: theme.headerBorder } },
               left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
               right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
             }
           });
-          for (let c = 0; c < 9; c++) {
-            ExcelStyler.setCell(ws, 3, c, {
-              font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: theme.headerText } },
-              fill: { fgColor: { rgb: theme.headerBg } },
-              alignment: { horizontal: 'center', vertical: 'center' },
-              border: {
-                top: { style: 'medium', color: { rgb: theme.headerBorder } },
-                bottom: { style: 'medium', color: { rgb: theme.headerBorder } },
-                left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-                right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
-              }
-            });
+        }
+
+        ws['!pageSetup'] = { paperSize: 9, orientation: 'portrait', fitToWidth: 1, fitToHeight: 1, fitToPage: true };
+        ws['!sheetPr'] = { pageSetUpPr: { fitToPage: true } };
+        ws['!printOptions'] = { horizontalCentered: true };
+        ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+
+        const sheetIdx = (wb.SheetNames || []).length;
+        wb.Workbook.Names.push({
+          Name: '_xlnm.Print_Area',
+          Ref: `'${sheetName}'!$A$1:$I$${semRows.length}`,
+          Sheet: sheetIdx
+        });
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      };
+
+      const buildCombinedSummarySheet = (allItems) => {
+        const sheetName = '전체 통합';
+        const rows = [];
+        const rowHeights = [];
+        const merges = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 10 } },
+          { s: { r: 1, c: 0 }, e: { r: 1, c: 10 } }
+        ];
+
+        rows.push([`${acadYearStr} 전학년(2·3학년) 과목별 수강 인원 및 개설·폐강 현황 전체 통합표`]);
+        rows.push([`대상: 2학년 1·2학기, 3학년 1·2학기 전체 | 총 과목 수: ${allItems.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
+        rows.push([]);
+        rows.push(['연번', '학년', '학기', '그룹', '교과군', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '폐강 보류 및 비고 메모']);
+        rowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
+
+        let underCnt = 0, closedCnt = 0, openedCnt = 0, totalCnt = 0;
+        allItems.forEach((it, idx) => {
+          totalCnt += it.count;
+          if (it.isClosed) closedCnt++;
+          else if (it.isOpenedConfirmed) openedCnt++;
+          else if (it.isUnder) underCnt++;
+          const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isConsult ? '협의' : (it.isUnder ? '[폐강 예정]' : '개설')));
+          rows.push([
+            idx + 1, it.grade, `${it.semester}학기`, it.groupLabel, it.categoryLabel,
+            it.name, `${it.count}명`, status,
+            it.isClosed ? '확정 (제외)' : '', it.isOpenedConfirmed ? '확정' : '', it.memo
+          ]);
+          rowHeights.push({ hpt: 20 });
+        });
+
+        const sumRow = rows.length;
+        rows.push(['합계', '전체', '-', '-', '-', `총 ${allItems.length}개 과목`, `총 ${totalCnt}건`, `[예정] ${underCnt}개`, `[폐강] ${closedCnt}개`, `[개설] ${openedCnt}개`, '']);
+        rowHeights.push({ hpt: 24 });
+
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!merges'] = merges;
+        ws['!cols'] = [
+          { wch: 7 }, { wch: 9 }, { wch: 9 }, { wch: 12 }, { wch: 14 }, { wch: 26 },
+          { wch: 15 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 30 }
+        ];
+        ws['!rows'] = rowHeights;
+
+        ExcelStyler.setRange(ws, 0, 0, 0, 10, {
+          font: { name: ExcelStyler.fontFamily, sz: 13, bold: true, color: { rgb: pastelCombined.titleText } },
+          fill: { fgColor: { rgb: pastelCombined.titleBg } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: {
+            top: { style: 'medium', color: { rgb: '64748B' } },
+            bottom: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+            left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+            right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
           }
-          const step2GroupExcelThemes = [
-            { bg: 'DBEAFE', text: '1E3A8A' }, // 1: blue-100 / blue-900
-            { bg: 'D1FAE5', text: '064E3B' }, // 2: emerald-100 / emerald-900
-            { bg: 'F3E8FF', text: '581C87' }, // 3: purple-100 / purple-900
-            { bg: 'FEF3C7', text: '78350F' }, // 4: amber-100 / amber-900
-            { bg: 'E0F2FE', text: '0C4A6E' }, // 5: sky-100 / sky-900
-            { bg: 'FFE4E6', text: '881337' }, // 6: rose-100 / rose-900
-            { bg: 'CCFBF1', text: '134E4A' }  // 7: teal-100 / teal-900
-          ];
-          items.forEach((it, idx) => {
-            const r = 4 + idx;
-            const isEven = idx % 2 === 1;
-            const rowBg = it.isClosed
-              ? pastelCommon.closedBg
-              : (it.isOpenedConfirmed
-                ? pastelCommon.openBg
-                : (it.isConsult
-                  ? pastelCommon.consultBg
-                  : (it.isUnder ? pastelCommon.underBg : (isEven ? pastelCommon.rowEven : pastelCommon.rowOdd))));
-            const textColor = it.isClosed
-              ? pastelCommon.closedText
-              : (it.isUnder && !it.isOpenedConfirmed
-                ? pastelCommon.underText
-                : (it.isConsult && !it.isOpenedConfirmed ? pastelCommon.consultText : ExcelStyler.colors.slateText));
-            const statusBg = it.isClosed
-              ? pastelCommon.closedStatusBg
-              : (it.isOpenedConfirmed
-                ? pastelCommon.openStatusBg
-                : (it.isConsult
-                  ? pastelCommon.consultStatusBg
-                  : (it.isUnder ? pastelCommon.underStatusBg : pastelCommon.openStatusBg)));
-            const statusColor = it.isClosed
-              ? pastelCommon.closedText
-              : (it.isOpenedConfirmed
-                ? pastelCommon.openText
-                : (it.isConsult
-                  ? pastelCommon.consultText
-                  : (it.isUnder ? pastelCommon.underText : pastelCommon.openText)));
-            const grpTheme = (!it.isClosed && it.minGroup >= 1 && it.minGroup !== 9999)
-              ? step2GroupExcelThemes[(it.minGroup - 1) % step2GroupExcelThemes.length]
-              : null;
-            const grpBg = grpTheme ? grpTheme.bg : rowBg;
-            const grpText = grpTheme ? grpTheme.text : textColor;
-
-            ExcelStyler.setCell(ws, r, 0, { font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
-            ExcelStyler.setCell(ws, r, 1, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.groupLabel !== '-', color: { rgb: grpText } }, fill: { fgColor: { rgb: grpBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
-            ExcelStyler.setCell(ws, r, 2, { font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
-            ExcelStyler.setCell(ws, r, 3, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'left', vertical: 'center' }, border: softBorder });
-            ExcelStyler.setCell(ws, r, 4, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: textColor } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
-            ExcelStyler.setCell(ws, r, 5, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: statusColor } }, fill: { fgColor: { rgb: statusBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
-            ExcelStyler.setCell(ws, r, 6, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isClosed, color: { rgb: it.isClosed ? pastelCommon.closedText : textColor } }, fill: { fgColor: { rgb: it.isClosed ? pastelCommon.closedStatusBg : rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
-            ExcelStyler.setCell(ws, r, 7, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isOpenedConfirmed, color: { rgb: it.isOpenedConfirmed ? pastelCommon.openText : textColor } }, fill: { fgColor: { rgb: it.isOpenedConfirmed ? pastelCommon.openStatusBg : rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
-            ExcelStyler.setCell(ws, r, 8, { font: { name: ExcelStyler.fontFamily, sz: 9, color: { rgb: ExcelStyler.colors.slateMuted } }, fill: { fgColor: { rgb: rowBg } }, alignment: { horizontal: 'left', vertical: 'center', wrapText: true }, border: softBorder });
-          });
-          for (let c = 0; c < 9; c++) {
-            ExcelStyler.setCell(ws, sumRow, c, {
-              font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: theme.sumText } },
-              fill: { fgColor: { rgb: theme.sumBg } },
-              alignment: { horizontal: c === 3 || c === 8 ? 'left' : 'center', vertical: 'center' },
-              border: {
-                top: { style: 'thin', color: { rgb: theme.headerBorder } },
-                bottom: { style: 'double', color: { rgb: theme.headerBorder } },
-                left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
-                right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
-              }
-            });
+        });
+        ExcelStyler.setRange(ws, 1, 0, 1, 10, {
+          font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: pastelCombined.subText } },
+          fill: { fgColor: { rgb: pastelCombined.subBg } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: {
+            top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+            bottom: { style: 'medium', color: { rgb: '64748B' } },
+            left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+            right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
           }
-
-          ws['!pageSetup'] = { paperSize: 9, orientation: 'portrait', fitToWidth: 1, fitToHeight: 1, fitToPage: true };
-          ws['!sheetPr'] = { pageSetUpPr: { fitToPage: true } };
-          ws['!printOptions'] = { horizontalCentered: true };
-          ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
-
-          const sheetName = `${semNum}학기_개설_폐강현황`;
-          wb.Workbook.Names.push({
-            Name: '_xlnm.Print_Area',
-            Ref: `'${sheetName}'!$A$1:$I$${semRows.length}`,
-            Sheet: sheetIdx
+        });
+        for (let c = 0; c < 11; c++) {
+          ExcelStyler.setCell(ws, 3, c, {
+            font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: pastelCombined.headerText } },
+            fill: { fgColor: { rgb: pastelCombined.headerBg } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: {
+              top: { style: 'medium', color: { rgb: pastelCombined.headerBorder } },
+              bottom: { style: 'medium', color: { rgb: pastelCombined.headerBorder } },
+              left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+              right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
+            }
           });
-          XLSX.utils.book_append_sheet(wb, ws, sheetName);
-        };
+        }
+        allItems.forEach((it, idx) => {
+          const r = 4 + idx;
+          const sc = getStatusColors(it, idx % 2 === 1);
+          const gBg = it.grade === '2학년' ? 'E0F2FE' : 'EDE9FE';
+          const gText = it.grade === '2학년' ? '0369A1' : '5B21B6';
+          const sBg = it.semester === 1 ? 'EFF6FF' : 'ECFDF5';
+          const sText = it.semester === 1 ? '1D4ED8' : '047857';
 
-        const sem1Items = buildSemData(1, AppState.sem1Subjects || []);
-        const sem2Items = buildSemData(2, AppState.sem2Subjects || []);
-        const baseSheetIdx = (wb.SheetNames || []).length;
-        buildSemSheet(1, sem1Items, pastelSem1, '93C5FD', baseSheetIdx);
-        buildSemSheet(2, sem2Items, pastelSem2, '6EE7B7', baseSheetIdx + 1);
+          ExcelStyler.setCell(ws, r, 0, { font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: sc.textColor } }, fill: { fgColor: { rgb: sc.rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 1, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: gText } }, fill: { fgColor: { rgb: gBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 2, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: sText } }, fill: { fgColor: { rgb: sBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 3, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.groupLabel !== '-', color: { rgb: sc.grpText } }, fill: { fgColor: { rgb: sc.grpBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 4, { font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: sc.textColor } }, fill: { fgColor: { rgb: sc.rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 5, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: sc.textColor } }, fill: { fgColor: { rgb: sc.rowBg } }, alignment: { horizontal: 'left', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 6, { font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: sc.textColor } }, fill: { fgColor: { rgb: sc.rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 7, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: true, color: { rgb: sc.statusColor } }, fill: { fgColor: { rgb: sc.statusBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 8, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isClosed, color: { rgb: it.isClosed ? pastelCommon.closedText : sc.textColor } }, fill: { fgColor: { rgb: it.isClosed ? pastelCommon.closedStatusBg : sc.rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 9, { font: { name: ExcelStyler.fontFamily, sz: 9.5, bold: it.isOpenedConfirmed, color: { rgb: it.isOpenedConfirmed ? pastelCommon.openText : sc.textColor } }, fill: { fgColor: { rgb: it.isOpenedConfirmed ? pastelCommon.openStatusBg : sc.rowBg } }, alignment: { horizontal: 'center', vertical: 'center' }, border: softBorder });
+          ExcelStyler.setCell(ws, r, 10, { font: { name: ExcelStyler.fontFamily, sz: 9, color: { rgb: ExcelStyler.colors.slateMuted } }, fill: { fgColor: { rgb: sc.rowBg } }, alignment: { horizontal: 'left', vertical: 'center', wrapText: true }, border: softBorder });
+        });
+        for (let c = 0; c < 11; c++) {
+          ExcelStyler.setCell(ws, sumRow, c, {
+            font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: pastelCombined.sumText } },
+            fill: { fgColor: { rgb: pastelCombined.sumBg } },
+            alignment: { horizontal: c === 5 || c === 10 ? 'left' : 'center', vertical: 'center' },
+            border: {
+              top: { style: 'thin', color: { rgb: pastelCombined.headerBorder } },
+              bottom: { style: 'double', color: { rgb: pastelCombined.headerBorder } },
+              left: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
+              right: { style: 'thin', color: { rgb: pastelCommon.borderSoft } }
+            }
+          });
+        }
+
+        ws['!pageSetup'] = { paperSize: 9, orientation: 'landscape', fitToWidth: 1, fitToHeight: 0, fitToPage: true };
+        ws['!sheetPr'] = { pageSetUpPr: { fitToPage: true } };
+        ws['!printOptions'] = { horizontalCentered: true };
+        ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+
+        const sheetIdx = (wb.SheetNames || []).length;
+        wb.Workbook.Names.push({
+          Name: '_xlnm.Print_Area',
+          Ref: `'${sheetName}'!$A$1:$K$${rows.length}`,
+          Sheet: sheetIdx
+        });
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      };
+
+      const allCombinedItems = [];
+      targetGrades.forEach(gradeStr => {
+        const gState = resolveGradeStateForSummaryExport(gradeStr, activeGradeStr, acadYearStr);
+        const sem1Items = buildSemDataForGrade(gradeStr, gState, 1);
+        const sem2Items = buildSemDataForGrade(gradeStr, gState, 2);
+        const prefix = includeAllGrades ? `${gradeStr}_` : '';
+        buildSemSheet(gradeStr, gState, 1, sem1Items, pastelSem1, '93C5FD', `${prefix}1학기_개설_폐강현황`);
+        buildSemSheet(gradeStr, gState, 2, sem2Items, pastelSem2, '6EE7B7', `${prefix}2학기_개설_폐강현황`);
+        if (includeAllGrades) {
+          allCombinedItems.push(...sem1Items, ...sem2Items);
+        }
+      });
+
+      if (includeAllGrades) {
+        buildCombinedSummarySheet(allCombinedItems);
+      }
     }
 
     function exportSubjectSummaryExcel() {
       try {
-        if (!AppState.students || AppState.students.length === 0) {
+        const acadYearStr = MultiState.activeAcademicYear || '2027학년도';
+        const activeGradeStr = MultiState?.activeGrade || AppState.detectedGrade || '2학년';
+        const hasAnyData = ['2학년', '3학년'].some(g => {
+          const st = resolveGradeStateForSummaryExport(g, activeGradeStr, acadYearStr);
+          return (st?.students || []).length > 0 || (st?.sem1Subjects || []).length > 0 || (st?.sem2Subjects || []).length > 0;
+        });
+        if (!hasAnyData) {
           alert('다운로드할 1단계 학생 수강신청 데이터가 없습니다. 먼저 엑셀 파일을 업로드해주세요.');
           return;
         }
         const wb = XLSX.utils.book_new();
-        appendSubjectSummarySheetsToWorkbook(wb);
-        const activeGradeStr = MultiState?.activeGrade || AppState.detectedGrade || '2학년';
-        const fileName = buildExportFileName(`${activeGradeStr} 과목별 개설 폐강현황표`, "xlsx");
+        appendSubjectSummarySheetsToWorkbook(wb, { includeAllGrades: true });
+        const fileName = buildExportFileName(`전학년(2·3학년) 과목별 개설 폐강현황표`, "xlsx");
         window.saveExcelFile(wb, fileName);
       } catch (err) {
         console.error('exportSubjectSummaryExcel error:', err);
@@ -20301,6 +20471,9 @@ function createSangjiCourseSelectionForm() {
         togetherPairs: JSON.parse(JSON.stringify(AppState.togetherPairs || { 1: [], 2: [] })),
         separatePairs: JSON.parse(JSON.stringify(AppState.separatePairs || { 1: [], 2: [] })),
         closedSubjects: JSON.parse(JSON.stringify(AppState.closedSubjects || { 1: [], 2: [] })),
+        openedConfirmedSubjects: JSON.parse(JSON.stringify(AppState.openedConfirmedSubjects || { 1: [], 2: [] })),
+        openedUnconfirmedSubjects: JSON.parse(JSON.stringify(AppState.openedUnconfirmedSubjects || { 1: [], 2: [] })),
+        neisReopenedSubjects: JSON.parse(JSON.stringify(AppState.neisReopenedSubjects || { 1: [], 2: [] })),
         _closedImportedFromPrev: Boolean(AppState._closedImportedFromPrev),
         subjectMemos: JSON.parse(JSON.stringify(AppState.subjectMemos || { 1: {}, 2: {} })),
         studentPins: JSON.parse(JSON.stringify(AppState.studentPins || [])),
