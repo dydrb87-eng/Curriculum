@@ -1440,7 +1440,7 @@
       let html = '<thead><tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300 sticky top-0 z-20">';
       html += `<th onclick="window.handleStep1ColHeaderClick('classNum')" class="p-2.5 text-center border-r border-slate-200 w-12 bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 반 순서 정렬">반${getStep1SortIcon('classNum')}</th>`;
       html += `<th onclick="window.handleStep1ColHeaderClick('studentNum')" class="p-2.5 text-center border-r border-slate-200 w-12 bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 번호 순서 정렬">번호${getStep1SortIcon('studentNum')}</th>`;
-      html += `<th onclick="window.handleStep1ColHeaderClick('name')" class="p-2.5 text-left border-r border-slate-200 w-28 bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 이름 순서 정렬">이름${getStep1SortIcon('name')}</th>`;
+      html += `<th onclick="window.handleStep1ColHeaderClick('name')" class="p-2.5 text-left border-r border-slate-200 min-w-[150px] w-36 whitespace-nowrap bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 이름 순서 정렬">이름${getStep1SortIcon('name')}</th>`;
       html += `<th onclick="window.handleStep1ColHeaderClick('career')" class="p-2.5 text-left border-r border-slate-200 w-28 bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 진로 순서 정렬">진로·관심학과${getStep1SortIcon('career')}</th>`;
 
       subjects.forEach(s => {
@@ -1507,9 +1507,9 @@
         html += `<tr class="${rowBg} hover:bg-blue-50/60 transition-colors">`;
         html += `<td class="p-2 text-center border-r border-slate-200 font-medium">${st.classNum}</td>`;
         html += `<td class="p-2 text-center border-r border-slate-200 font-medium">${st.studentNum}</td>`;
-        html += `<td class="p-2 border-r border-slate-200">
-          <div class="flex items-center justify-between gap-1">
-            <span class="font-bold text-slate-900">${st.name}</span>
+        html += `<td class="p-2 border-r border-slate-200 whitespace-nowrap">
+          <div class="flex items-center justify-between gap-1.5 whitespace-nowrap">
+            <span class="font-bold text-slate-900 whitespace-nowrap">${st.name}</span>
             <div class="flex items-center gap-0.5 shrink-0">
               ${isModified ? `
                 <span class="px-1 py-0.2 rounded text-[10px] bg-amber-100 text-amber-800 font-extrabold border border-amber-300 shadow-2xs" title="선택 과목이 수정됨">수정</span>
