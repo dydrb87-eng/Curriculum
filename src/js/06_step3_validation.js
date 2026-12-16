@@ -1251,8 +1251,10 @@
         if (groupName === '과학') return cats.find(c => c.name.includes('과학'));
         if (groupName === '체육') return cats.find(c => c.name.includes('체육'));
         if (groupName === '예술') return cats.find(c => c.name.includes('예술'));
-        // 기술·가정, 정보, 제2외국어, 한문, 교양 (개별 교과군 우선 배정, 합산 그룹 제외)
-        return cats.find(c => !isCombinedLifeLiberalExactName(c.name) && c.name.includes(groupName))
+        // 기술·가정, 정보, 제2외국어, 한문, 교양 (개별 교과군 정확 매칭 최우선)
+        const normG = groupName.replace(/[\s·]/g, '');
+        return cats.find(c => !isCombinedLifeLiberalExactName(c.name) && String(c.name || '').replace(/[\s·]/g, '') === normG)
+          || cats.find(c => !isCombinedLifeLiberalExactName(c.name) && c.name.includes(groupName))
           || cats.find(c => !isCombinedLifeLiberalExactName(c.name) && (c.name.includes('생활') || c.name.includes('교양') || c.name.includes('기술') || c.name.includes('정보') || c.name.includes('제2외국어')));
       };
 
@@ -6120,9 +6122,13 @@
         let targetCatId = null;
         const pdfGroup = getDefault2022GroupForSubject(clean);
         if (pdfGroup) {
-          const matched = categories.find(c => {
+          const normPdfG = pdfGroup.replace(/[\s·]/g, '');
+          const nonCombinedCats = categories.filter(c => {
+            const cn = String(c.name || '').trim();
+            return !isCombinedKorEngMathExactName(cn) && !isCombinedLifeLiberalExactName(cn);
+          });
+          const matched = nonCombinedCats.find(c => {
             const cName = String(c.name || '').trim();
-            if (isCombinedKorEngMathExactName(cName)) return false;
             if (pdfGroup === '국어') return cName === '국어' || cName.includes('국어');
             if (pdfGroup === '수학') return cName === '수학' || cName.includes('수학');
             if (pdfGroup === '영어') return cName === '영어' || cName.includes('영어');
@@ -6130,7 +6136,10 @@
             if (pdfGroup === '과학') return cName.includes('과학');
             if (pdfGroup === '체육') return cName.includes('체육');
             if (pdfGroup === '예술') return cName.includes('예술');
-            return cName.includes(pdfGroup) || cName.includes('생활') || cName.includes('교양') || cName.includes('기술') || cName.includes('정보') || cName.includes('제2외국어');
+            return cName.replace(/[\s·]/g, '') === normPdfG || cName.includes(pdfGroup);
+          }) || nonCombinedCats.find(c => {
+            const cName = String(c.name || '').trim();
+            return cName.includes('생활') || cName.includes('교양') || cName.includes('기술') || cName.includes('정보') || cName.includes('제2외국어');
           });
           if (matched) targetCatId = matched.id;
         } else if (histCat && /^한국사/.test(clean)) {
@@ -8616,6 +8625,7 @@
       if (mainCats.length === 0 && typeof getDefault2022GroupForSubject === 'function') {
         const pdfGroup = getDefault2022GroupForSubject(subject);
         if (pdfGroup) {
+          const normPdfG = pdfGroup.replace(/[\s·]/g, '');
           const matched = tCats.find(tc => {
             const n = String(tc.name || '');
             if (pdfGroup === '국어') return n === '국어' || n.includes('국어');
@@ -8625,7 +8635,10 @@
             if (pdfGroup === '과학') return n.includes('과학');
             if (pdfGroup === '체육') return n.includes('체육');
             if (pdfGroup === '예술') return n.includes('예술');
-            return n.includes(pdfGroup) || n.includes('생활') || n.includes('교양') || n.includes('기술') || n.includes('정보') || n.includes('제2외국어');
+            return n.replace(/[\s·]/g, '') === normPdfG || n.includes(pdfGroup);
+          }) || tCats.find(tc => {
+            const n = String(tc.name || '');
+            return n.includes('생활') || n.includes('교양') || n.includes('기술') || n.includes('정보') || n.includes('제2외국어');
           });
           if (matched) return matched.id;
         }
