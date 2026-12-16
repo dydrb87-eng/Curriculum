@@ -1080,18 +1080,12 @@
             <div class="flex flex-wrap items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
               <span class="text-xs font-bold text-slate-700">기준 인원:</span>
               <div class="inline-flex items-center gap-1 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                <input type="number" id="thresholdInput" min="0" max="100" value="3" class="w-12 px-1 py-0.5 text-xs text-center font-bold border border-rose-300 rounded bg-white text-rose-800 focus:ring-2 focus:ring-rose-400 outline-none" title="이 인원 이하일 때 폐강 예정(음영)으로 표시">
-                <span class="text-[11px] font-bold text-rose-700">명 이하 폐강</span>
+                <input type="number" id="thresholdInput" min="0" max="100" value="3" class="w-12 px-1 py-0.5 text-xs text-center font-bold border border-rose-300 rounded bg-white text-rose-800 focus:ring-2 focus:ring-rose-400 outline-none" title="이 인원 이하일 때 폐강 예정으로 표시">
+                <span class="text-[11px] font-bold text-rose-700">명 이하 폐강 예정</span>
               </div>
-              <div class="inline-flex items-center gap-1 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                <input type="number" id="consultMinInput" min="1" max="100" value="4" class="w-12 px-1 py-0.5 text-xs text-center font-bold border border-amber-300 rounded bg-white text-amber-800 focus:ring-2 focus:ring-amber-400 outline-none" title="협의 구간 최소 인원 (폐강 기준 + 1)">
-                <span class="text-[11px] font-bold text-amber-700">~</span>
-                <input type="number" id="consultMaxInput" min="0" max="100" value="11" class="w-12 px-1 py-0.5 text-xs text-center font-bold border border-amber-300 rounded bg-white text-amber-800 focus:ring-2 focus:ring-amber-400 outline-none" title="협의 구간 최대 인원">
-                <span class="text-[11px] font-bold text-amber-700">명 협의</span>
-              </div>
-              <div class="inline-flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                <input type="number" id="openMinInput" min="1" max="101" value="12" class="w-12 px-1 py-0.5 text-xs text-center font-bold border border-emerald-300 rounded bg-white text-emerald-800 focus:ring-2 focus:ring-emerald-400 outline-none" title="이 인원 이상일 때 개설 확정 기본 체크">
-                <span class="text-[11px] font-bold text-emerald-700">명 이상 개설</span>
+              <div class="inline-flex items-center gap-1 bg-emerald-50/70 px-2 py-0.5 rounded border border-emerald-200">
+                <span id="openPlannedMinLabel" class="text-[11px] font-black text-emerald-700">4</span>
+                <span class="text-[11px] font-bold text-emerald-700">명 이상 개설 예정</span>
               </div>
             </div>
 

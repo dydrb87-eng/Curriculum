@@ -200,52 +200,16 @@
     }
 
     window.syncStep1ThresholdInputs = function() {
-      const { closeMax, consultMin, consultMax, openMin } = getStep1Criteria();
+      const { closeMax } = getStep1Criteria();
       const tEl = document.getElementById('thresholdInput');
-      const cMinEl = document.getElementById('consultMinInput');
-      const cMaxEl = document.getElementById('consultMaxInput');
-      const oMinEl = document.getElementById('openMinInput');
+      const oLabelEl = document.getElementById('openPlannedMinLabel');
       if (tEl && document.activeElement !== tEl) tEl.value = closeMax;
-      if (cMinEl && document.activeElement !== cMinEl) cMinEl.value = consultMin;
-      if (cMaxEl && document.activeElement !== cMaxEl) cMaxEl.value = consultMax;
-      if (oMinEl && document.activeElement !== oMinEl) oMinEl.value = openMin;
+      if (oLabelEl) oLabelEl.textContent = String(closeMax + 1);
     };
 
     thresholdInput?.addEventListener('input', (e) => {
       const val = Math.max(0, parseInt(e.target.value, 10) || 0);
       AppState.step1Threshold = val;
-      if ((AppState.step1ConsultMax ?? 0) < val) {
-        AppState.step1ConsultMax = val;
-      }
-      window.syncStep1ThresholdInputs();
-      renderStep1();
-      saveAllState();
-    });
-
-    document.getElementById('consultMinInput')?.addEventListener('input', (e) => {
-      const cMin = Math.max(1, parseInt(e.target.value, 10) || 1);
-      AppState.step1Threshold = Math.max(0, cMin - 1);
-      if ((AppState.step1ConsultMax ?? 0) < AppState.step1Threshold) {
-        AppState.step1ConsultMax = AppState.step1Threshold;
-      }
-      window.syncStep1ThresholdInputs();
-      renderStep1();
-      saveAllState();
-    });
-
-    document.getElementById('consultMaxInput')?.addEventListener('input', (e) => {
-      const cMax = Math.max(0, parseInt(e.target.value, 10) || 0);
-      const closeMax = Math.max(0, Number(AppState.step1Threshold ?? 3));
-      AppState.step1ConsultMax = Math.max(closeMax, cMax);
-      window.syncStep1ThresholdInputs();
-      renderStep1();
-      saveAllState();
-    });
-
-    document.getElementById('openMinInput')?.addEventListener('input', (e) => {
-      const oMin = Math.max(1, parseInt(e.target.value, 10) || 1);
-      const closeMax = Math.max(0, Number(AppState.step1Threshold ?? 3));
-      AppState.step1ConsultMax = Math.max(closeMax, oMin - 1);
       window.syncStep1ThresholdInputs();
       renderStep1();
       saveAllState();
@@ -1879,35 +1843,26 @@
       saveAllState();
     };
 
-    // Toggle Subject Opened Confirmed (개설 확정 / 해제 - 기준 인원 초과 시 기본 체크, 이하 시 수동 확정 가능)
-    window.toggleSubjectOpened = function(subjectName, count, threshold) {
+    // Toggle Subject Opened Confirmed (개설 확정 / 해제 - 사용자가 개설 확정 체크를 눌렀을 때만 확정)
+    window.toggleSubjectOpened = function(subjectName) {
       const sem = AppState.currentSemester;
       if (!AppState.openedConfirmedSubjects) AppState.openedConfirmedSubjects = { 1: [], 2: [] };
       if (!AppState.openedConfirmedSubjects[sem]) AppState.openedConfirmedSubjects[sem] = [];
-      if (!AppState.openedUnconfirmedSubjects) AppState.openedUnconfirmedSubjects = { 1: [], 2: [] };
-      if (!AppState.openedUnconfirmedSubjects[sem]) AppState.openedUnconfirmedSubjects[sem] = [];
       if (!AppState.closedSubjects) AppState.closedSubjects = { 1: [], 2: [] };
       if (!AppState.closedSubjects[sem]) AppState.closedSubjects[sem] = [];
 
       const normTarget = normalizeSubject(subjectName);
       const isClosed = AppState.closedSubjects[sem].some(s => normalizeSubject(s) === normTarget);
-      const isCurrentlyOpened = !isClosed && (
-        (count > threshold && !AppState.openedUnconfirmedSubjects[sem].some(s => normalizeSubject(s) === normTarget)) ||
-        (count <= threshold && AppState.openedConfirmedSubjects[sem].some(s => normalizeSubject(s) === normTarget))
-      );
+      const isCurrentlyOpened = !isClosed && AppState.openedConfirmedSubjects[sem].some(s => normalizeSubject(s) === normTarget);
 
       let plan = AppState.currentPlans?.[sem] || (AppState.currentSemester === sem ? AppState.currentPlan : null);
 
       if (isCurrentlyOpened) {
-        // 개설 확정 해제
+        // 개설 확정 해제 -> 인원에 따른 폐강 예정 / 개설 예정 상태로 복귀
         AppState.openedConfirmedSubjects[sem] = AppState.openedConfirmedSubjects[sem].filter(s => normalizeSubject(s) !== normTarget);
-        if (count > threshold && !AppState.openedUnconfirmedSubjects[sem].some(s => normalizeSubject(s) === normTarget)) {
-          AppState.openedUnconfirmedSubjects[sem].push(subjectName);
-        }
       } else {
         // 개설 확정 체크 -> 폐강 확정 상태였다면 자동 해제 후 2단계 1그룹 복귀
-        AppState.openedUnconfirmedSubjects[sem] = AppState.openedUnconfirmedSubjects[sem].filter(s => normalizeSubject(s) !== normTarget);
-        if (count <= threshold && !AppState.openedConfirmedSubjects[sem].some(s => normalizeSubject(s) === normTarget)) {
+        if (!AppState.openedConfirmedSubjects[sem].some(s => normalizeSubject(s) === normTarget)) {
           AppState.openedConfirmedSubjects[sem].push(subjectName);
         }
         if (isClosed) {
@@ -2388,7 +2343,7 @@
 
       let totalCount = 0;
       let underCount = 0;
-      let consultCount = 0;
+      let openPlannedCount = 0;
       let closedCount = 0;
       let openedConfirmedCount = 0;
 
@@ -2399,10 +2354,10 @@
         if (closedNorms.has(norm)) {
           closedCount++;
         } else {
-          const isOpenConf = (c > consultMax && !openedUnconfirmedNorms.has(norm)) || (c <= consultMax && openedConfirmedNorms.has(norm));
+          const isOpenConf = openedConfirmedNorms.has(norm);
           if (isOpenConf) openedConfirmedCount++;
           else if (c <= closeMax) underCount++;
-          else if (c <= consultMax) consultCount++;
+          else openPlannedCount++;
         }
       });
 
@@ -2416,8 +2371,7 @@
         const isClosed = closedNorms.has(normSubj);
         const isNeisUnopened = neisUnopenedNorms.has(normSubj);
         const isUnder = count <= closeMax;
-        const isConsult = !isUnder && count <= consultMax;
-        const isOpenedConfirmed = !isClosed && ((count > consultMax && !openedUnconfirmedNorms.has(normSubj)) || (count <= consultMax && openedConfirmedNorms.has(normSubj)));
+        const isOpenedConfirmed = !isClosed && openedConfirmedNorms.has(normSubj);
         const groupInfo = isClosed ? null : groupMap[normSubj];
         const memoStr = memoMap[subj] || '';
         const isNewlyAdded = subj.includes('(신설)') || memoStr.includes('과목 신설') || memoStr.includes('신설');
@@ -2429,7 +2383,6 @@
           groupNums: groupInfo ? groupInfo.sortedNums : [],
           count: count,
           isUnder: isUnder,
-          isConsult: isConsult,
           isClosed: isClosed,
           isOpenedConfirmed: isOpenedConfirmed,
           isNeisUnopened: isNeisUnopened,
@@ -2486,12 +2439,12 @@
           let rowStyle = '';
           if (item.isClosed) {
             rowStyle = 'style="background-color: #fee2e2;"';
-          } else if (item.isNewlyAdded) {
-            rowStyle = 'style="background-color: #f0fdfa;"';
-          } else if (item.isUnder && !item.isOpenedConfirmed) {
+          } else if (item.isOpenedConfirmed) {
+            rowStyle = 'style="background-color: #ecfdf5;"';
+          } else if (item.isUnder) {
             rowStyle = 'style="background-color: #fef2f2;"';
-          } else if (item.isConsult && !item.isOpenedConfirmed) {
-            rowStyle = 'style="background-color: #fffbeb;"';
+          } else {
+            rowStyle = 'style="background-color: #f7fef9;"';
           }
           
           // Group badge (2단계 groupThemes와 동일한 그룹별 색상 동기화)
@@ -2514,24 +2467,18 @@
           // Count badge
           const countBadge = item.isUnder
             ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">${item.count}명</span>`
-            : (item.isConsult
-              ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">${item.count}명</span>`
-              : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200">${item.count}명</span>`);
+            : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200">${item.count}명</span>`;
 
-          // Status badge
+          // Status badge (인원에 따라 폐강 예정 / 개설 예정, 체크 시 폐강 확정 / 개설 확정)
           let statusBadge = '';
           if (item.isClosed) {
             statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black bg-rose-700 text-white shadow-xs">[폐강 확정]</span>`;
-          } else if (item.isNewlyAdded) {
-            statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-300 shadow-3xs">신설 개설</span>`;
           } else if (item.isOpenedConfirmed) {
-            statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">개설 확정</span>`;
-          } else if (item.isConsult) {
-            statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">협의</span>`;
+            statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">개설 확정</span>`;
           } else if (item.isUnder) {
             statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300 animate-pulse">[폐강 예정]</span>`;
           } else {
-            statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">개설</span>`;
+            statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">개설 예정</span>`;
           }
 
           // Closed Checkbox & Opened Confirmed Checkbox
@@ -2544,7 +2491,7 @@
           `;
           const openedCheckboxHtml = `
             <label class="inline-flex items-center justify-center cursor-pointer p-1 rounded-md transition-colors ${item.isOpenedConfirmed ? 'bg-emerald-100 border border-emerald-400 text-emerald-900 font-extrabold shadow-2xs' : 'hover:bg-slate-100 border border-slate-200'}" title="${item.isOpenedConfirmed ? '개설 확정 해제' : '개설 확정 체크 (폐강 확정 해제 포함)'}">
-              <input type="checkbox" onchange="window.toggleSubjectOpened('${safeItemName}', ${item.count}, ${consultMax})" ${item.isOpenedConfirmed ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+              <input type="checkbox" onchange="window.toggleSubjectOpened('${safeItemName}')" ${item.isOpenedConfirmed ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer">
               <span class="ml-1.5 text-xs ${item.isOpenedConfirmed ? 'font-black text-emerald-800' : 'text-slate-600 font-medium'}">${item.isOpenedConfirmed ? '확정' : '체크'}</span>
             </label>
           `;
@@ -2598,10 +2545,10 @@
             과목 수 (표시: ${displayedSubjects.length}개 / 전체: ${allSubjects.length}개)
           </td>
           <td class="p-2.5 text-center border-r border-slate-300 text-blue-700 font-bold">총 ${totalCount}건</td>
-          <td class="p-2.5 text-center border-r border-slate-300 text-slate-700 font-bold">[예정] ${underCount} · [협의] ${consultCount}</td>
+          <td class="p-2.5 text-center border-r border-slate-300 text-slate-700 font-bold">[폐강예정] ${underCount} · [개설예정] ${openPlannedCount}</td>
           <td class="p-2.5 text-center border-r border-slate-300 text-rose-700 font-bold">[폐강 확정] ${closedCount}개</td>
           <td class="p-2.5 text-center border-r border-slate-300 text-emerald-700 font-bold">[개설 확정] ${openedConfirmedCount}개</td>
-          <td class="p-2.5 text-left text-slate-500 font-medium pl-3">폐강 ${closeMax}명 이하 · 협의 ${consultMax >= consultMin ? `${consultMin}~${consultMax}명` : '없음'} · 개설 ${openMin}명 이상</td>
+          <td class="p-2.5 text-left text-slate-500 font-medium pl-3">폐강 예정 ${closeMax}명 이하 · 개설 예정 ${closeMax + 1}명 이상 (체크 시 확정)</td>
         </tr>
       </tfoot>`;
 
@@ -2670,8 +2617,7 @@
           });
           const isClosed = closedNorms.has(normS);
           const isUnder = count <= closeMax;
-          const isConsult = !isUnder && count <= consultMax;
-          const isOpenedConfirmed = !isClosed && ((count > consultMax && !openedUnconfirmedNorms.has(normS)) || (count <= consultMax && openedConfirmedNorms.has(normS)));
+          const isOpenedConfirmed = !isClosed && openedConfirmedNorms.has(normS);
           const groupLabel = (!isClosed && groupMap[normS]?.label) ? groupMap[normS].label : '-';
           const minGroup = (!isClosed && groupMap[normS]?.minGroup !== undefined) ? groupMap[normS].minGroup : 9999;
           let categoryLabel = '-';
@@ -2704,7 +2650,6 @@
             minGroup,
             count,
             isUnder,
-            isConsult,
             isClosed,
             isOpenedConfirmed,
             memo: memoMap[s] || ''
@@ -2736,9 +2681,9 @@
       const pastelCommon = {
         rowEven: 'F8FAFC', rowOdd: 'FFFFFF', borderSoft: 'CBD5E1',
         closedBg: 'FEE2E2', closedStatusBg: 'FECACA', closedText: 'B91C1C',
-        underBg: 'FFEDD5', underStatusBg: 'FED7AA', underText: '9A3412',
-        consultBg: 'FEFCE8', consultStatusBg: 'FEF08A', consultText: '854D0E',
-        openBg: 'F0FDF4', openStatusBg: 'DCFCE7', openText: '15803D'
+        underBg: 'FEF2F2', underStatusBg: 'FEE2E2', underText: 'DC2626',
+        openBg: 'ECFDF5', openStatusBg: 'DCFCE7', openText: '15803D',
+        openPlannedBg: 'F7FEFA', openPlannedStatusBg: 'ECFDF5', openPlannedText: '059669'
       };
       const softBorder = {
         top: { style: 'thin', color: { rgb: pastelCommon.borderSoft } },
@@ -2764,28 +2709,22 @@
           ? pastelCommon.closedBg
           : (it.isOpenedConfirmed
             ? pastelCommon.openBg
-            : (it.isConsult
-              ? pastelCommon.consultBg
-              : (it.isUnder ? pastelCommon.underBg : (isEven ? pastelCommon.rowEven : pastelCommon.rowOdd))));
+            : (it.isUnder ? pastelCommon.underBg : pastelCommon.openPlannedBg));
         const textColor = it.isClosed
           ? pastelCommon.closedText
-          : (it.isUnder && !it.isOpenedConfirmed
-            ? pastelCommon.underText
-            : (it.isConsult && !it.isOpenedConfirmed ? pastelCommon.consultText : ExcelStyler.colors.slateText));
+          : (it.isOpenedConfirmed
+            ? pastelCommon.openText
+            : (it.isUnder ? pastelCommon.underText : ExcelStyler.colors.slateText));
         const statusBg = it.isClosed
           ? pastelCommon.closedStatusBg
           : (it.isOpenedConfirmed
             ? pastelCommon.openStatusBg
-            : (it.isConsult
-              ? pastelCommon.consultStatusBg
-              : (it.isUnder ? pastelCommon.underStatusBg : pastelCommon.openStatusBg)));
+            : (it.isUnder ? pastelCommon.underStatusBg : pastelCommon.openPlannedStatusBg));
         const statusColor = it.isClosed
           ? pastelCommon.closedText
           : (it.isOpenedConfirmed
             ? pastelCommon.openText
-            : (it.isConsult
-              ? pastelCommon.consultText
-              : (it.isUnder ? pastelCommon.underText : pastelCommon.openText)));
+            : (it.isUnder ? pastelCommon.underText : pastelCommon.openPlannedText));
         const grpTheme = (!it.isClosed && it.minGroup >= 1 && it.minGroup !== 9999)
           ? step2GroupExcelThemes[(it.minGroup - 1) % step2GroupExcelThemes.length]
           : null;
@@ -2800,13 +2739,13 @@
       };
 
       const buildSemSheet = (gradeStr, gState, semNum, items, theme, topLineColor, sheetName) => {
-        const { closeMax, consultMin, consultMax, openMin } = getCriteriaForState(gState);
+        const { closeMax } = getCriteriaForState(gState);
         const semRows = [];
         const semRowHeights = [];
         const semMerges = [];
 
         semRows.push([`${acadYearStr} ${gradeStr} [${semNum}학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
-        semRows.push([`폐강 기준: ${closeMax}명 이하 | 협의: ${consultMax >= consultMin ? `${consultMin}~${consultMax}명` : '없음'} | 개설: ${openMin}명 이상 | 전체: ${items.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
+        semRows.push([`폐강 예정: ${closeMax}명 이하 | 개설 예정: ${closeMax + 1}명 이상 (체크 시 확정) | 전체: ${items.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
         semRows.push([]);
         semRows.push(['연번', '그룹', '교과군', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '업무 담당자 및 교과협의회 의견']);
 
@@ -2814,19 +2753,20 @@
         semMerges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: 8 } });
         semRowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
 
-        let underCnt = 0, closedCnt = 0, openedCnt = 0, totalCnt = 0;
+        let underCnt = 0, openPlannedCnt = 0, closedCnt = 0, openedCnt = 0, totalCnt = 0;
         items.forEach((it, idx) => {
           totalCnt += it.count;
           if (it.isClosed) closedCnt++;
           else if (it.isOpenedConfirmed) openedCnt++;
           else if (it.isUnder) underCnt++;
-          const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isConsult ? '협의' : (it.isUnder ? '[폐강 예정]' : '개설')));
+          else openPlannedCnt++;
+          const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isUnder ? '[폐강 예정]' : '개설 예정'));
           semRows.push([idx + 1, it.groupLabel, it.categoryLabel, it.name, `${it.count}명`, status, it.isClosed ? '확정 (제외)' : '', it.isOpenedConfirmed ? '확정' : '', it.memo]);
           semRowHeights.push({ hpt: 20 });
         });
 
         const sumRow = semRows.length;
-        semRows.push(['합계', '-', '-', `전체 ${items.length}개 과목`, `총 ${totalCnt}건`, `[예정] ${underCnt}개`, `[폐강] ${closedCnt}개`, `[개설] ${openedCnt}개`, '']);
+        semRows.push(['합계', '-', '-', `전체 ${items.length}개 과목`, `총 ${totalCnt}건`, `폐강예정 ${underCnt} · 개설예정 ${openPlannedCnt}`, `[폐강] ${closedCnt}개`, `[개설] ${openedCnt}개`, '']);
         semRowHeights.push({ hpt: 24 });
 
         const ws = XLSX.utils.aoa_to_sheet(semRows);
@@ -2929,13 +2869,14 @@
         rows.push(['연번', '학년', '학기', '그룹', '교과군', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '업무 담당자 및 교과협의회 의견']);
         rowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
 
-        let underCnt = 0, closedCnt = 0, openedCnt = 0, totalCnt = 0;
+        let underCnt = 0, openPlannedCnt = 0, closedCnt = 0, openedCnt = 0, totalCnt = 0;
         allItems.forEach((it, idx) => {
           totalCnt += it.count;
           if (it.isClosed) closedCnt++;
           else if (it.isOpenedConfirmed) openedCnt++;
           else if (it.isUnder) underCnt++;
-          const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isConsult ? '협의' : (it.isUnder ? '[폐강 예정]' : '개설')));
+          else openPlannedCnt++;
+          const status = it.isClosed ? '[폐강 확정]' : (it.isOpenedConfirmed ? '개설 확정' : (it.isUnder ? '[폐강 예정]' : '개설 예정'));
           rows.push([
             idx + 1, it.grade, `${it.semester}학기`, it.groupLabel, it.categoryLabel,
             it.name, `${it.count}명`, status,
@@ -2945,7 +2886,7 @@
         });
 
         const sumRow = rows.length;
-        rows.push(['합계', '전체', '-', '-', '-', `총 ${allItems.length}개 과목`, `총 ${totalCnt}건`, `[예정] ${underCnt}개`, `[폐강] ${closedCnt}개`, `[개설] ${openedCnt}개`, '']);
+        rows.push(['합계', '전체', '-', '-', '-', `총 ${allItems.length}개 과목`, `총 ${totalCnt}건`, `폐강예정 ${underCnt} · 개설예정 ${openPlannedCnt}`, `[폐강] ${closedCnt}개`, `[개설] ${openedCnt}개`, '']);
         rowHeights.push({ hpt: 24 });
 
         const ws = XLSX.utils.aoa_to_sheet(rows);
