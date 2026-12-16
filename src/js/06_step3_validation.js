@@ -162,8 +162,8 @@
         });
       }
 
-      // 교과군 표준 순서 정렬: 국어, 수학, 영어, 한국사, 사회, 과학, 체육, 예술, 생활·교양 등, 국어/영어/수학
-      const orderPriority = ['국어', '수학', '영어', '한국사', '사회', '과학', '체육', '예술', '생활·교양·기술·가정·정보·제2외국어', '국어/영어/수학', '국어/수학/영어'];
+      // 교과군 표준 순서 정렬: 국어, 수학, 영어, 한국사, 사회, 과학, 체육, 예술, 기술·가정, 정보, 제2외국어, 한문, 교양, 생활·교양 등, 국어/영어/수학
+      const orderPriority = ['국어', '수학', '영어', '한국사', '사회', '과학', '체육', '예술', '기술·가정', '정보', '제2외국어', '한문', '교양', '생활·교양·기술·가정·정보·제2외국어', '국어/영어/수학', '국어/수학/영어'];
       data.categories.sort((a, b) => {
         const ia = orderPriority.indexOf(a.name);
         const ib = orderPriority.indexOf(b.name);
@@ -172,6 +172,72 @@
         if (ib === -1) return -1;
         return ia - ib;
       });
+
+      // 기존에 '생활·교양·기술·가정·정보·제2외국어' 하나로 묶여 있던 교과군을 '기술·가정', '정보', '제2외국어', '한문', '교양'으로 자동 분리(이수조건용 합산 그룹은 유지)
+      const combinedLifeCat = (data.categories || []).find(c => isCombinedLifeLiberalExactName(c.name));
+      const subLifeDefs = [
+        { key: '기술·가정', idPrefix: 'cat_tech_', color: 'cyan' },
+        { key: '정보', idPrefix: 'cat_info_', color: 'sky' },
+        { key: '제2외국어', idPrefix: 'cat_lang2_', color: 'teal' },
+        { key: '한문', idPrefix: 'cat_hanmun_', color: 'amber' },
+        { key: '교양', idPrefix: 'cat_liberal_', color: 'emerald' }
+      ];
+      let addedLifeSub = false;
+      subLifeDefs.forEach((def, idx) => {
+        if (!data.categories.some(c => String(c.name || '').replace(/[\s·]/g, '') === def.key.replace(/[\s·]/g, ''))) {
+          data.categories.push({
+            id: def.idPrefix + (Date.now() + 100 + idx),
+            name: def.key,
+            color: def.color,
+            targetGrade: '전체',
+            targetSemester: 'all',
+            ruleType: 'none',
+            minCredits: 0,
+            maxCredits: 0,
+            minCount: 0,
+            maxCount: 0,
+            exactCount: 0
+          });
+          addedLifeSub = true;
+        }
+      });
+      if (combinedLifeCat && data.mappings) {
+        const findSubCatByKey = (kName) => data.categories.find(c => String(c.name || '').replace(/[\s·]/g, '') === kName.replace(/[\s·]/g, ''));
+        const inferLifeSubGroup = (subjName) => {
+          const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(subjName) : String(subjName || '').trim();
+          const g22 = (typeof getDefault2022GroupForSubject === 'function') ? getDefault2022GroupForSubject(clean) : null;
+          if (g22 && subLifeDefs.some(d => d.key === g22)) return g22;
+          const n = clean.replace(/\s+/g, '');
+          if (/정보|인공지능|데이터|소프트웨어|프로그래밍|코딩/.test(n)) return '정보';
+          if (/한문/.test(n)) return '한문';
+          if (/일본어|중국어|프랑스어|독일어|스페인어|러시아어|아랍어|베트남어|제2외국어/.test(n)) return '제2외국어';
+          if (/기술|가정|공학|농업|해양|지식재산|로봇|생활과학|생애|아동/.test(n)) return '기술·가정';
+          return '교양';
+        };
+        const migrateMapObj = (mapObj) => {
+          if (!mapObj) return;
+          Object.keys(mapObj).forEach(k => {
+            if (mapObj[k] === combinedLifeCat.id) {
+              const subjPart = k.includes('::') ? k.split('::').slice(1).join('::') : k;
+              const targetKey = inferLifeSubGroup(subjPart);
+              const subCat = findSubCatByKey(targetKey);
+              if (subCat) mapObj[k] = subCat.id;
+            }
+          });
+        };
+        migrateMapObj(data.mappings);
+        migrateMapObj(data.manualMappings);
+      }
+      if (addedLifeSub) {
+        data.categories.sort((a, b) => {
+          const ia = orderPriority.indexOf(a.name);
+          const ib = orderPriority.indexOf(b.name);
+          if (ia === -1 && ib === -1) return 0;
+          if (ia === -1) return 1;
+          if (ib === -1) return -1;
+          return ia - ib;
+        });
+      }
 
       // 기존에 '기초 (국·영·수)' / '국영수' 합쳐진 교과군이 남아 있는 경우 국어, 수학, 영어로 자동 분리 마이그레이션
       // (단, 통합 이수조건 전용 '국어/수학/영어'는 유지)
@@ -528,6 +594,10 @@
         const kemSubCatIds = isCombinedKemCat
           ? new Set(categories.filter(c => typeof isKorOrEngOrMathCategoryName === 'function' && isKorOrEngOrMathCategoryName(c.name)).map(c => c.id))
           : null;
+        const isCombinedLifeCat = (typeof isCombinedLifeLiberalExactName === 'function') && isCombinedLifeLiberalExactName(cat.name);
+        const lifeSubCatIds = isCombinedLifeCat
+          ? new Set(categories.filter(c => typeof isLifeLiberalSubCategoryName === 'function' && isLifeLiberalSubCategoryName(c.name)).map(c => c.id))
+          : null;
 
         // 이 교과군에 속한 학생의 과목들 찾기
         const matchingSubjs = allStudentSubjs.filter(cand => {
@@ -536,7 +606,11 @@
             || getSubjectCategory(cand.subject, '3학년')
             || getSubjectCategory(cand.subject, '2학년')
             || getSubjectCategory(cand.subject, '1학년');
-          return !!cId && (cId === cat.id || (isCombinedKemCat && kemSubCatIds.has(cId)));
+          return !!cId && (
+            cId === cat.id ||
+            (isCombinedKemCat && kemSubCatIds.has(cId)) ||
+            (isCombinedLifeCat && lifeSubCatIds.has(cId))
+          );
         });
 
         // 검증 결과(evaluations)에 이미 잡힌 인정/예외 과목도 누락 없이 보완
@@ -648,6 +722,16 @@
       return n === '국어' || n === '수학' || n === '영어';
     }
 
+    function isCombinedLifeLiberalExactName(name) {
+      const compact = String(name || '').replace(/[\s·\/,&+()-]+/g, '');
+      return compact === '생활교양기술가정정보제2외국어' || compact === '생활교양등' || compact === '생활교양';
+    }
+
+    function isLifeLiberalSubCategoryName(name) {
+      const compact = String(name || '').replace(/[\s·\/,&+()-]+/g, '');
+      return ['기술가정', '정보', '제2외국어', '한문', '교양'].includes(compact);
+    }
+
     function createDefaultStep3Categories() {
       const now = Date.now();
       return [
@@ -756,7 +840,72 @@
           exactCount: 0
         },
         {
-          id: 'cat_life_' + (now + 5),
+          id: 'cat_tech_' + (now + 5),
+          name: '기술·가정',
+          color: 'cyan',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'none',
+          minCredits: 0,
+          maxCredits: 0,
+          minCount: 0,
+          maxCount: 0,
+          exactCount: 0
+        },
+        {
+          id: 'cat_info_' + (now + 6),
+          name: '정보',
+          color: 'sky',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'none',
+          minCredits: 0,
+          maxCredits: 0,
+          minCount: 0,
+          maxCount: 0,
+          exactCount: 0
+        },
+        {
+          id: 'cat_lang2_' + (now + 7),
+          name: '제2외국어',
+          color: 'teal',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'none',
+          minCredits: 0,
+          maxCredits: 0,
+          minCount: 0,
+          maxCount: 0,
+          exactCount: 0
+        },
+        {
+          id: 'cat_hanmun_' + (now + 8),
+          name: '한문',
+          color: 'amber',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'none',
+          minCredits: 0,
+          maxCredits: 0,
+          minCount: 0,
+          maxCount: 0,
+          exactCount: 0
+        },
+        {
+          id: 'cat_liberal_' + (now + 9),
+          name: '교양',
+          color: 'emerald',
+          targetGrade: '전체',
+          targetSemester: 'all',
+          ruleType: 'none',
+          minCredits: 0,
+          maxCredits: 0,
+          minCount: 0,
+          maxCount: 0,
+          exactCount: 0
+        },
+        {
+          id: 'cat_life_' + (now + 10),
           name: '생활·교양·기술·가정·정보·제2외국어',
           color: 'cyan',
           targetGrade: '전체',
@@ -1101,9 +1250,9 @@
         if (groupName === '과학') return cats.find(c => c.name.includes('과학'));
         if (groupName === '체육') return cats.find(c => c.name.includes('체육'));
         if (groupName === '예술') return cats.find(c => c.name.includes('예술'));
-        // 기술·가정, 정보, 제2외국어, 한문, 교양
-        return cats.find(c => c.name.includes(groupName))
-          || cats.find(c => c.name.includes('생활') || c.name.includes('교양') || c.name.includes('기술') || c.name.includes('정보') || c.name.includes('제2외국어'));
+        // 기술·가정, 정보, 제2외국어, 한문, 교양 (개별 교과군 우선 배정, 합산 그룹 제외)
+        return cats.find(c => !isCombinedLifeLiberalExactName(c.name) && c.name.includes(groupName))
+          || cats.find(c => !isCombinedLifeLiberalExactName(c.name) && (c.name.includes('생활') || c.name.includes('교양') || c.name.includes('기술') || c.name.includes('정보') || c.name.includes('제2외국어')));
       };
 
       const extraMasterItems = [
@@ -1319,7 +1468,7 @@
       if (pdfGroup) {
         const matchedCat = categories.find(c => {
           const cName = String(c.name || '').trim();
-          if (isCombinedKorEngMathExactName(cName)) return false;
+          if (isCombinedKorEngMathExactName(cName) || isCombinedLifeLiberalExactName(cName)) return false;
           if (pdfGroup === '국어') return cName === '국어' || cName.includes('국어');
           if (pdfGroup === '수학') return cName === '수학' || cName.includes('수학');
           if (pdfGroup === '영어') return cName === '영어' || cName.includes('영어');
@@ -1327,7 +1476,7 @@
           if (pdfGroup === '과학') return cName.includes('과학');
           if (pdfGroup === '체육') return cName.includes('체육');
           if (pdfGroup === '예술') return cName.includes('예술');
-          return cName.includes(pdfGroup) || cName.includes('생활') || cName.includes('교양') || cName.includes('기술') || cName.includes('정보') || cName.includes('제2외국어');
+          return cName.includes(pdfGroup);
         });
         if (matchedCat) return matchedCat.id;
       }
@@ -2164,7 +2313,15 @@
           const kemSubCatIds = isCombinedKemCat
             ? new Set(categories.filter(c => isKorOrEngOrMathCategoryName(c.name)).map(c => c.id))
             : null;
-          const matchesTargetCat = (cId) => !!cId && (cId === cat.id || (isCombinedKemCat && kemSubCatIds.has(cId)));
+          const isCombinedLifeCat = isCombinedLifeLiberalExactName(cat.name);
+          const lifeSubCatIds = isCombinedLifeCat
+            ? new Set(categories.filter(c => isLifeLiberalSubCategoryName(c.name)).map(c => c.id))
+            : null;
+          const matchesTargetCat = (cId) => !!cId && (
+            cId === cat.id ||
+            (isCombinedKemCat && kemSubCatIds.has(cId)) ||
+            (isCombinedLifeCat && lifeSubCatIds.has(cId))
+          );
 
           const chosenSubjectsInCat = [];
           const priorSubjectsInCat = [];
@@ -2600,7 +2757,7 @@
 
     function renderScmModal() {
       const sData = getStep3Data();
-      const categories = (sData.categories || []).filter(c => !isCombinedKorEngMathExactName(c.name));
+      const categories = (sData.categories || []).filter(c => !isCombinedKorEngMathExactName(c.name) && !isCombinedLifeLiberalExactName(c.name));
       const subjects = getAllCurriculumSubjectsForStep3();
 
       // 요구사항: '입학생 교육과정' 업로드 파일에 없는 과목은 배정 대기 과목 목록에 배치하기
@@ -4398,7 +4555,7 @@
           return `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded ${tagClass} border" title="${title}">${subj}</span>`;
         };
 
-        const orderedCatsForGrouping = categories.filter(c => !(typeof isCombinedKorEngMathExactName === 'function' && isCombinedKorEngMathExactName(c.name)));
+        const orderedCatsForGrouping = categories.filter(c => !(typeof isCombinedKorEngMathExactName === 'function' && isCombinedKorEngMathExactName(c.name)) && !(typeof isCombinedLifeLiberalExactName === 'function' && isCombinedLifeLiberalExactName(c.name)));
         const buildSubjectMatrixTableHtml = () => {
           const semCols = [
             { key: 's21', label: '2-1', list: item.priorSem1 || [], optClass: 'bg-sky-50 text-sky-800 border-sky-300' },
@@ -6028,7 +6185,7 @@
       if (!pillsEl || !bodyEl) return;
 
       const sData = getStep3Data();
-      const categories = (sData.categories || []).filter(c => !isCombinedKorEngMathExactName(c.name));
+      const categories = (sData.categories || []).filter(c => !isCombinedKorEngMathExactName(c.name) && !isCombinedLifeLiberalExactName(c.name));
       const query = (document.getElementById('scmConfigSearchInput')?.value || '').trim().toLowerCase();
       const activeTab = window._scmConfigActiveTab || 'master';
       const selectedGroup = window._scmConfigSelectedGroup || 'all';
@@ -6447,7 +6604,7 @@
           const formatGroupedCoursesForExcel = (subjList) => {
             if (!Array.isArray(subjList) || subjList.length === 0) return '선택 없음';
             const sDataExcel = (typeof getStep3Data === 'function') ? getStep3Data() : { categories: [] };
-            const catsExcel = (sDataExcel.categories || []).filter(c => !(typeof isCombinedKorEngMathExactName === 'function' && isCombinedKorEngMathExactName(c.name)));
+            const catsExcel = (sDataExcel.categories || []).filter(c => !(typeof isCombinedKorEngMathExactName === 'function' && isCombinedKorEngMathExactName(c.name)) && !(typeof isCombinedLifeLiberalExactName === 'function' && isCombinedLifeLiberalExactName(c.name)));
             const buckets = new Map();
             subjList.forEach(s => {
               const cId = (typeof getSubjectCategory === 'function') ? getSubjectCategory(s, st.grade) : null;
@@ -9559,7 +9716,7 @@
       if (!Array.isArray(_scsDraftCategories)) {
         _scsDraftCategories = JSON.parse(JSON.stringify(sData.categories || []));
       }
-      const cats = _scsDraftCategories;
+      const cats = (_scsDraftCategories || []).filter(c => !(isLifeLiberalSubCategoryName(c.name) && (c.ruleType || 'none') === 'none'));
 
       if (cats.length > 0 && (!_scsActiveCategoryId || !cats.some(c => c.id === _scsActiveCategoryId))) {
         _scsActiveCategoryId = cats[0].id;
