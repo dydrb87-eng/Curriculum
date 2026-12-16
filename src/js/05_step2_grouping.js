@@ -7133,7 +7133,7 @@ function createSangjiCourseSelectionForm() {
         sem2Subjects: [...(AppState.sem2Subjects || [])],
         currentSemester: AppState.currentSemester || 1,
         step1Threshold: AppState.step1Threshold ?? 3,
-        step1ConsultMax: AppState.step1ConsultMax ?? Math.max((AppState.step1Threshold ?? 3) + 8, 11),
+        step1ConsultMax: AppState.step1ConsultMax ?? Math.max((AppState.step1Threshold ?? 3) + 7, 10),
         sem1GroupCount: AppState.sem1GroupCount || 5,
         sem2GroupCount: AppState.sem2GroupCount || 7,
         splitSubjects: JSON.parse(JSON.stringify(AppState.splitSubjects || { 1: {}, 2: {} })),
