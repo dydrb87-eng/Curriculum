@@ -2808,7 +2808,7 @@
         semRows.push([`${acadYearStr} ${gradeStr} [${semNum}학기] 과목별 수강 인원 및 개설·폐강 현황표`]);
         semRows.push([`폐강 기준: ${closeMax}명 이하 | 협의: ${consultMax >= consultMin ? `${consultMin}~${consultMax}명` : '없음'} | 개설: ${openMin}명 이상 | 전체: ${items.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
         semRows.push([]);
-        semRows.push(['연번', '그룹', '교과군', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '폐강 보류 및 비고 메모']);
+        semRows.push(['연번', '그룹', '교과군', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '업무 담당자 및 교과협의회 의견']);
 
         semMerges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } });
         semMerges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: 8 } });
@@ -2903,6 +2903,7 @@
         ws['!sheetPr'] = { pageSetUpPr: { fitToPage: true } };
         ws['!printOptions'] = { horizontalCentered: true };
         ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+        ws['!autofilter'] = { ref: `A4:I${Math.max(4, 4 + items.length)}` };
 
         const sheetIdx = (wb.SheetNames || []).length;
         wb.Workbook.Names.push({
@@ -2922,10 +2923,10 @@
           { s: { r: 1, c: 0 }, e: { r: 1, c: 10 } }
         ];
 
-        rows.push([`${acadYearStr} 전학년(2·3학년) 과목별 수강 인원 및 개설·폐강 현황 전체 통합표`]);
+        rows.push([`${acadYearStr} 2,3학년 과목별 수강 인원 및 개설·폐강 현황 전체 통합표`]);
         rows.push([`대상: 2학년 1·2학기, 3학년 1·2학기 전체 | 총 과목 수: ${allItems.length}개 | 출력일시: ${new Date().toLocaleString()}`]);
         rows.push([]);
-        rows.push(['연번', '학년', '학기', '그룹', '교과군', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '폐강 보류 및 비고 메모']);
+        rows.push(['연번', '학년', '학기', '그룹', '교과군', '과목명', '수강 신청 인원', '개설 상태', '폐강 확정', '개설 확정', '업무 담당자 및 교과협의회 의견']);
         rowHeights.push({ hpt: 30 }, { hpt: 18 }, { hpt: 8 }, { hpt: 24 });
 
         let underCnt = 0, closedCnt = 0, openedCnt = 0, totalCnt = 0;
@@ -3028,6 +3029,7 @@
         ws['!sheetPr'] = { pageSetUpPr: { fitToPage: true } };
         ws['!printOptions'] = { horizontalCentered: true };
         ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+        ws['!autofilter'] = { ref: `A4:K${Math.max(4, 4 + allItems.length)}` };
 
         const sheetIdx = (wb.SheetNames || []).length;
         wb.Workbook.Names.push({
@@ -3070,7 +3072,7 @@
         }
         const wb = XLSX.utils.book_new();
         appendSubjectSummarySheetsToWorkbook(wb, { includeAllGrades: true });
-        const fileName = buildExportFileName(`전학년(2·3학년) 과목별 개설 폐강현황표`, "xlsx");
+        const fileName = buildExportFileName(`2,3학년 과목별 개설 폐강현황표`, "xlsx");
         window.saveExcelFile(wb, fileName);
       } catch (err) {
         console.error('exportSubjectSummaryExcel error:', err);
