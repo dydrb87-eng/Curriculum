@@ -818,30 +818,31 @@
 
       const list = [...(AppState.students || [])].filter(st => {
         if (!query) return true;
-        const label = `${st.classNum}반 ${st.studentNum}번 ${st.name}`.toLowerCase();
+        const clsClean = String(st.classNum || '').replace(/[^0-9]/g, '');
+        const numClean = String(st.studentNum || '').replace(/[^0-9]/g, '');
+        const label = `${clsClean}반 ${numClean}번 ${st.name} ${clsClean}-${numClean}`.toLowerCase();
         return label.includes(query) || String(st.name || '').toLowerCase().includes(query);
       });
 
-      // 같은 반·번호 학생을 최상단에 우선 정렬
+      // 반·번호 상관 없이 해당 학년의 전체 업로드 학생을 반 → 번호 → 이름 순으로 정렬 표시
       list.sort((a, b) => {
-        const aCls = String(a.classNum || '').replace(/[^0-9]/g, '');
-        const bCls = String(b.classNum || '').replace(/[^0-9]/g, '');
-        const aNum = String(a.studentNum || '').replace(/[^0-9]/g, '');
-        const bNum = String(b.studentNum || '').replace(/[^0-9]/g, '');
-        const aMatch = (targetCls && aCls === targetCls && targetNum && aNum === targetNum) ? 2 : ((targetCls && aCls === targetCls) ? 1 : 0);
-        const bMatch = (targetCls && bCls === targetCls && targetNum && bNum === targetNum) ? 2 : ((targetCls && bCls === targetCls) ? 1 : 0);
-        if (aMatch !== bMatch) return bMatch - aMatch;
-        return (parseInt(aCls || '0', 10) - parseInt(bCls || '0', 10)) || (parseInt(aNum || '0', 10) - parseInt(bNum || '0', 10));
+        const aCls = parseInt(String(a.classNum || '').replace(/[^0-9]/g, '') || '0', 10);
+        const bCls = parseInt(String(b.classNum || '').replace(/[^0-9]/g, '') || '0', 10);
+        if (aCls !== bCls) return aCls - bCls;
+        const aNum = parseInt(String(a.studentNum || '').replace(/[^0-9]/g, '') || '0', 10);
+        const bNum = parseInt(String(b.studentNum || '').replace(/[^0-9]/g, '') || '0', 10);
+        if (aNum !== bNum) return aNum - bNum;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
       });
 
-      let html = '<option value="">-- 대체할 기존 학생 선택 --</option>';
+      let html = `<option value="">-- 대체할 기존 학생 선택 (전체 ${list.length}명) --</option>`;
       list.forEach(st => {
         const c1 = (st.sem1 || []).length;
         const c2 = (st.sem2 || []).length;
         const stCls = String(st.classNum || '').replace(/[^0-9]/g, '');
         const stNum = String(st.studentNum || '').replace(/[^0-9]/g, '');
         const sameTag = (targetCls && stCls === targetCls && targetNum && stNum === targetNum) ? '★ [동일 반·번호] ' : '';
-        html += `<option value="${st.id}">${sameTag}${st.classNum}반 ${st.studentNum}번 ${escapeHtml(st.name)} (1학기 ${c1}과목 / 2학기 ${c2}과목)</option>`;
+        html += `<option value="${st.id}">${sameTag}${stCls || st.classNum}반 ${stNum || st.studentNum}번 ${escapeHtml(st.name)} (1학기 ${c1}과목 / 2학기 ${c2}과목)</option>`;
       });
       sel.innerHTML = html;
       if (prevVal && list.some(st => st.id === prevVal)) {
