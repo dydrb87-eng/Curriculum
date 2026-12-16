@@ -35242,14 +35242,14 @@ window.renderYearGradeNav = renderYearGradeNav;
         right: { style: 'thin', color: { rgb: 'CBD5E1' } }
       };
 
-      const totalCols = 3 + classCols.length;
+      const totalCols = 4 + classCols.length;
       const acadYearStr = MultiState?.activeAcademicYear || `${year}학년도`;
 
       const aoa = [
         [`${acadYearStr} 교사별 학급(반) 수업 배정 현황`],
         [`출력일시: ${new Date().toLocaleDateString('ko-KR')} | 대상 교사: 총 ${teachersList.length}명 | 서식: 학교지정(반별 구분), 선택과목 및 분반(1반 통합)`],
         [],
-        ['교사명', '학기', '시수합계', ...classCols]
+        ['교사명', '학기', '시수합계', '연간 총 시수', ...classCols]
       ];
 
       const merges = [
@@ -35272,13 +35272,14 @@ window.renderYearGradeNav = renderYearGradeNav;
         const sem1Data = tData[1];
         const sem2Data = tData[2];
 
-        grandTotalHours += (sem1Data.totalHours + sem2Data.totalHours);
+        const annualTotalHours = sem1Data.totalHours + sem2Data.totalHours;
+        grandTotalHours += annualTotalHours;
 
         const r1Idx = aoa.length;
         const r2Idx = r1Idx + 1;
 
         // 1학기 행
-        const row1 = [tName, '1학기', sem1Data.totalHours];
+        const row1 = [tName, '1학기', sem1Data.totalHours, annualTotalHours];
         classCols.forEach(col => {
           const subjs = sem1Data.classSubjects[col] || [];
           row1.push(subjs.join(', '));
@@ -35288,7 +35289,7 @@ window.renderYearGradeNav = renderYearGradeNav;
         dataRowMeta.push({ teacherIdx: tIdx, sem: 1, isMergedTop: true, otherRowIdx: r2Idx });
 
         // 2학기 행
-        const row2 = ['', '2학기', sem2Data.totalHours];
+        const row2 = ['', '2학기', sem2Data.totalHours, ''];
         classCols.forEach(col => {
           const subjs = sem2Data.classSubjects[col] || [];
           row2.push(subjs.join(', '));
@@ -35297,13 +35298,14 @@ window.renderYearGradeNav = renderYearGradeNav;
         rowHeights.push({ hpt: 24 });
         dataRowMeta.push({ teacherIdx: tIdx, sem: 2, isMergedTop: false, otherRowIdx: r1Idx });
 
-        // 교사명 세로 병합 (1학기 & 2학기)
+        // 교사명 & 연간 총 시수 세로 병합 (1학기 & 2학기)
         merges.push({ s: { r: r1Idx, c: 0 }, e: { r: r2Idx, c: 0 } });
+        merges.push({ s: { r: r1Idx, c: 3 }, e: { r: r2Idx, c: 3 } });
       });
 
       // 합계 행
       const totalRIdx = aoa.length;
-      const totalRow = ['총합계', '-', grandTotalHours];
+      const totalRow = ['총합계', '-', grandTotalHours, grandTotalHours];
       classCols.forEach(() => totalRow.push(''));
       aoa.push(totalRow);
       rowHeights.push({ hpt: 26 });
@@ -35317,7 +35319,8 @@ window.renderYearGradeNav = renderYearGradeNav;
       const colsConfig = [
         { wch: 13 }, // 교사명
         { wch: 9 },  // 학기
-        { wch: 11 }  // 시수합계
+        { wch: 11 }, // 시수합계
+        { wch: 13 }  // 연간 총 시수
       ];
       classCols.forEach(() => colsConfig.push({ wch: 20 }));
       ws['!cols'] = colsConfig;
@@ -35358,8 +35361,9 @@ window.renderYearGradeNav = renderYearGradeNav;
         let hBg = '334155';
         if (c === 0 || c === 1) hBg = '334155'; // Slate dark
         else if (c === 2) hBg = '1D4ED8'; // Blue
+        else if (c === 3) hBg = '4338CA'; // Indigo (연간 총 시수)
         else {
-          const colName = classCols[c - 3];
+          const colName = classCols[c - 4];
           const g = colGradeMap[colName];
           if (g === '1학년') hBg = '1E40AF'; // 1학년 인디고 블루
           else if (g === '2학년') hBg = '0F766E'; // 2학년 틸 에메랄드
@@ -35419,8 +35423,19 @@ window.renderYearGradeNav = renderYearGradeNav;
           };
         }
 
-        // Class cols (c >= 3)
-        for (let c = 3; c < totalCols; c++) {
+        // Col 3: 연간 총 시수 (1·2학기 2행 병합)
+        const ref3 = XLSX.utils.encode_cell({ r, c: 3 });
+        if (ws[ref3]) {
+          ws[ref3].s = {
+            fill: { fgColor: { rgb: isEven ? 'EEF2FF' : 'E0E7FF' } },
+            font: { name: fontKo, sz: 10.5, bold: true, color: { rgb: '3730A3' } },
+            alignment: { horizontal: 'center', vertical: 'center' },
+            border: borderThin
+          };
+        }
+
+        // Class cols (c >= 4)
+        for (let c = 4; c < totalCols; c++) {
           const refC = XLSX.utils.encode_cell({ r, c });
           if (!ws[refC]) continue;
           const val = ws[refC].v;
@@ -35428,7 +35443,7 @@ window.renderYearGradeNav = renderYearGradeNav;
 
           let cellBg = rowBg;
           if (hasVal) {
-            const colName = classCols[c - 3];
+            const colName = classCols[c - 4];
             const g = colGradeMap[colName];
             if (g === '1학년') cellBg = isEven ? 'F0F7FF' : 'EBF5FF';
             else if (g === '2학년') cellBg = isEven ? 'F0FDF4' : 'ECFDF5';
