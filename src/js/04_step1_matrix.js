@@ -1849,7 +1849,33 @@
       const normTarget = normalizeSubject(subjectName);
       const idx = AppState.closedSubjects[sem].findIndex(s => normalizeSubject(s) === normTarget);
 
-      let plan = AppState.currentPlans?.[sem] || (AppState.currentSemester === sem ? AppState.currentPlan : null);
+      // 현재 학기에 해당하는 2단계 플랜 참조 모두 수집 (currentPlans[sem], currentPlan, 연결된 savedPlan)
+      const targetPlans = [];
+      const addTargetPlan = (p) => {
+        if (p && Array.isArray(p.groups) && p.groups.length > 0 && !targetPlans.includes(p)) {
+          targetPlans.push(p);
+        }
+      };
+      addTargetPlan(AppState.currentPlans?.[sem]);
+      if (AppState.currentPlan && (AppState.currentPlan.semester === sem || (!AppState.currentPlan.semester && AppState.currentSemester === sem))) {
+        addTargetPlan(AppState.currentPlan);
+      }
+      targetPlans.slice().forEach(tp => {
+        if (tp.id && Array.isArray(AppState.savedPlans)) {
+          const matchedSaved = AppState.savedPlans.find(sp => sp.id === tp.id && sp.semester === sem);
+          addTargetPlan(matchedSaved);
+        }
+      });
+
+      const recalcPlanStats = (p) => {
+        if (typeof analyzeGroupConflicts === 'function') {
+          const analysis = analyzeGroupConflicts(p);
+          p.conflictCount = analysis.conflictStudentCount;
+          p.conflicts = analysis.conflictDetails;
+          if (p.groupCounts) p.groupCounts = JSON.parse(JSON.stringify(analysis.groupCounts));
+          if (p.studentGroupOverlaps) p.studentGroupOverlaps = JSON.parse(JSON.stringify(analysis.studentGroupOverlaps));
+        }
+      };
 
       if (idx >= 0) {
         // 폐강 해제 -> 2단계 플랜이 있다면 1그룹에 복귀 추가
@@ -1859,20 +1885,16 @@
         if (!AppState.neisReopenedSubjects[sem].some(s => normalizeSubject(s) === normTarget)) {
           AppState.neisReopenedSubjects[sem].push(subjectName);
         }
-        if (plan && plan.groups && plan.groups.length > 0) {
-          const exists = plan.groups.some(g => g.some(s => normalizeSubject(s.replace(/-[A-Z]$/, '')) === normTarget));
+        targetPlans.forEach(p => {
+          const exists = p.groups.some(g => g.some(s => normalizeSubject(String(s).replace(/-[A-Z]$/, '')) === normTarget));
           if (!exists) {
-            if (!plan.groups[0]) plan.groups[0] = [];
-            plan.groups[0].push(subjectName);
-            if (typeof analyzeGroupConflicts === 'function') {
-              const analysis = analyzeGroupConflicts(plan);
-              plan.conflictCount = analysis.conflictStudentCount;
-              plan.conflicts = analysis.conflictDetails;
-            }
+            if (!p.groups[0]) p.groups[0] = [];
+            p.groups[0].push(subjectName);
+            recalcPlanStats(p);
           }
-        }
+        });
       } else {
-        // 폐강 확정 -> 2단계 플랜에서 해당 과목만 그룹에서 안전 제거 (다른 과목의 배치는 100% 보존!)
+        // 폐강 확정 -> 2단계 플랜(현재안 및 연결된 저장안)에서 해당 과목만 그룹에서 안전 제거
         AppState.closedSubjects[sem].push(subjectName);
         if (AppState.openedConfirmedSubjects?.[sem]) {
           AppState.openedConfirmedSubjects[sem] = AppState.openedConfirmedSubjects[sem].filter(s => normalizeSubject(s) !== normTarget);
@@ -1880,27 +1902,56 @@
         if (AppState.neisReopenedSubjects?.[sem]) {
           AppState.neisReopenedSubjects[sem] = AppState.neisReopenedSubjects[sem].filter(s => normalizeSubject(s) !== normTarget);
         }
-        if (AppState.splitSubjects?.[sem]?.[subjectName]) {
-          delete AppState.splitSubjects[sem][subjectName];
+        if (AppState.splitSubjects?.[sem]) {
+          Object.keys(AppState.splitSubjects[sem]).forEach(k => {
+            if (normalizeSubject(k) === normTarget) delete AppState.splitSubjects[sem][k];
+          });
         }
-        if (AppState.pinnedSubjects?.[sem]?.[subjectName]) {
-          delete AppState.pinnedSubjects[sem][subjectName];
+        if (AppState.pinnedSubjects?.[sem]) {
+          Object.keys(AppState.pinnedSubjects[sem]).forEach(k => {
+            if (normalizeSubject(k) === normTarget) delete AppState.pinnedSubjects[sem][k];
+          });
         }
-        if (plan && plan.groups && plan.groups.length > 0) {
-          plan.groups = plan.groups.map(grp => grp.filter(s => normalizeSubject(s.replace(/-[A-Z]$/, '')) !== normTarget));
-          if (typeof analyzeGroupConflicts === 'function') {
-            const analysis = analyzeGroupConflicts(plan);
-            plan.conflictCount = analysis.conflictStudentCount;
-            plan.conflicts = analysis.conflictDetails;
+        targetPlans.forEach(p => {
+          p.groups = p.groups.map(grp => grp.filter(s => {
+            const raw = String(s || '');
+            return normalizeSubject(raw) !== normTarget && normalizeSubject(raw.replace(/-[A-Z]$/, '')) !== normTarget;
+          }));
+          if (p.customAssignments && typeof p.customAssignments === 'object') {
+            Object.keys(p.customAssignments).forEach(stKey => {
+              const map = p.customAssignments[stKey];
+              if (map && typeof map === 'object') {
+                Object.keys(map).forEach(gIdx => {
+                  const val = String(map[gIdx] || '');
+                  if (normalizeSubject(val) === normTarget || normalizeSubject(val.replace(/-[A-Z]$/, '')) === normTarget) {
+                    delete map[gIdx];
+                  }
+                });
+              }
+            });
           }
-        }
+          if (p.studentRecommendations && typeof p.studentRecommendations === 'object') {
+            Object.keys(p.studentRecommendations).forEach(stKey => {
+              const map = p.studentRecommendations[stKey];
+              if (map && typeof map === 'object') {
+                Object.keys(map).forEach(gIdx => {
+                  const val = String(map[gIdx] || '');
+                  if (normalizeSubject(val) === normTarget || normalizeSubject(val.replace(/-[A-Z]$/, '')) === normTarget) {
+                    delete map[gIdx];
+                  }
+                });
+              }
+            });
+          }
+          recalcPlanStats(p);
+        });
       }
 
       renderSubjectSummaryTable();
       initStep2Controls();
 
       // 플랜이 아예 없을 때만 최초 자동 생성(runOptimization) 실행
-      if (!plan || !plan.groups || plan.groups.length === 0) {
+      if (targetPlans.length === 0) {
         runOptimization();
       }
 
