@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.17_17:16)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.17_23:14)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.17_17:16)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.17_23:14)</span></p>
         </div>
       </div>
 
@@ -908,18 +908,18 @@
           <table class="w-full text-xs text-left border-collapse">
             <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
               <tr>
-                <th class="p-2.5 text-center w-12 border-r border-slate-200">연번</th>
-                <th class="p-2.5 text-center w-16 border-r border-slate-200">학년</th>
-                <th class="p-2.5 text-center w-16 border-r border-slate-200">학기</th>
-                <th class="p-2.5 text-center w-24 border-r border-slate-200">구분</th>
-                <th class="p-2.5 text-center w-24 border-r border-slate-200 font-extrabold text-slate-900">반 구분</th>
-                <th class="p-2.5 w-48 min-w-[180px] border-r border-slate-200 font-extrabold text-slate-900">과목명</th>
-                <th class="p-2.5 text-center w-14 border-r border-slate-200 font-extrabold text-rose-700 select-none" title="체크 시 교사별 학기 수업 시수 및 담당 과목 요약에서 일시 제외됩니다">제외</th>
-                <th class="p-2.5 text-center w-24 border-r border-slate-200 font-extrabold text-slate-900">총 시수 (수정 가능)</th>
-                <th class="p-2.5 text-center w-28 border-r border-slate-200 font-extrabold text-slate-900">교과군</th>
-                <th class="p-2.5 text-center w-24 border-r border-slate-200">개설 상태</th>
-                <th class="p-2.5 w-48 border-r border-slate-200 font-extrabold text-slate-900">담당 교사 (수정 가능)</th>
-                <th class="p-2.5 text-center w-20 border-r border-slate-200">수정 여부</th>
+                <th onclick="window.sortAllGradesCurriculumTable('index')" data-sort-key="index" class="p-2.5 text-center w-12 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 연번(기본 순서) 정렬">연번 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('grade')" data-sort-key="grade" class="p-2.5 text-center w-16 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 학년순 정렬">학년 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('semester')" data-sort-key="semester" class="p-2.5 text-center w-16 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 학기순 정렬">학기 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('category')" data-sort-key="category" class="p-2.5 text-center w-24 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 구분(지정/선택) 정렬">구분 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('division')" data-sort-key="division" class="p-2.5 text-center w-24 border-r border-slate-200 font-extrabold text-slate-900 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 반 구분 정렬">반 구분 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('subject')" data-sort-key="subject" class="p-2.5 w-48 min-w-[180px] border-r border-slate-200 font-extrabold text-slate-900 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 과목명 가나다순 정렬">과목명 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('excluded')" data-sort-key="excluded" class="p-2.5 text-center w-14 border-r border-slate-200 font-extrabold text-rose-700 select-none cursor-pointer hover:bg-slate-200/80 transition-colors" title="클릭하여 제외 여부 정렬 (체크 시 교사별 학기 수업 시수 및 담당 과목 요약에서 일시 제외됩니다)">제외 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('hours')" data-sort-key="hours" class="p-2.5 text-center w-24 border-r border-slate-200 font-extrabold text-slate-900 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 총 시수순 정렬">총 시수 (수정 가능) <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('subjectGroup')" data-sort-key="subjectGroup" class="p-2.5 text-center w-28 border-r border-slate-200 font-extrabold text-slate-900 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 교과군별 정렬">교과군 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('status')" data-sort-key="status" class="p-2.5 text-center w-24 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 개설 상태 정렬">개설 상태 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('teacher')" data-sort-key="teacher" class="p-2.5 w-48 border-r border-slate-200 font-extrabold text-slate-900 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 담당 교사 가나다순 정렬">담당 교사 (수정 가능) <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('modified')" data-sort-key="modified" class="p-2.5 text-center w-20 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 수정 여부 정렬">수정 여부 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
                 <th class="p-2.5 text-center w-36">작업</th>
               </tr>
             </thead>
@@ -39358,9 +39358,52 @@ window.renderYearGradeNav = renderYearGradeNav;
       }).join('');
     }
 
+    window._allGradesCurrSort = { key: null, dir: 'asc' };
+
+    window.sortAllGradesCurriculumTable = function(key) {
+      if (!key) return;
+      const cur = window._allGradesCurrSort || { key: null, dir: 'asc' };
+      if (cur.key === key) {
+        cur.dir = cur.dir === 'asc' ? 'desc' : 'asc';
+      } else {
+        // 기본 순서가 연번 오름차순이므로 초기 상태에서 '연번' 클릭 시 내림차순으로 즉시 전환
+        cur.dir = (key === 'index' && cur.key === null) ? 'desc' : 'asc';
+        cur.key = key;
+      }
+      window._allGradesCurrSort = cur;
+      renderAllGradesCurriculumTable();
+    };
+
+    function updateAllGradesCurriculumSortHeaders() {
+      const container = document.getElementById('allGradesCurriculumTableContainer');
+      if (!container) return;
+      const { key, dir } = window._allGradesCurrSort || { key: null, dir: 'asc' };
+      container.querySelectorAll('thead th[data-sort-key]').forEach(th => {
+        const thKey = th.getAttribute('data-sort-key');
+        const icon = th.querySelector('.all-grades-sort-icon');
+        if (thKey === key) {
+          th.classList.add('bg-indigo-50', 'text-indigo-800');
+          if (icon) {
+            icon.textContent = dir === 'asc' ? '▲' : '▼';
+            icon.classList.remove('text-slate-400');
+            icon.classList.add('text-indigo-600', 'font-black');
+          }
+        } else {
+          th.classList.remove('bg-indigo-50', 'text-indigo-800');
+          if (icon) {
+            icon.textContent = '⇅';
+            icon.classList.remove('text-indigo-600', 'font-black');
+            icon.classList.add('text-slate-400');
+          }
+        }
+      });
+    }
+
     function renderAllGradesCurriculumTable() {
       const tbody = document.getElementById('allGradesCurriculumTableBody');
       if (!tbody) return;
+
+      updateAllGradesCurriculumSortHeaders();
 
       const sData = (typeof getStep3Data === 'function') ? getStep3Data() : { categories: [] };
       const mainSummaryBadge = document.getElementById('allGradesCategorySummaryBadge');
@@ -39369,6 +39412,9 @@ window.renderYearGradeNav = renderYearGradeNav;
       }
 
       const curriculum = getAllGradesCurriculum();
+      const origIndexMap = new Map();
+      curriculum.forEach((c, i) => origIndexMap.set(c, i));
+
       const filterGrade = document.getElementById('allGradesFilterGrade')?.value || 'all';
       const filterSem = document.getElementById('allGradesFilterSemester')?.value || 'all';
       const filterCat = document.getElementById('allGradesFilterCategory')?.value || 'all';
@@ -39404,6 +39450,81 @@ window.renderYearGradeNav = renderYearGradeNav;
         }
         return true;
       });
+
+      const sortState = window._allGradesCurrSort || { key: null, dir: 'asc' };
+      if (sortState.key && filtered.length > 1) {
+        const factor = sortState.dir === 'asc' ? 1 : -1;
+        const catNameById = new Map((sData.categories || []).map(x => [x.id, x.name || '']));
+        const getGroupName = (item) => {
+          const catId = (typeof getSubjectCategory === 'function') ? getSubjectCategory(item.subject, item.grade) : null;
+          return catId ? (catNameById.get(catId) || '') : '';
+        };
+        const parseGradeNum = (g) => {
+          const m = String(g || '').match(/\d+/);
+          return m ? parseInt(m[0], 10) : Number.MAX_SAFE_INTEGER;
+        };
+        const normCategory = (cat) => (cat === '선택' || cat === '학생선택') ? '선택' : '지정';
+        const getDivision = (item) => (item.division || (normCategory(item.category) === '선택' ? '선택' : '1반')).trim();
+
+        filtered = filtered.slice().sort((a, b) => {
+          let cmp = 0;
+          switch (sortState.key) {
+            case 'index':
+              cmp = (origIndexMap.get(a) ?? 0) - (origIndexMap.get(b) ?? 0);
+              break;
+            case 'grade': {
+              const ga = parseGradeNum(a.grade);
+              const gb = parseGradeNum(b.grade);
+              cmp = ga !== gb ? ga - gb : String(a.grade || '').localeCompare(String(b.grade || ''), 'ko', { numeric: true });
+              break;
+            }
+            case 'semester':
+              cmp = (parseInt(a.semester, 10) || 0) - (parseInt(b.semester, 10) || 0);
+              break;
+            case 'category':
+              cmp = normCategory(a.category).localeCompare(normCategory(b.category), 'ko');
+              break;
+            case 'division':
+              cmp = getDivision(a).localeCompare(getDivision(b), 'ko', { numeric: true });
+              break;
+            case 'subject':
+              cmp = (a.subject || '').trim().localeCompare((b.subject || '').trim(), 'ko', { numeric: true });
+              break;
+            case 'excluded':
+              cmp = (a.isExcluded ? 1 : 0) - (b.isExcluded ? 1 : 0);
+              break;
+            case 'hours':
+              cmp = (parseFloat(a.hours) || 0) - (parseFloat(b.hours) || 0);
+              break;
+            case 'subjectGroup': {
+              const ga = getGroupName(a);
+              const gb = getGroupName(b);
+              if (!ga && !gb) cmp = 0;
+              else if (!ga) return 1;
+              else if (!gb) return -1;
+              else cmp = ga.localeCompare(gb, 'ko', { numeric: true });
+              break;
+            }
+            case 'status':
+              cmp = (a.status || '개설').localeCompare((b.status || '개설'), 'ko');
+              break;
+            case 'teacher': {
+              const ta = (a.teacher || '').trim();
+              const tb = (b.teacher || '').trim();
+              if (!ta && !tb) cmp = 0;
+              else if (!ta) return 1;
+              else if (!tb) return -1;
+              else cmp = ta.localeCompare(tb, 'ko', { numeric: true });
+              break;
+            }
+            case 'modified':
+              cmp = (a.isModified ? 1 : 0) - (b.isModified ? 1 : 0);
+              break;
+          }
+          if (cmp !== 0) return cmp * factor;
+          return (origIndexMap.get(a) ?? 0) - (origIndexMap.get(b) ?? 0);
+        });
+      }
 
       if (filtered.length === 0) {
         tbody.innerHTML = `

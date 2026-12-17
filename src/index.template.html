@@ -908,18 +908,18 @@
           <table class="w-full text-xs text-left border-collapse">
             <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
               <tr>
-                <th class="p-2.5 text-center w-12 border-r border-slate-200">연번</th>
-                <th class="p-2.5 text-center w-16 border-r border-slate-200">학년</th>
-                <th class="p-2.5 text-center w-16 border-r border-slate-200">학기</th>
-                <th class="p-2.5 text-center w-24 border-r border-slate-200">구분</th>
-                <th class="p-2.5 text-center w-24 border-r border-slate-200 font-extrabold text-slate-900">반 구분</th>
-                <th class="p-2.5 w-48 min-w-[180px] border-r border-slate-200 font-extrabold text-slate-900">과목명</th>
-                <th class="p-2.5 text-center w-14 border-r border-slate-200 font-extrabold text-rose-700 select-none" title="체크 시 교사별 학기 수업 시수 및 담당 과목 요약에서 일시 제외됩니다">제외</th>
-                <th class="p-2.5 text-center w-24 border-r border-slate-200 font-extrabold text-slate-900">총 시수 (수정 가능)</th>
-                <th class="p-2.5 text-center w-28 border-r border-slate-200 font-extrabold text-slate-900">교과군</th>
-                <th class="p-2.5 text-center w-24 border-r border-slate-200">개설 상태</th>
-                <th class="p-2.5 w-48 border-r border-slate-200 font-extrabold text-slate-900">담당 교사 (수정 가능)</th>
-                <th class="p-2.5 text-center w-20 border-r border-slate-200">수정 여부</th>
+                <th onclick="window.sortAllGradesCurriculumTable('index')" data-sort-key="index" class="p-2.5 text-center w-12 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 연번(기본 순서) 정렬">연번 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('grade')" data-sort-key="grade" class="p-2.5 text-center w-16 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 학년순 정렬">학년 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('semester')" data-sort-key="semester" class="p-2.5 text-center w-16 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 학기순 정렬">학기 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('category')" data-sort-key="category" class="p-2.5 text-center w-24 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 구분(지정/선택) 정렬">구분 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('division')" data-sort-key="division" class="p-2.5 text-center w-24 border-r border-slate-200 font-extrabold text-slate-900 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 반 구분 정렬">반 구분 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('subject')" data-sort-key="subject" class="p-2.5 w-48 min-w-[180px] border-r border-slate-200 font-extrabold text-slate-900 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 과목명 가나다순 정렬">과목명 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('excluded')" data-sort-key="excluded" class="p-2.5 text-center w-14 border-r border-slate-200 font-extrabold text-rose-700 select-none cursor-pointer hover:bg-slate-200/80 transition-colors" title="클릭하여 제외 여부 정렬 (체크 시 교사별 학기 수업 시수 및 담당 과목 요약에서 일시 제외됩니다)">제외 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('hours')" data-sort-key="hours" class="p-2.5 text-center w-24 border-r border-slate-200 font-extrabold text-slate-900 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 총 시수순 정렬">총 시수 (수정 가능) <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('subjectGroup')" data-sort-key="subjectGroup" class="p-2.5 text-center w-28 border-r border-slate-200 font-extrabold text-slate-900 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 교과군별 정렬">교과군 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('status')" data-sort-key="status" class="p-2.5 text-center w-24 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 개설 상태 정렬">개설 상태 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('teacher')" data-sort-key="teacher" class="p-2.5 w-48 border-r border-slate-200 font-extrabold text-slate-900 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 담당 교사 가나다순 정렬">담당 교사 (수정 가능) <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
+                <th onclick="window.sortAllGradesCurriculumTable('modified')" data-sort-key="modified" class="p-2.5 text-center w-20 border-r border-slate-200 cursor-pointer hover:bg-slate-200/80 select-none transition-colors" title="클릭하여 수정 여부 정렬">수정 여부 <span class="all-grades-sort-icon text-[10px] text-slate-400">⇅</span></th>
                 <th class="p-2.5 text-center w-36">작업</th>
               </tr>
             </thead>

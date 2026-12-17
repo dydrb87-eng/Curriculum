@@ -5258,9 +5258,52 @@
       }).join('');
     }
 
+    window._allGradesCurrSort = { key: null, dir: 'asc' };
+
+    window.sortAllGradesCurriculumTable = function(key) {
+      if (!key) return;
+      const cur = window._allGradesCurrSort || { key: null, dir: 'asc' };
+      if (cur.key === key) {
+        cur.dir = cur.dir === 'asc' ? 'desc' : 'asc';
+      } else {
+        // 기본 순서가 연번 오름차순이므로 초기 상태에서 '연번' 클릭 시 내림차순으로 즉시 전환
+        cur.dir = (key === 'index' && cur.key === null) ? 'desc' : 'asc';
+        cur.key = key;
+      }
+      window._allGradesCurrSort = cur;
+      renderAllGradesCurriculumTable();
+    };
+
+    function updateAllGradesCurriculumSortHeaders() {
+      const container = document.getElementById('allGradesCurriculumTableContainer');
+      if (!container) return;
+      const { key, dir } = window._allGradesCurrSort || { key: null, dir: 'asc' };
+      container.querySelectorAll('thead th[data-sort-key]').forEach(th => {
+        const thKey = th.getAttribute('data-sort-key');
+        const icon = th.querySelector('.all-grades-sort-icon');
+        if (thKey === key) {
+          th.classList.add('bg-indigo-50', 'text-indigo-800');
+          if (icon) {
+            icon.textContent = dir === 'asc' ? '▲' : '▼';
+            icon.classList.remove('text-slate-400');
+            icon.classList.add('text-indigo-600', 'font-black');
+          }
+        } else {
+          th.classList.remove('bg-indigo-50', 'text-indigo-800');
+          if (icon) {
+            icon.textContent = '⇅';
+            icon.classList.remove('text-indigo-600', 'font-black');
+            icon.classList.add('text-slate-400');
+          }
+        }
+      });
+    }
+
     function renderAllGradesCurriculumTable() {
       const tbody = document.getElementById('allGradesCurriculumTableBody');
       if (!tbody) return;
+
+      updateAllGradesCurriculumSortHeaders();
 
       const sData = (typeof getStep3Data === 'function') ? getStep3Data() : { categories: [] };
       const mainSummaryBadge = document.getElementById('allGradesCategorySummaryBadge');
@@ -5269,6 +5312,9 @@
       }
 
       const curriculum = getAllGradesCurriculum();
+      const origIndexMap = new Map();
+      curriculum.forEach((c, i) => origIndexMap.set(c, i));
+
       const filterGrade = document.getElementById('allGradesFilterGrade')?.value || 'all';
       const filterSem = document.getElementById('allGradesFilterSemester')?.value || 'all';
       const filterCat = document.getElementById('allGradesFilterCategory')?.value || 'all';
@@ -5304,6 +5350,81 @@
         }
         return true;
       });
+
+      const sortState = window._allGradesCurrSort || { key: null, dir: 'asc' };
+      if (sortState.key && filtered.length > 1) {
+        const factor = sortState.dir === 'asc' ? 1 : -1;
+        const catNameById = new Map((sData.categories || []).map(x => [x.id, x.name || '']));
+        const getGroupName = (item) => {
+          const catId = (typeof getSubjectCategory === 'function') ? getSubjectCategory(item.subject, item.grade) : null;
+          return catId ? (catNameById.get(catId) || '') : '';
+        };
+        const parseGradeNum = (g) => {
+          const m = String(g || '').match(/\d+/);
+          return m ? parseInt(m[0], 10) : Number.MAX_SAFE_INTEGER;
+        };
+        const normCategory = (cat) => (cat === '선택' || cat === '학생선택') ? '선택' : '지정';
+        const getDivision = (item) => (item.division || (normCategory(item.category) === '선택' ? '선택' : '1반')).trim();
+
+        filtered = filtered.slice().sort((a, b) => {
+          let cmp = 0;
+          switch (sortState.key) {
+            case 'index':
+              cmp = (origIndexMap.get(a) ?? 0) - (origIndexMap.get(b) ?? 0);
+              break;
+            case 'grade': {
+              const ga = parseGradeNum(a.grade);
+              const gb = parseGradeNum(b.grade);
+              cmp = ga !== gb ? ga - gb : String(a.grade || '').localeCompare(String(b.grade || ''), 'ko', { numeric: true });
+              break;
+            }
+            case 'semester':
+              cmp = (parseInt(a.semester, 10) || 0) - (parseInt(b.semester, 10) || 0);
+              break;
+            case 'category':
+              cmp = normCategory(a.category).localeCompare(normCategory(b.category), 'ko');
+              break;
+            case 'division':
+              cmp = getDivision(a).localeCompare(getDivision(b), 'ko', { numeric: true });
+              break;
+            case 'subject':
+              cmp = (a.subject || '').trim().localeCompare((b.subject || '').trim(), 'ko', { numeric: true });
+              break;
+            case 'excluded':
+              cmp = (a.isExcluded ? 1 : 0) - (b.isExcluded ? 1 : 0);
+              break;
+            case 'hours':
+              cmp = (parseFloat(a.hours) || 0) - (parseFloat(b.hours) || 0);
+              break;
+            case 'subjectGroup': {
+              const ga = getGroupName(a);
+              const gb = getGroupName(b);
+              if (!ga && !gb) cmp = 0;
+              else if (!ga) return 1;
+              else if (!gb) return -1;
+              else cmp = ga.localeCompare(gb, 'ko', { numeric: true });
+              break;
+            }
+            case 'status':
+              cmp = (a.status || '개설').localeCompare((b.status || '개설'), 'ko');
+              break;
+            case 'teacher': {
+              const ta = (a.teacher || '').trim();
+              const tb = (b.teacher || '').trim();
+              if (!ta && !tb) cmp = 0;
+              else if (!ta) return 1;
+              else if (!tb) return -1;
+              else cmp = ta.localeCompare(tb, 'ko', { numeric: true });
+              break;
+            }
+            case 'modified':
+              cmp = (a.isModified ? 1 : 0) - (b.isModified ? 1 : 0);
+              break;
+          }
+          if (cmp !== 0) return cmp * factor;
+          return (origIndexMap.get(a) ?? 0) - (origIndexMap.get(b) ?? 0);
+        });
+      }
 
       if (filtered.length === 0) {
         tbody.innerHTML = `
