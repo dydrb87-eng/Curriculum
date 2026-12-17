@@ -3628,7 +3628,7 @@
                 const isNewlyAdded = showMods && !wasOrig && isAct;
                 row.push(isNewlyAdded ? '선택 (수정)' : '선택');
               } else if (showMods && wasOrig && !isAct) {
-                row.push('선택');
+                row.push('선택 (취소)');
               } else {
                 row.push('');
               }
@@ -3946,8 +3946,8 @@
             const colLetter = XLSX.utils.encode_col(sumColIdx);
             const sumCellRef = XLSX.utils.encode_cell({ r: subjSumR, c: sumColIdx });
 
-            // COUNTIF 함수 사용 (선택 표기 인원 동적 집계 및 빈 셀 테두리 완벽 유지)
-            const countFormula = `COUNTIF(${colLetter}${firstStudentRowExcel}:${colLetter}${lastStudentRowExcel},"선택")`;
+            // COUNTIF 함수 사용 ('선택' 및 '선택 (수정)'만 집계, '선택 (취소)'는 제외)
+            const countFormula = `COUNTIF(${colLetter}${firstStudentRowExcel}:${colLetter}${lastStudentRowExcel},"선택")+COUNTIF(${colLetter}${firstStudentRowExcel}:${colLetter}${lastStudentRowExcel},"선택 (수정)")`;
 
             wsTT[sumCellRef] = {
               t: 'n',
