@@ -666,6 +666,11 @@ function renderYearGradeNav() {
                 }
               } else if (item.step === 2) {
                 if (AppState.currentPlan) {
+                  if (typeof window.analyzeGroupConflicts === 'function' && Array.isArray(AppState.currentPlan.groups) && Array.isArray(AppState.students)) {
+                    const liveAnalysis = window.analyzeGroupConflicts(AppState.currentPlan);
+                    AppState.currentPlan.conflictCount = liveAnalysis.conflictStudentCount;
+                    AppState.currentPlan.conflicts = liveAnalysis.conflictDetails;
+                  }
                   const conflicts = AppState.currentPlan.conflictCount || 0;
                   badgeHtml = `<span class="text-[10px] px-1.5 py-0.2 rounded-full font-extrabold whitespace-nowrap ${
                     conflicts === 0 

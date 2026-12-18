@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.18_14:21)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.18_14:40)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.18_14:21)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.18_14:40)</span></p>
         </div>
       </div>
 
@@ -15499,6 +15499,7 @@
         conflictStudentCount
       };
     }
+    window.analyzeGroupConflicts = analyzeGroupConflicts;
 
     function renderStep2UI() {
       initStep2Controls();
@@ -15613,7 +15614,15 @@
       const plan = AppState.currentPlan;
       if (!plan) return;
 
-      const { groupCounts, studentGroupOverlaps, studentAssignments } = analyzeGroupConflicts(plan);
+      const { groupCounts, studentGroupOverlaps, studentAssignments, conflictDetails, conflictStudentCount } = analyzeGroupConflicts(plan);
+      plan.conflictCount = conflictStudentCount;
+      plan.conflicts = conflictDetails;
+      if (AppState.currentPlans && plan.semester) {
+        AppState.currentPlans[plan.semester] = plan;
+      }
+      if (typeof window.renderYearGradeNav === 'function') {
+        window.renderYearGradeNav();
+      }
 
       const sem = plan.semester;
       const targetConfig = AppState.targetConflictN?.[sem];
@@ -32682,6 +32691,11 @@ function renderYearGradeNav() {
                 }
               } else if (item.step === 2) {
                 if (AppState.currentPlan) {
+                  if (typeof window.analyzeGroupConflicts === 'function' && Array.isArray(AppState.currentPlan.groups) && Array.isArray(AppState.students)) {
+                    const liveAnalysis = window.analyzeGroupConflicts(AppState.currentPlan);
+                    AppState.currentPlan.conflictCount = liveAnalysis.conflictStudentCount;
+                    AppState.currentPlan.conflicts = liveAnalysis.conflictDetails;
+                  }
                   const conflicts = AppState.currentPlan.conflictCount || 0;
                   badgeHtml = `<span class="text-[10px] px-1.5 py-0.2 rounded-full font-extrabold whitespace-nowrap ${
                     conflicts === 0 

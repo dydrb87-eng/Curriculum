@@ -1415,6 +1415,7 @@
         conflictStudentCount
       };
     }
+    window.analyzeGroupConflicts = analyzeGroupConflicts;
 
     function renderStep2UI() {
       initStep2Controls();
@@ -1529,7 +1530,15 @@
       const plan = AppState.currentPlan;
       if (!plan) return;
 
-      const { groupCounts, studentGroupOverlaps, studentAssignments } = analyzeGroupConflicts(plan);
+      const { groupCounts, studentGroupOverlaps, studentAssignments, conflictDetails, conflictStudentCount } = analyzeGroupConflicts(plan);
+      plan.conflictCount = conflictStudentCount;
+      plan.conflicts = conflictDetails;
+      if (AppState.currentPlans && plan.semester) {
+        AppState.currentPlans[plan.semester] = plan;
+      }
+      if (typeof window.renderYearGradeNav === 'function') {
+        window.renderYearGradeNav();
+      }
 
       const sem = plan.semester;
       const targetConfig = AppState.targetConflictN?.[sem];
