@@ -4057,9 +4057,60 @@
         });
       }
 
+      // 가로 방향(Landscape) 한 페이지 인쇄 시 가로·세로 한쪽 여백이 과도하게 남지 않도록 비율 자동 보정
+      const targetAspectRatio = 1.47; // JIS B4 / A4 가로 용지 인쇄 영역 비율 (W / H)
+      const calcTotalWidthPt = () => colWidths.reduce((acc, c) => acc + (c.hidden ? 0 : ((c.wch || 10) * 6 + 3.75)), 0);
+      const calcTotalHeightPt = () => rowHeights.reduce((acc, r) => acc + (r.hpt || 20), 0);
+
+      let totalWidthPt = calcTotalWidthPt();
+      let totalHeightPt = calcTotalHeightPt();
+      const studentCount = targetStudents.length;
+
+      if (studentCount > 0 && totalWidthPt > 0 && totalHeightPt > 0) {
+        const currentRatio = totalWidthPt / totalHeightPt;
+
+        if (currentRatio > targetAspectRatio * 1.04) {
+          // 가로가 상대적으로 넓어 아래쪽 여백이 남는 경우 -> 학생 행 높이를 늘려 세로 비율 맞춤
+          const neededHeightPt = totalWidthPt / targetAspectRatio;
+          const extraHeightPt = neededHeightPt - totalHeightPt;
+          const addPerRow = extraHeightPt / studentCount;
+          for (let i = 0; i < studentCount; i++) {
+            const rIdx = 5 + i;
+            if (rowHeights[rIdx]) {
+              rowHeights[rIdx].hpt = Math.min(54, Math.round((rowHeights[rIdx].hpt + addPerRow) * 10) / 10);
+            }
+          }
+        } else if (currentRatio < targetAspectRatio * 0.96) {
+          // 세로가 상대적으로 길어 오른쪽 여백이 남는 경우 -> 학생 행 높이 소폭 압축 + 표시 열 너비 비례 확장
+          if (studentCount > 45) {
+            const compactHpt = Math.max(17, Math.min(22, Math.round((22 * (currentRatio / targetAspectRatio)) * 10) / 10));
+            for (let i = 0; i < studentCount; i++) {
+              const rIdx = 5 + i;
+              if (rowHeights[rIdx]) rowHeights[rIdx].hpt = compactHpt;
+            }
+            totalHeightPt = calcTotalHeightPt();
+          }
+
+          const neededWidthPt = totalHeightPt * targetAspectRatio;
+          const extraWidthPt = neededWidthPt - totalWidthPt;
+          if (extraWidthPt > 10) {
+            const expandableCols = colWidths.filter((c, idx) => !c.hidden && idx >= 4);
+            const expandableWidthSum = expandableCols.reduce((acc, c) => acc + (c.wch || 10), 0);
+            if (expandableWidthSum > 0) {
+              const extraWchTotal = extraWidthPt / 6;
+              expandableCols.forEach(c => {
+                const share = (c.wch || 10) / expandableWidthSum;
+                c.wch = Math.min(45, Math.round((c.wch + extraWchTotal * share) * 10) / 10);
+              });
+            }
+          }
+        }
+      }
+
+      wsTT['!cols'] = colWidths;
       wsTT['!rows'] = rowHeights;
 
-      // 1. 인쇄 설정: 가로 방향, JIS B4 규격(12), 한페이지에 시트 맞춤, 칼라인쇄
+      // 1. 인쇄 설정: 가로 방향, JIS B4 규격(12), 한페이지에 시트 맞춤, 중앙 정렬, 칼라인쇄
       wsTT['!pageSetup'] = {
         orientation: 'landscape',
         paperSize: 12,           // JIS B4 (257mm x 364mm 표준)
@@ -4068,6 +4119,8 @@
         fitToPage: true,         // 페이지 맞춤 인쇄 플래그
         blackAndWhite: false     // 칼라인쇄
       };
+      wsTT['!margins'] = { left: 0.3, right: 0.3, top: 0.35, bottom: 0.35, header: 0.15, footer: 0.15 };
+      wsTT['!printOptions'] = { horizontalCentered: true, verticalCentered: true };
       wsTT['!sheetPr'] = {
         pageSetUpPr: { fitToPage: true }
       };
