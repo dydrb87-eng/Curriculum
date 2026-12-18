@@ -1263,6 +1263,7 @@
         // 2) Standard optimal assignment
         const relevantPins = studentPinsForSem.filter(p => p.studentId === st.id);
         const candidatesPerChoice = [];
+        let placedChoicesCount = 0;
         for (let i = 0; i < n; i++) {
           const parentSubj = choices[i];
           const normParent = normalizeSubject(parentSubj);
@@ -1279,6 +1280,7 @@
               options.push({ gIdx: g, tokenName: matchedToken });
             }
           }
+          if (options.length > 0) placedChoicesCount++;
           candidatesPerChoice.push(options);
         }
 
@@ -1298,8 +1300,8 @@
           }
         }
 
-        // If any choices could not be matched, record the colliding group
-        const hasConflict = matchedCount < n;
+        // If any placed choices could not be matched, record the colliding group
+        const hasConflict = matchedCount < placedChoicesCount;
         if (hasConflict) {
           for (let u = 0; u < n; u++) {
             if (!assignedChoices.has(u)) {
