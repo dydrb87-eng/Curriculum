@@ -4058,8 +4058,8 @@
       }
 
       // 가로 방향(Landscape) 한 페이지 인쇄 시 가로·세로 한쪽 여백이 과도하게 남지 않도록 비율 자동 보정
-      const targetAspectRatio = 1.47; // JIS B4 / A4 가로 용지 인쇄 영역 비율 (W / H)
-      const calcTotalWidthPt = () => colWidths.reduce((acc, c) => acc + (c.hidden ? 0 : ((c.wch || 10) * 6 + 3.75)), 0);
+      const targetAspectRatio = 1.46; // JIS B4 / A4 가로 용지 인쇄 영역 비율 (W / H)
+      const calcTotalWidthPt = () => colWidths.reduce((acc, c) => acc + (c.hidden ? 0 : ((c.wch || 10) * 6.75 + 3.75)), 0);
       const calcTotalHeightPt = () => rowHeights.reduce((acc, r) => acc + (r.hpt || 20), 0);
 
       let totalWidthPt = calcTotalWidthPt();
@@ -4069,15 +4069,23 @@
       if (studentCount > 0 && totalWidthPt > 0 && totalHeightPt > 0) {
         const currentRatio = totalWidthPt / totalHeightPt;
 
-        if (currentRatio > targetAspectRatio * 1.04) {
-          // 가로가 상대적으로 넓어 아래쪽 여백이 남는 경우 -> 학생 행 높이를 늘려 세로 비율 맞춤
+        if (currentRatio > targetAspectRatio * 1.02) {
+          // 가로가 상대적으로 넓어 아래쪽 여백이 남는 경우 -> 제목/헤더/합계 행 소폭 확대 후 학생 행 높이를 한 페이지에 맞게 최대화
+          const scaleFactor = Math.min(1.45, Math.max(1.0, currentRatio / targetAspectRatio));
+          [0, 1, 3, 4, subjSumR, grpSumR].forEach(rIdx => {
+            if (rowHeights[rIdx]) {
+              rowHeights[rIdx].hpt = Math.round(rowHeights[rIdx].hpt * scaleFactor * 10) / 10;
+            }
+          });
+          totalHeightPt = calcTotalHeightPt();
+
           const neededHeightPt = totalWidthPt / targetAspectRatio;
-          const extraHeightPt = neededHeightPt - totalHeightPt;
+          const extraHeightPt = Math.max(0, neededHeightPt - totalHeightPt);
           const addPerRow = extraHeightPt / studentCount;
           for (let i = 0; i < studentCount; i++) {
             const rIdx = 5 + i;
             if (rowHeights[rIdx]) {
-              rowHeights[rIdx].hpt = Math.min(54, Math.round((rowHeights[rIdx].hpt + addPerRow) * 10) / 10);
+              rowHeights[rIdx].hpt = Math.min(120, Math.round((rowHeights[rIdx].hpt + addPerRow) * 10) / 10);
             }
           }
         } else if (currentRatio < targetAspectRatio * 0.96) {
@@ -4097,7 +4105,7 @@
             const expandableCols = colWidths.filter((c, idx) => !c.hidden && idx >= 4);
             const expandableWidthSum = expandableCols.reduce((acc, c) => acc + (c.wch || 10), 0);
             if (expandableWidthSum > 0) {
-              const extraWchTotal = extraWidthPt / 6;
+              const extraWchTotal = extraWidthPt / 6.75;
               expandableCols.forEach(c => {
                 const share = (c.wch || 10) / expandableWidthSum;
                 c.wch = Math.min(45, Math.round((c.wch + extraWchTotal * share) * 10) / 10);
