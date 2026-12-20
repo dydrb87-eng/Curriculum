@@ -117,6 +117,11 @@
           <span>피드백</span>
           <span id="feedbackCountBadge" class="hidden ml-0.5 px-1.5 py-0.2 text-[10px] font-black rounded-full bg-amber-600 text-white">0</span>
         </button>
+
+        <button id="btnOpenWorkRoadmapModal" type="button" onclick="window.openWorkRoadmapModal()" class="px-3.5 py-2 text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg transition-colors border border-teal-300/90 flex items-center space-x-1 cursor-pointer select-none shadow-2xs" title="처음 사용하는 담당자를 위한 전체 수강신청·시간표·시수종합 업무 로드맵 및 진행 체크리스트를 확인합니다">
+          <span>🗺️</span>
+          <span>업무 로드맵</span>
+        </button>
       </div>
     </div>
   </header>
@@ -4815,6 +4820,56 @@
     </div>
   </div>
 
+  <!-- ========================================================================= -->
+  <!-- MODAL: 업무 로드맵 (담당자 업무 가이드 & 진행 체크리스트) -->
+  <!-- ========================================================================= -->
+  <div id="workRoadmapModal" onclick="if(event.target.id === 'workRoadmapModal') window.closeWorkRoadmapModal();" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Header -->
+      <div class="px-6 py-4 bg-gradient-to-r from-teal-50 via-white to-indigo-50/70 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-xl border border-teal-200 shadow-2xs">🗺️</div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-base sm:text-lg font-black text-slate-800">수강신청 · 시간표 · 시수종합 업무 로드맵</h3>
+              <span id="roadmapContextBadge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 border border-teal-200">2027학년도 · 2학년 기준</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">처음 담당하는 선생님도 순서대로 따라할 수 있는 5단계 업무 흐름과 현재 진행 현황입니다.</p>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeWorkRoadmapModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
+      </div>
+
+      <!-- Progress Summary Bar -->
+      <div class="px-6 py-3 bg-slate-50/90 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3 flex-1 min-w-[220px]">
+          <span class="text-xs font-extrabold text-slate-700 whitespace-nowrap">전체 진행률</span>
+          <div class="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden max-w-xs">
+            <div id="roadmapProgressBar" class="h-full bg-gradient-to-r from-teal-500 to-indigo-500 transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <span id="roadmapProgressText" class="text-xs font-black text-teal-700 whitespace-nowrap">0 / 0 완료</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="window.resetRoadmapChecklist()" class="px-2.5 py-1 text-[11px] font-bold text-slate-600 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition cursor-pointer" title="현재 학년도의 수동 체크리스트 표시를 모두 초기화합니다">
+            ↺ 체크 초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- Step Cards Container -->
+      <div id="workRoadmapBody" class="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/40 space-y-4 custom-scrollbar">
+      </div>
+
+      <!-- Footer -->
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <span class="text-[11px] font-medium text-slate-500">💡 체크 상태는 현재 학년도 기준으로 자동 저장되며, 상단 [작업 저장] JSON 백업에도 함께 포함됩니다.</span>
+        <button type="button" onclick="window.closeWorkRoadmapModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= APPLICATION JAVASCRIPT ================= -->
   <!-- ========================================================================= -->
   <!-- MODAL: 1단계 과목 편집 (삭제) 모달 -->
@@ -5095,6 +5150,56 @@
       <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
         <span id="feedbackFooterSummary" class="text-xs font-medium text-slate-500"></span>
         <button type="button" onclick="window.closeFeedbackMemoModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: 업무 로드맵 (담당자 업무 가이드 & 진행 체크리스트) -->
+  <!-- ========================================================================= -->
+  <div id="workRoadmapModal" onclick="if(event.target.id === 'workRoadmapModal') window.closeWorkRoadmapModal();" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
+      <!-- Header -->
+      <div class="px-6 py-4 bg-gradient-to-r from-teal-50 via-white to-indigo-50/70 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-xl border border-teal-200 shadow-2xs">🗺️</div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-base sm:text-lg font-black text-slate-800">수강신청 · 시간표 · 시수종합 업무 로드맵</h3>
+              <span id="roadmapContextBadge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 border border-teal-200">2027학년도 · 2학년 기준</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">처음 담당하는 선생님도 순서대로 따라할 수 있는 5단계 업무 흐름과 현재 진행 현황입니다.</p>
+          </div>
+        </div>
+        <button type="button" onclick="window.closeWorkRoadmapModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-light p-1 leading-none cursor-pointer transition">✕</button>
+      </div>
+
+      <!-- Progress Summary Bar -->
+      <div class="px-6 py-3 bg-slate-50/90 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3 flex-1 min-w-[220px]">
+          <span class="text-xs font-extrabold text-slate-700 whitespace-nowrap">전체 진행률</span>
+          <div class="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden max-w-xs">
+            <div id="roadmapProgressBar" class="h-full bg-gradient-to-r from-teal-500 to-indigo-500 transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <span id="roadmapProgressText" class="text-xs font-black text-teal-700 whitespace-nowrap">0 / 0 완료</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="window.resetRoadmapChecklist()" class="px-2.5 py-1 text-[11px] font-bold text-slate-600 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition cursor-pointer" title="현재 학년도의 수동 체크리스트 표시를 모두 초기화합니다">
+            ↺ 체크 초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- Step Cards Container -->
+      <div id="workRoadmapBody" class="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/40 space-y-4 custom-scrollbar">
+      </div>
+
+      <!-- Footer -->
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <span class="text-[11px] font-medium text-slate-500">💡 체크 상태는 현재 학년도 기준으로 자동 저장되며, 상단 [작업 저장] JSON 백업에도 함께 포함됩니다.</span>
+        <button type="button" onclick="window.closeWorkRoadmapModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer">
           닫기
         </button>
       </div>

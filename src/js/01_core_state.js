@@ -128,6 +128,7 @@
       customTeacherOrder: [], // 교사별 요약표 출력 순서 (모든 탭에서 영구 전역 공유)
       customMasterSubjects: [], // 교과군별 기준 데이터 사용자 추가 과목 ({ group, subject, subjectType })
       feedbackMemos: [], // 인수인계 및 추후 작업·고민 메모 (전역 공유)
+      roadmapChecklistByAcademicYear: {}, // 학년도별 업무 로드맵 수동 진행 체크리스트 ({ [acadYear]: { [itemId]: true } })
       activeYear: '2027.10.11.', // 하위: 현재 활성 기준 날짜
       activeGrade: '2학년', // 기본 2학년 ('2학년' | '3학년' | '전체')
       activeStep: 1, // 1: 1단계(수강신청 매트릭스), 2: 2단계(과목 그룹핑 & 분반)

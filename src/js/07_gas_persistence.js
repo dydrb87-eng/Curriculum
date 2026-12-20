@@ -1079,6 +1079,10 @@ window.renderYearGradeNav = renderYearGradeNav;
         try { localStorage.setItem('sg_curriculum_feedback_memos', JSON.stringify(MultiState.feedbackMemos)); } catch (e) {}
         if (typeof window.updateFeedbackBadge === 'function') window.updateFeedbackBadge();
       }
+      if (externalData.roadmapChecklistByAcademicYear && typeof externalData.roadmapChecklistByAcademicYear === 'object') {
+        MultiState.roadmapChecklistByAcademicYear = JSON.parse(JSON.stringify(externalData.roadmapChecklistByAcademicYear));
+        try { localStorage.setItem('sg_curriculum_roadmap_checklist', JSON.stringify(MultiState.roadmapChecklistByAcademicYear)); } catch (e) {}
+      }
       if (externalData.curriculumByAcademicYear && typeof externalData.curriculumByAcademicYear === 'object') {
         MultiState.curriculumByAcademicYear = {};
         for (const ay in externalData.curriculumByAcademicYear) {
@@ -2198,5 +2202,361 @@ window.renderYearGradeNav = renderYearGradeNav;
     document.addEventListener('DOMContentLoaded', () => {
       updateFeedbackBadge();
     });
+
+    // ==========================================
+    // WORK ROADMAP MODAL (담당자 업무 가이드 & 체크리스트)
+    // ==========================================
+    const ROADMAP_STORAGE_KEY = 'sg_curriculum_roadmap_checklist';
+
+    function getRoadmapChecklistMap() {
+      const acadYear = MultiState?.activeAcademicYear || '2027학년도';
+      if (!MultiState.roadmapChecklistByAcademicYear || typeof MultiState.roadmapChecklistByAcademicYear !== 'object') {
+        try {
+          const raw = localStorage.getItem(ROADMAP_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              MultiState.roadmapChecklistByAcademicYear = parsed;
+            }
+          }
+        } catch (e) {}
+      }
+      if (!MultiState.roadmapChecklistByAcademicYear || typeof MultiState.roadmapChecklistByAcademicYear !== 'object') {
+        MultiState.roadmapChecklistByAcademicYear = {};
+      }
+      if (!MultiState.roadmapChecklistByAcademicYear[acadYear] || typeof MultiState.roadmapChecklistByAcademicYear[acadYear] !== 'object') {
+        MultiState.roadmapChecklistByAcademicYear[acadYear] = {};
+      }
+      return MultiState.roadmapChecklistByAcademicYear[acadYear];
+    }
+
+    function saveRoadmapChecklistState() {
+      try {
+        localStorage.setItem(ROADMAP_STORAGE_KEY, JSON.stringify(MultiState.roadmapChecklistByAcademicYear || {}));
+      } catch (e) {}
+      if (typeof saveAllState === 'function') {
+        try { saveAllState(); } catch (e) {}
+      } else if (typeof saveMultiStateToStorage === 'function') {
+        try { saveMultiStateToStorage(); } catch (e) {}
+      }
+    }
+
+    function getRoadmapAutoSignals() {
+      const acadYear = MultiState?.activeAcademicYear || '2027학년도';
+      const activeDate = MultiState?.activeYear || '2027.10.11.';
+      const targetGrade = (MultiState?.activeGrade && MultiState.activeGrade !== '전체')
+        ? MultiState.activeGrade
+        : (MultiState?._lastActiveGrade === '3학년' ? '3학년' : '2학년');
+
+      const gradeState = MultiState?.data?.[acadYear]?.[activeDate]?.[targetGrade] || AppState || {};
+      const neisObj = MultiState?.neisCurriculumsByAcademicYear?.[acadYear]?.[targetGrade];
+      const hasNeis = Boolean(neisObj && Array.isArray(neisObj.subjects) && neisObj.subjects.length > 0);
+      const hasPrior = Boolean(
+        (gradeState.priorData && Object.keys(gradeState.priorData).length > 0) ||
+        (MultiState?.creditAuditStudents?.[targetGrade]?.length > 0)
+      );
+      const studentsCount = Array.isArray(gradeState.students) ? gradeState.students.length : 0;
+      const hasSurvey = studentsCount > 0;
+
+      const closedCount = (gradeState.closedSubjects?.[1]?.length || 0) + (gradeState.closedSubjects?.[2]?.length || 0);
+      const openedCount = (gradeState.openedConfirmedSubjects?.[1]?.length || 0) + (gradeState.openedConfirmedSubjects?.[2]?.length || 0);
+      const hasStep1Decision = (closedCount + openedCount) > 0;
+
+      const plan1 = gradeState.currentPlans?.[1] || (gradeState.currentSemester === 1 ? gradeState.currentPlan : null);
+      const plan2 = gradeState.currentPlans?.[2] || (gradeState.currentSemester === 2 ? gradeState.currentPlan : null);
+      const hasPlan1 = Boolean(plan1 && Array.isArray(plan1.groups) && plan1.groups.length > 0);
+      const hasPlan2 = Boolean(plan2 && Array.isArray(plan2.groups) && plan2.groups.length > 0);
+      const savedCount = Array.isArray(gradeState.savedPlans) ? gradeState.savedPlans.length : 0;
+
+      const catsCount = Array.isArray(MultiState?.sharedSubjectGroups?.categories) ? MultiState.sharedSubjectGroups.categories.length : 0;
+      const hasStep3Result = Boolean(
+        (MultiState?.step3ValidationResultsByAcademicYear?.[acadYear]) ||
+        MultiState?.step3LastValidationResult
+      );
+
+      const allCurr = Array.isArray(MultiState?.curriculumByAcademicYear?.[acadYear]) ? MultiState.curriculumByAcademicYear[acadYear] : [];
+      const unassignedCount = allCurr.filter(c =>
+        c && c.status !== '폐강' &&
+        (!c.teacher || !String(c.teacher).trim() || ['미지정', '미배정', '-', '없음'].includes(String(c.teacher).trim()))
+      ).length;
+
+      return {
+        acadYear,
+        activeDate,
+        targetGrade,
+        hasNeis,
+        hasPrior,
+        hasSurvey,
+        studentsCount,
+        hasStep1Decision,
+        closedCount,
+        openedCount,
+        hasPlan1,
+        hasPlan2,
+        savedCount,
+        catsCount,
+        hasStep3Result,
+        allCurrCount: allCurr.length,
+        unassignedCount
+      };
+    }
+
+    function buildRoadmapSteps(sig) {
+      const prepReadyCount = [sig.hasNeis, sig.hasPrior, sig.hasSurvey].filter(Boolean).length;
+      const prepBadge = prepReadyCount === 3
+        ? { text: '준비 완료 (3/3)', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+        : (prepReadyCount > 0
+          ? { text: `진행 중 (${prepReadyCount}/3)`, cls: 'bg-amber-100 text-amber-800 border-amber-300' }
+          : { text: '대기', cls: 'bg-slate-100 text-slate-600 border-slate-300' });
+
+      const step1Badge = !sig.hasSurvey
+        ? { text: '대기 (조사파일 필요)', cls: 'bg-slate-100 text-slate-600 border-slate-300' }
+        : (sig.hasStep1Decision
+          ? { text: `개설 ${sig.openedCount} · 폐강 ${sig.closedCount}`, cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+          : { text: `수강생 ${sig.studentsCount}명 로드됨`, cls: 'bg-sky-100 text-sky-800 border-sky-300' });
+
+      const planReadyCount = [sig.hasPlan1, sig.hasPlan2].filter(Boolean).length;
+      const step2Badge = planReadyCount === 2
+        ? { text: `1·2학기 배치 완료 (저장 ${sig.savedCount}안)`, cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+        : (planReadyCount === 1
+          ? { text: `1개 학기 배치 중 (저장 ${sig.savedCount}안)`, cls: 'bg-amber-100 text-amber-800 border-amber-300' }
+          : { text: '대기', cls: 'bg-slate-100 text-slate-600 border-slate-300' });
+
+      const step3Badge = sig.hasStep3Result
+        ? { text: `점검 이력 있음 (교과군 ${sig.catsCount}개)`, cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+        : (sig.catsCount > 0
+          ? { text: `교과군 ${sig.catsCount}개 설정됨`, cls: 'bg-sky-100 text-sky-800 border-sky-300' }
+          : { text: '대기', cls: 'bg-slate-100 text-slate-600 border-slate-300' });
+
+      const workloadBadge = sig.allCurrCount === 0
+        ? { text: '대기 (기초데이터 필요)', cls: 'bg-slate-100 text-slate-600 border-slate-300' }
+        : (sig.unassignedCount === 0
+          ? { text: `교사 배정 완료 (${sig.allCurrCount}건)`, cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' }
+          : { text: `미배정 ${sig.unassignedCount}건 / 총 ${sig.allCurrCount}건`, cls: 'bg-amber-100 text-amber-800 border-amber-300' });
+
+      return [
+        {
+          id: 'step0',
+          num: '0단계',
+          title: '사전 데이터 및 기준 파일 등록',
+          subtitle: '학년도·대상 학년 선택 후 나이스 편성표, 기이수 내역, 수강신청 조사 엑셀을 등록합니다.',
+          badge: prepBadge,
+          color: 'sky',
+          navLabel: '등록 영역으로 이동',
+          navAction: 'upload',
+          tip: '나이스 [입학생 교육과정 편성표]를 먼저 올리면 과목 대조, 교과군 자동 분류, 전학년 시수 기초가 한 번에 잡힙니다.',
+          items: [
+            { id: 's0_neis', label: 'NEIS 입학생 교육과정 편성표(.xlsx) 업로드', autoDone: sig.hasNeis },
+            { id: 's0_prior', label: '1학기 교과학습발달상황 + 2학기 학생편성현황 등록', autoDone: sig.hasPrior },
+            { id: 's0_survey', label: '수강신청 조사 결과 엑셀(.xlsx) 업로드', autoDone: sig.hasSurvey }
+          ]
+        },
+        {
+          id: 'step1',
+          num: '1단계',
+          title: '과목 대조 일치화 및 개설·폐강 확정',
+          subtitle: '입학생 교육과정과 업로드 과목명을 일치화하고, 수강 인원에 따라 개설·폐강을 확정합니다.',
+          badge: step1Badge,
+          color: 'blue',
+          navLabel: '1단계로 이동',
+          navAction: 'step1',
+          tip: '1단계에서 [폐강 확정]을 체크하면 2단계 그룹 배치안에서도 해당 과목이 자동으로 제외됩니다. 교과 협의록용 엑셀도 여기서 내려받습니다.',
+          items: [
+            { id: 's1_harmonize', label: '입학생 교육과정 vs 업로드 데이터 과목 대조 일치화 완료' },
+            { id: 's1_close_open', label: '1·2학기 과목별 수강 인원 확인 및 개설·폐강 확정 체크', autoDone: sig.hasStep1Decision },
+            { id: 's1_export', label: '교과 협의록용 개설·폐강 현황표 및 매트릭스 엑셀 확인' }
+          ]
+        },
+        {
+          id: 'step2',
+          num: '2단계',
+          title: '선택과목 그룹핑 및 시간표 충돌 해소',
+          subtitle: '1·2학기 선택과목 그룹을 편성하고 분반·고정·개별 학생 이동으로 충돌을 최소화합니다.',
+          badge: step2Badge,
+          color: 'indigo',
+          navLabel: '2단계로 이동',
+          navAction: 'step2',
+          tip: '다수 인원 과목은 [분반] 또는 [고정] 설정 후 시뮬레이션하고, 남은 소수 충돌은 학생별 시간표에서 [추천/수동 변경]으로 조정하세요.',
+          items: [
+            { id: 's2_sim', label: '1·2학기 그룹핑 시뮬레이션 실행 및 최적 배치안 도출', autoDone: sig.hasPlan1 && sig.hasPlan2 },
+            { id: 's2_conflict', label: '충돌 학생 확인 및 개별 과목 이동·분반 조정 완료' },
+            { id: 's2_save_export', label: '최종 배치안 저장 및 학생별 시간표·통합 배치표 엑셀 출력', autoDone: sig.savedCount > 0 }
+          ]
+        },
+        {
+          id: 'step3',
+          num: '3단계',
+          title: '교과군 설정 및 교과 이수 점검',
+          subtitle: '교과군별 필수 이수 학점/과목 조건을 설정하고 전학년·전입생 이수 요건 충족 여부를 점검합니다.',
+          badge: step3Badge,
+          color: 'purple',
+          navLabel: '3단계로 이동',
+          navAction: 'step3',
+          tip: '나이스 편성표에서 [공통]으로 분류된 과목은 기본 검증제외가 켜질 수 있으니, [교과군 설정]에서 검증제외 체크 여부를 꼭 확인하세요.',
+          items: [
+            { id: 's3_cat', label: '교과군 설정(과목 매핑 및 검증제외 항목 확인)', autoDone: sig.catsCount > 0 },
+            { id: 's3_rule', label: '교과군별 필수 이수 조건(학점/과목 수) 및 전입생 기준 확인' },
+            { id: 's3_audit', label: '이수 점검 실행 및 미충족 학생 사유·예외 처리 확인', autoDone: sig.hasStep3Result }
+          ]
+        },
+        {
+          id: 'step4',
+          num: '공통·마무리',
+          title: '전체 시수종합 · 담당 교사 배정 · 백업',
+          subtitle: '전학년(1·2·3학년) 반 구분과 담당 교사를 배정하고 교사별 시수 균형을 맞춘 뒤 백업을 저장합니다.',
+          badge: workloadBadge,
+          color: 'teal',
+          navLabel: '전체 시수종합 이동',
+          navAction: 'workload',
+          tip: '학년별 학급 수 설정 후 [반 구분 설정]으로 지정과목 1반/2반/분반을 정리하고, 작업이 끝나면 반드시 상단 [작업 저장(.json)]으로 백업하세요.',
+          items: [
+            { id: 's4_div', label: '학년별 학급 수 확인 및 지정/선택 반 구분 설정' },
+            { id: 's4_teacher', label: '전학년 과목별 담당 교사 배정 및 교사별 총 시수 점검', autoDone: sig.allCurrCount > 0 && sig.unassignedCount === 0 },
+            { id: 's4_backup', label: '상단 [작업 저장] JSON 백업 및 [피드백] 인수인계 메모 기록' }
+          ]
+        }
+      ];
+    }
+
+    function renderWorkRoadmapModal() {
+      const bodyEl = document.getElementById('workRoadmapBody');
+      if (!bodyEl) return;
+
+      const sig = getRoadmapAutoSignals();
+      const checkedMap = getRoadmapChecklistMap();
+      const steps = buildRoadmapSteps(sig);
+
+      const ctxBadge = document.getElementById('roadmapContextBadge');
+      if (ctxBadge) {
+        ctxBadge.textContent = `${sig.acadYear} · ${sig.targetGrade} (${sig.activeDate})`;
+      }
+
+      let totalItems = 0;
+      let doneItems = 0;
+
+      const colorMap = {
+        sky: 'border-sky-200 bg-sky-50/40',
+        blue: 'border-blue-200 bg-blue-50/40',
+        indigo: 'border-indigo-200 bg-indigo-50/40',
+        purple: 'border-purple-200 bg-purple-50/40',
+        teal: 'border-teal-200 bg-teal-50/40'
+      };
+      const numBadgeMap = {
+        sky: 'bg-sky-600 text-white',
+        blue: 'bg-blue-600 text-white',
+        indigo: 'bg-indigo-600 text-white',
+        purple: 'bg-purple-600 text-white',
+        teal: 'bg-teal-600 text-white'
+      };
+
+      bodyEl.innerHTML = steps.map(step => {
+        const itemsHtml = step.items.map(item => {
+          totalItems++;
+          const isChecked = typeof checkedMap[item.id] === 'boolean'
+            ? checkedMap[item.id]
+            : Boolean(item.autoDone);
+          if (isChecked) doneItems++;
+
+          const autoTag = item.autoDone
+            ? '<span class="ml-1.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">데이터 감지됨</span>'
+            : '';
+
+          return `
+            <label class="flex items-start gap-2.5 p-2 rounded-xl bg-white border ${isChecked ? 'border-teal-200 bg-teal-50/30' : 'border-slate-200 hover:border-slate-300'} cursor-pointer transition">
+              <input type="checkbox"
+                     ${isChecked ? 'checked' : ''}
+                     onchange="window.toggleRoadmapChecklistItem('${item.id}', this.checked)"
+                     class="mt-0.5 w-4 h-4 rounded text-teal-600 border-slate-300 focus:ring-teal-500 cursor-pointer shrink-0" />
+              <span class="text-xs leading-relaxed ${isChecked ? 'line-through text-slate-400 font-medium' : 'text-slate-700 font-bold'}">
+                ${item.label}${autoTag}
+              </span>
+            </label>
+          `;
+        }).join('');
+
+        return `
+          <div class="rounded-2xl border ${colorMap[step.color] || 'border-slate-200 bg-white'} p-4 shadow-2xs space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="flex items-start gap-2.5">
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-black ${numBadgeMap[step.color] || 'bg-slate-700 text-white'} shrink-0 shadow-2xs">${step.num}</span>
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h4 class="text-sm font-black text-slate-800">${step.title}</h4>
+                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${step.badge.cls}">${step.badge.text}</span>
+                  </div>
+                  <p class="text-xs text-slate-600 mt-0.5">${step.subtitle}</p>
+                </div>
+              </div>
+              <button type="button" onclick="window.navigateFromRoadmap('${step.navAction}')" class="px-3 py-1.5 text-[11px] font-extrabold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl shadow-2xs transition cursor-pointer shrink-0">
+                ${step.navLabel} →
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+              ${itemsHtml}
+            </div>
+
+            <div class="px-3 py-2 rounded-xl bg-white/90 border border-slate-200/80 text-[11px] text-slate-600 flex items-start gap-1.5">
+              <span class="shrink-0">💡</span>
+              <span><strong class="text-slate-700">인수인계 팁:</strong> ${step.tip}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const pct = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
+      const barEl = document.getElementById('roadmapProgressBar');
+      const txtEl = document.getElementById('roadmapProgressText');
+      if (barEl) barEl.style.width = `${pct}%`;
+      if (txtEl) txtEl.textContent = `${doneItems} / ${totalItems} 완료 (${pct}%)`;
+    }
+
+    window.openWorkRoadmapModal = function() {
+      const modal = document.getElementById('workRoadmapModal');
+      if (!modal) return;
+      renderWorkRoadmapModal();
+      modal.classList.remove('hidden');
+    };
+
+    window.closeWorkRoadmapModal = function() {
+      const modal = document.getElementById('workRoadmapModal');
+      if (modal) modal.classList.add('hidden');
+    };
+
+    window.toggleRoadmapChecklistItem = function(itemId, isChecked) {
+      if (!itemId) return;
+      const map = getRoadmapChecklistMap();
+      map[itemId] = Boolean(isChecked);
+      saveRoadmapChecklistState();
+      renderWorkRoadmapModal();
+    };
+
+    window.resetRoadmapChecklist = function() {
+      const acadYear = MultiState?.activeAcademicYear || '2027학년도';
+      if (!confirm(`${acadYear} 업무 로드맵의 수동 체크 표시를 초기화하시겠습니까?\n(현재 데이터에서 자동 감지되는 항목은 유지됩니다.)`)) return;
+      if (!MultiState.roadmapChecklistByAcademicYear) MultiState.roadmapChecklistByAcademicYear = {};
+      MultiState.roadmapChecklistByAcademicYear[acadYear] = {};
+      saveRoadmapChecklistState();
+      renderWorkRoadmapModal();
+    };
+
+    window.navigateFromRoadmap = function(actionType) {
+      window.closeWorkRoadmapModal();
+      if (actionType === 'upload') {
+        if (typeof window.switchStepView === 'function') window.switchStepView(1);
+        const uploadEl = document.getElementById('uploadSection');
+        if (uploadEl) uploadEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (actionType === 'step1') {
+        if (typeof window.switchStepView === 'function') window.switchStepView(1);
+      } else if (actionType === 'step2') {
+        if (typeof window.switchStepView === 'function') window.switchStepView(2);
+      } else if (actionType === 'step3') {
+        if (typeof window.switchStepView === 'function') window.switchStepView(3);
+      } else if (actionType === 'workload') {
+        if (typeof window.switchAcademicContext === 'function') {
+          window.switchAcademicContext(MultiState.activeYear, '전체');
+        }
+      }
+    };
 
     // ==========================================
