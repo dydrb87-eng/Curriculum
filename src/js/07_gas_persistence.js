@@ -2201,6 +2201,22 @@ window.renderYearGradeNav = renderYearGradeNav;
 
     document.addEventListener('DOMContentLoaded', () => {
       updateFeedbackBadge();
+      const roadmapDrawer = document.getElementById('workRoadmapModal');
+      if (roadmapDrawer) {
+        roadmapDrawer.addEventListener('wheel', (e) => {
+          const bodyEl = document.getElementById('workRoadmapBody');
+          if (!bodyEl || !bodyEl.contains(e.target)) {
+            e.preventDefault();
+            return;
+          }
+          const { scrollTop, scrollHeight, clientHeight } = bodyEl;
+          const atTop = scrollTop <= 0 && e.deltaY < 0;
+          const atBottom = scrollTop + clientHeight >= scrollHeight - 1 && e.deltaY > 0;
+          if (scrollHeight <= clientHeight || atTop || atBottom) {
+            e.preventDefault();
+          }
+        }, { passive: false });
+      }
     });
 
     // ==========================================
@@ -2337,82 +2353,86 @@ window.renderYearGradeNav = renderYearGradeNav;
       return [
         {
           id: 'step0',
-          num: '0단계',
-          title: '사전 데이터 및 기준 파일 등록',
-          subtitle: '학년도·대상 학년 선택 후 나이스 편성표, 기이수 내역, 수강신청 조사 엑셀을 등록합니다.',
+          num: '1단계',
+          title: '기초 편제 정비 및 사전 데이터 구축',
+          subtitle: '수강신청 조사 전, 기준 편성표와 기이수·편성 사전 데이터를 등록합니다.',
           badge: prepBadge,
           color: 'sky',
           navLabel: '등록 영역으로 이동',
           navAction: 'upload',
-          tip: '나이스 [입학생 교육과정 편성표]를 먼저 올리면 과목 대조, 교과군 자동 분류, 전학년 시수 기초가 한 번에 잡힙니다.',
+          tip: '나이스 편성표에서 [공통]으로 분류된 과목은 3단계 이수 점검에서 자동 검증제외될 수 있으니 [교과군 설정]에서 미리 확인하세요.',
           items: [
-            { id: 's0_neis', label: 'NEIS 입학생 교육과정 편성표(.xlsx) 업로드', autoDone: sig.hasNeis },
+            { id: 's0_neis', label: '입학생교육과정 편성표(.xlsx) 업로드', path: 'NEIS-교육과정-입학생교육과정', autoDone: sig.hasNeis },
             { id: 's0_prior', label: '1학기 교과학습발달상황 + 2학기 학생편성현황 등록', autoDone: sig.hasPrior },
-            { id: 's0_survey', label: '수강신청 조사 결과 엑셀(.xlsx) 업로드', autoDone: sig.hasSurvey }
+            { id: 's0_cat_rule', label: '3단계 [교과군 설정] 및 필수 이수 조건(학점/과목 수) 기준 확인', autoDone: sig.catsCount > 0 }
           ]
         },
         {
           id: 'step1',
-          num: '1단계',
-          title: '과목 대조 일치화 및 개설·폐강 확정',
-          subtitle: '입학생 교육과정과 업로드 과목명을 일치화하고, 수강 인원에 따라 개설·폐강을 확정합니다.',
+          num: '2단계',
+          title: '수강신청 1. 과목의 폐강',
+          subtitle: '폐강 기준에 해당하는 과목을 안내하고, 이의가 없으면 폐강 처리합니다.',
           badge: step1Badge,
           color: 'blue',
           navLabel: '1단계로 이동',
           navAction: 'step1',
-          tip: '1단계에서 [폐강 확정]을 체크하면 2단계 그룹 배치안에서도 해당 과목이 자동으로 제외됩니다. 교과 협의록용 엑셀도 여기서 내려받습니다.',
+          prep: '1차 수강신청 조사 결과 엑셀(.xlsx), 교과 협의회용 개설·폐강 기준 인원',
+          tip: '과목 대조 일치화 시 학기·학년이 다른 동일 과목이 섞이지 않도록 주의하세요. [폐강 확정] 체크 시 2단계 그룹에서도 자동 삭제됩니다.',
           items: [
+            { id: 's1_survey', label: '수강신청 조사 결과 엑셀 업로드 및 미신청자·중복 신청자 확인', autoDone: sig.hasSurvey },
             { id: 's1_harmonize', label: '입학생 교육과정 vs 업로드 데이터 과목 대조 일치화 완료' },
-            { id: 's1_close_open', label: '1·2학기 과목별 수강 인원 확인 및 개설·폐강 확정 체크', autoDone: sig.hasStep1Decision },
-            { id: 's1_export', label: '교과 협의록용 개설·폐강 현황표 및 매트릭스 엑셀 확인' }
+            { id: 's1_close', label: '1·2학기 수강 인원 확인, 폐강 후보 검토 및 [개설·폐강 현황표] 출력', autoDone: sig.closedCount > 0 }
           ]
         },
         {
           id: 'step2',
-          num: '2단계',
-          title: '선택과목 그룹핑 및 시간표 충돌 해소',
-          subtitle: '1·2학기 선택과목 그룹을 편성하고 분반·고정·개별 학생 이동으로 충돌을 최소화합니다.',
-          badge: step2Badge,
-          color: 'indigo',
-          navLabel: '2단계로 이동',
-          navAction: 'step2',
-          tip: '다수 인원 과목은 [분반] 또는 [고정] 설정 후 시뮬레이션하고, 남은 소수 충돌은 학생별 시간표에서 [추천/수동 변경]으로 조정하세요.',
-          items: [
-            { id: 's2_sim', label: '1·2학기 그룹핑 시뮬레이션 실행 및 최적 배치안 도출', autoDone: sig.hasPlan1 && sig.hasPlan2 },
-            { id: 's2_conflict', label: '충돌 학생 확인 및 개별 과목 이동·분반 조정 완료' },
-            { id: 's2_save_export', label: '최종 배치안 저장 및 학생별 시간표·통합 배치표 엑셀 출력', autoDone: sig.savedCount > 0 }
-          ]
-        },
-        {
-          id: 'step3',
           num: '3단계',
-          title: '교과군 설정 및 교과 이수 점검',
-          subtitle: '교과군별 필수 이수 학점/과목 조건을 설정하고 전학년·전입생 이수 요건 충족 여부를 점검합니다.',
+          title: '수강신청 2. 과목의 확정',
+          subtitle: '과목을 확정하고 수강신청을 합니다. 여기서도 폐강 과목이 발생할 수 있습니다.',
           badge: step3Badge,
           color: 'purple',
           navLabel: '3단계로 이동',
           navAction: 'step3',
-          tip: '나이스 편성표에서 [공통]으로 분류된 과목은 기본 검증제외가 켜질 수 있으니, [교과군 설정]에서 검증제외 체크 여부를 꼭 확인하세요.',
+          prep: '교과 협의 결과, 폐강 과목 선택 학생 재조사(변경) 내역',
+          tip: '학생 개인별 예외는 이수 점검 표의 [편집]에서, 과목 전체 제외는 [교과군 설정]의 [검증제외]에서 관리합니다.',
           items: [
-            { id: 's3_cat', label: '교과군 설정(과목 매핑 및 검증제외 항목 확인)', autoDone: sig.catsCount > 0 },
-            { id: 's3_rule', label: '교과군별 필수 이수 조건(학점/과목 수) 및 전입생 기준 확인' },
-            { id: 's3_audit', label: '이수 점검 실행 및 미충족 학생 사유·예외 처리 확인', autoDone: sig.hasStep3Result }
+            { id: 's2_confirm', label: '1단계 [개설 확정] / [폐강 확정] 최종 체크 및 변경 수강신청 반영', autoDone: sig.hasStep1Decision },
+            { id: 's2_audit', label: '3단계 [교과 이수 점검] 실행 및 미충족·예외 학생 확인', autoDone: sig.hasStep3Result },
+            { id: 's2_matrix', label: '최종 확정 과목 기준 1단계 매트릭스·현황표 확인' }
+          ]
+        },
+        {
+          id: 'step3',
+          num: '4단계',
+          title: '수강신청 3. 그룹핑',
+          subtitle: '확정된 선택과목을 바탕으로 그룹을 편성합니다.',
+          badge: step2Badge,
+          color: 'indigo',
+          navLabel: '2단계로 이동',
+          navAction: 'step2',
+          tip: '인원이 많은 과목은 [분반] 또는 [고정] 설정 후 시뮬레이션하고, 남은 소수 충돌은 학생별 시간표에서 [추천/수동 변경]으로 해소하세요.',
+          itemsTitle: '점검 사항',
+          items: [
+            { id: 's3_sim', label: '함께 그룹핑이 불가능한 과목(학생 진로, 담당 교사 등)' },
+            { id: 's3_conflict', label: '함께 그룹핑해야 하는 과목' },
+            { id: 's3_save_export', label: '분반이 필요한 과목 함께 그룹핑할 필요가 있는 과목' }
           ]
         },
         {
           id: 'step4',
-          num: '공통·마무리',
-          title: '전체 시수종합 · 담당 교사 배정 · 백업',
-          subtitle: '전학년(1·2·3학년) 반 구분과 담당 교사를 배정하고 교사별 시수 균형을 맞춘 뒤 백업을 저장합니다.',
+          num: '5단계',
+          title: '수강신청 4. 조정 및 최종 확정',
+          subtitle: '전학년 반 구분과 담당 교사를 배정해 시수 균형을 맞추고 최종 백업·인수인계합니다.',
           badge: workloadBadge,
           color: 'teal',
           navLabel: '전체 시수종합 이동',
           navAction: 'workload',
-          tip: '학년별 학급 수 설정 후 [반 구분 설정]으로 지정과목 1반/2반/분반을 정리하고, 작업이 끝나면 반드시 상단 [작업 저장(.json)]으로 백업하세요.',
+          prep: '학년별 학급 수 확정안, 교원별 담당 과목·시수 배정안',
+          tip: '[반 구분 설정]을 다시 실행하면 지정과목의 기존 분반이 학급 수 기준으로 재계산되므로, 최종 조정 후에는 행 배지를 클릭해 개별 수정하세요.',
           items: [
-            { id: 's4_div', label: '학년별 학급 수 확인 및 지정/선택 반 구분 설정' },
-            { id: 's4_teacher', label: '전학년 과목별 담당 교사 배정 및 교사별 총 시수 점검', autoDone: sig.allCurrCount > 0 && sig.unassignedCount === 0 },
-            { id: 's4_backup', label: '상단 [작업 저장] JSON 백업 및 [피드백] 인수인계 메모 기록' }
+            { id: 's4_div', label: '전체 시수종합에서 학년별 학급 수 및 [반 구분 설정] 정리' },
+            { id: 's4_teacher', label: '전학년 과목별 담당 교사 배정 및 교사별 총 시수·평균 시수 점검', autoDone: sig.allCurrCount > 0 && sig.unassignedCount === 0 },
+            { id: 's4_backup', label: '상단 [작업 저장(.json)] 최종 백업 및 [피드백] 인수인계 메모 기록' }
           ]
         }
       ];
@@ -2423,16 +2443,12 @@ window.renderYearGradeNav = renderYearGradeNav;
       if (!bodyEl) return;
 
       const sig = getRoadmapAutoSignals();
-      const checkedMap = getRoadmapChecklistMap();
       const steps = buildRoadmapSteps(sig);
 
       const ctxBadge = document.getElementById('roadmapContextBadge');
       if (ctxBadge) {
         ctxBadge.textContent = `${sig.acadYear} · ${sig.targetGrade} (${sig.activeDate})`;
       }
-
-      let totalItems = 0;
-      let doneItems = 0;
 
       const colorMap = {
         sky: 'border-sky-200 bg-sky-50/40',
@@ -2450,32 +2466,27 @@ window.renderYearGradeNav = renderYearGradeNav;
       };
 
       bodyEl.innerHTML = steps.map(step => {
-        const itemsHtml = step.items.map(item => {
-          totalItems++;
-          const isChecked = typeof checkedMap[item.id] === 'boolean'
-            ? checkedMap[item.id]
-            : Boolean(item.autoDone);
-          if (isChecked) doneItems++;
-
+        const itemsHtml = step.items.map((item, idx) => {
           const autoTag = item.autoDone
-            ? '<span class="ml-1.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">데이터 감지됨</span>'
+            ? '<span class="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700 border border-emerald-200 align-middle" title="데이터 확인됨">✓</span>'
+            : '';
+          const pathTag = item.path
+            ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">${item.path}</span>`
             : '';
 
           return `
-            <label class="flex items-start gap-2.5 p-2 rounded-xl bg-white border ${isChecked ? 'border-teal-200 bg-teal-50/30' : 'border-slate-200 hover:border-slate-300'} cursor-pointer transition">
-              <input type="checkbox"
-                     ${isChecked ? 'checked' : ''}
-                     onchange="window.toggleRoadmapChecklistItem('${item.id}', this.checked)"
-                     class="mt-0.5 w-4 h-4 rounded text-teal-600 border-slate-300 focus:ring-teal-500 cursor-pointer shrink-0" />
-              <span class="text-xs leading-relaxed ${isChecked ? 'line-through text-slate-400 font-medium' : 'text-slate-700 font-bold'}">
-                ${item.label}${autoTag}
-              </span>
-            </label>
+            <div class="flex items-start justify-between gap-2 text-xs leading-relaxed text-slate-700">
+              <div class="flex items-start gap-2 min-w-0">
+                <span class="mt-0.5 w-4 h-4 rounded-full bg-slate-100 border border-slate-300 text-slate-700 text-[10px] font-black flex items-center justify-center shrink-0">${idx + 1}</span>
+                <span class="font-medium">${item.label}${autoTag}</span>
+              </div>
+              ${pathTag}
+            </div>
           `;
         }).join('');
 
         return `
-          <div class="rounded-2xl border ${colorMap[step.color] || 'border-slate-200 bg-white'} p-4 shadow-2xs space-y-3">
+          <div class="rounded-2xl border ${colorMap[step.color] || 'border-slate-200 bg-white'} p-4 shadow-2xs space-y-2.5">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div class="flex items-start gap-2.5">
                 <span class="px-2.5 py-1 rounded-lg text-[11px] font-black ${numBadgeMap[step.color] || 'bg-slate-700 text-white'} shrink-0 shadow-2xs">${step.num}</span>
@@ -2487,40 +2498,62 @@ window.renderYearGradeNav = renderYearGradeNav;
                   <p class="text-xs text-slate-600 mt-0.5">${step.subtitle}</p>
                 </div>
               </div>
-              <button type="button" onclick="window.navigateFromRoadmap('${step.navAction}')" class="px-3 py-1.5 text-[11px] font-extrabold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl shadow-2xs transition cursor-pointer shrink-0">
-                ${step.navLabel} →
-              </button>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
-              ${itemsHtml}
+            ${step.prep ? `
+            <div class="px-3 py-2 rounded-xl bg-white/95 border border-slate-200/90 text-[11px] text-slate-600 flex items-start gap-1.5">
+              <span class="shrink-0">📦</span>
+              <span><strong class="text-slate-800">준비 사항:</strong> ${step.prep}</span>
+            </div>
+            ` : ''}
+
+            <div class="px-3 py-2.5 rounded-xl bg-white/95 border border-slate-200/90 space-y-1.5">
+              <div class="text-[11px] font-extrabold text-slate-800 flex items-center gap-1">
+                <span>📋</span>
+                <span>${step.itemsTitle || '주요 작업 설명'}</span>
+              </div>
+              <div class="space-y-1.5 pl-0.5">
+                ${itemsHtml}
+              </div>
             </div>
 
-            <div class="px-3 py-2 rounded-xl bg-white/90 border border-slate-200/80 text-[11px] text-slate-600 flex items-start gap-1.5">
-              <span class="shrink-0">💡</span>
-              <span><strong class="text-slate-700">인수인계 팁:</strong> ${step.tip}</span>
+            <div class="px-3 py-2 rounded-xl bg-amber-50/75 border border-amber-200/80 text-[11px] text-amber-950 flex items-start gap-1.5">
+              <span class="shrink-0">⚠️</span>
+              <span><strong class="text-amber-900">유의 사항:</strong> ${step.tip}</span>
             </div>
           </div>
         `;
       }).join('');
-
-      const pct = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
-      const barEl = document.getElementById('roadmapProgressBar');
-      const txtEl = document.getElementById('roadmapProgressText');
-      if (barEl) barEl.style.width = `${pct}%`;
-      if (txtEl) txtEl.textContent = `${doneItems} / ${totalItems} 완료 (${pct}%)`;
     }
 
     window.openWorkRoadmapModal = function() {
-      const modal = document.getElementById('workRoadmapModal');
-      if (!modal) return;
+      const drawer = document.getElementById('workRoadmapModal');
+      if (!drawer) return;
       renderWorkRoadmapModal();
-      modal.classList.remove('hidden');
+      drawer.classList.remove('translate-x-full');
+      drawer.classList.add('translate-x-0');
+      const arrow = document.getElementById('workRoadmapEdgeArrow');
+      if (arrow) arrow.textContent = '▶';
     };
 
     window.closeWorkRoadmapModal = function() {
-      const modal = document.getElementById('workRoadmapModal');
-      if (modal) modal.classList.add('hidden');
+      const drawer = document.getElementById('workRoadmapModal');
+      if (!drawer) return;
+      drawer.classList.remove('translate-x-0');
+      drawer.classList.add('translate-x-full');
+      const arrow = document.getElementById('workRoadmapEdgeArrow');
+      if (arrow) arrow.textContent = '◀';
+    };
+
+    window.toggleWorkRoadmapDrawer = function() {
+      const drawer = document.getElementById('workRoadmapModal');
+      if (!drawer) return;
+      const isOpen = drawer.classList.contains('translate-x-0');
+      if (isOpen) {
+        window.closeWorkRoadmapModal();
+      } else {
+        window.openWorkRoadmapModal();
+      }
     };
 
     window.toggleRoadmapChecklistItem = function(itemId, isChecked) {
@@ -2541,7 +2574,6 @@ window.renderYearGradeNav = renderYearGradeNav;
     };
 
     window.navigateFromRoadmap = function(actionType) {
-      window.closeWorkRoadmapModal();
       if (actionType === 'upload') {
         if (typeof window.switchStepView === 'function') window.switchStepView(1);
         const uploadEl = document.getElementById('uploadSection');
@@ -2557,6 +2589,7 @@ window.renderYearGradeNav = renderYearGradeNav;
           window.switchAcademicContext(MultiState.activeYear, '전체');
         }
       }
+      renderWorkRoadmapModal();
     };
 
     // ==========================================
