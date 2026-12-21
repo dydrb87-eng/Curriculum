@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_14:59)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_15:07)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_14:59)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_15:07)</span></p>
         </div>
       </div>
 
@@ -34402,21 +34402,50 @@ window.renderYearGradeNav = renderYearGradeNav;
     window.toggleFeedbackMemoDone = toggleFeedbackMemoDone;
 
     function editFeedbackMemo(id) {
-      const list = loadFeedbackMemos();
-      const target = list.find(m => m.id === id);
-      if (!target) return;
-      const next = prompt('메모 내용을 수정하세요:', target.content);
-      if (next === null) return;
-      const trimmed = next.trim();
-      if (!trimmed) return;
-      const updated = list.map(m => m.id === id ? { ...m, content: trimmed } : m);
-      saveFeedbackMemos(updated);
+      window._feedbackEditingId = id;
       renderFeedbackMemoModal();
+      setTimeout(() => {
+        const inputEl = document.getElementById(`feedbackEditInput_${id}`);
+        if (inputEl) {
+          inputEl.focus();
+          const len = inputEl.value.length;
+          inputEl.setSelectionRange(len, len);
+        }
+      }, 10);
     }
     window.editFeedbackMemo = editFeedbackMemo;
 
+    function saveFeedbackMemoEdit(id) {
+      const inputEl = document.getElementById(`feedbackEditInput_${id}`);
+      const catEl = document.getElementById(`feedbackEditCategory_${id}`);
+      if (!inputEl) return;
+      const trimmed = inputEl.value.trim();
+      if (!trimmed) {
+        alert('메모 내용을 입력해주세요.');
+        inputEl.focus();
+        return;
+      }
+      const list = loadFeedbackMemos();
+      const updated = list.map(m => m.id === id ? {
+        ...m,
+        category: catEl ? catEl.value : m.category,
+        content: trimmed
+      } : m);
+      window._feedbackEditingId = null;
+      saveFeedbackMemos(updated);
+      renderFeedbackMemoModal();
+    }
+    window.saveFeedbackMemoEdit = saveFeedbackMemoEdit;
+
+    function cancelFeedbackMemoEdit() {
+      window._feedbackEditingId = null;
+      renderFeedbackMemoModal();
+    }
+    window.cancelFeedbackMemoEdit = cancelFeedbackMemoEdit;
+
     function deleteFeedbackMemo(id) {
       if (!confirm('이 메모를 삭제하시겠습니까?')) return;
+      if (window._feedbackEditingId === id) window._feedbackEditingId = null;
       const list = loadFeedbackMemos().filter(m => m.id !== id);
       saveFeedbackMemos(list);
       renderFeedbackMemoModal();
@@ -34464,24 +34493,49 @@ window.renderYearGradeNav = renderYearGradeNav;
       if (filtered.length === 0) {
         listEl.innerHTML = '<div class="text-center py-12 text-xs text-slate-400 font-medium">등록된 메모가 없습니다. 위 입력란에서 인수인계나 추후 반영할 내용을 작성해보세요.</div>';
       } else {
-        listEl.innerHTML = filtered.map(m => `
-          <div class="p-3.5 rounded-2xl border ${m.done ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-white border-amber-200/80'} shadow-3xs flex items-start justify-between gap-3">
-            <div class="flex items-start gap-2.5 min-w-0 flex-1">
-              <input type="checkbox" ${m.done ? 'checked' : ''} onchange="window.toggleFeedbackMemoDone('${m.id}')" class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0" title="완료 처리" />
-              <div class="min-w-0 flex-1 space-y-1">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${catBadge(m.category)}">${esc(m.category)}</span>
-                  <span class="text-[10px] text-slate-400 font-medium">${esc(m.createdAt || '')}</span>
+        listEl.innerHTML = filtered.map(m => {
+          const isEditing = window._feedbackEditingId === m.id;
+          if (isEditing) {
+            return `
+              <div class="p-3.5 rounded-2xl border-2 border-amber-400 bg-amber-50/40 shadow-sm flex flex-col gap-2.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="flex items-center gap-2">
+                    <select id="feedbackEditCategory_${m.id}" class="text-[11px] font-bold px-2 py-1 rounded-lg border border-amber-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                      <option value="인수인계" ${m.category === '인수인계' ? 'selected' : ''}>📌 인수인계</option>
+                      <option value="추후 반영" ${m.category === '추후 반영' ? 'selected' : ''}>🔧 추후 반영</option>
+                      <option value="고민·검토" ${m.category === '고민·검토' ? 'selected' : ''}>💭 고민·검토</option>
+                    </select>
+                    <span class="text-[10px] text-slate-400 font-medium">${esc(m.createdAt || '')}</span>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="window.saveFeedbackMemoEdit('${m.id}')" class="px-2.5 py-1 text-[11px] font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition cursor-pointer">저장</button>
+                    <button type="button" onclick="window.cancelFeedbackMemoEdit()" class="px-2.5 py-1 text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer">취소</button>
+                  </div>
                 </div>
-                <p class="text-xs sm:text-sm text-slate-800 font-medium whitespace-pre-wrap break-words ${m.done ? 'line-through text-slate-400' : ''}">${esc(m.content)}</p>
+                <textarea id="feedbackEditInput_${m.id}" rows="3" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();window.saveFeedbackMemoEdit('${m.id}');}else if(event.key==='Escape'){event.preventDefault();window.cancelFeedbackMemoEdit();}" class="w-full text-xs sm:text-sm p-2.5 rounded-xl border border-amber-300 bg-white text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-amber-400 resize-y">${esc(m.content)}</textarea>
+                <p class="text-[10px] text-slate-400">Ctrl+Enter로 저장 · Esc로 취소</p>
+              </div>
+            `;
+          }
+          return `
+            <div class="p-3.5 rounded-2xl border ${m.done ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-white border-amber-200/80'} shadow-3xs flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                <input type="checkbox" ${m.done ? 'checked' : ''} onchange="window.toggleFeedbackMemoDone('${m.id}')" class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0" title="완료 처리" />
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${catBadge(m.category)}">${esc(m.category)}</span>
+                    <span class="text-[10px] text-slate-400 font-medium">${esc(m.createdAt || '')}</span>
+                  </div>
+                  <p class="text-xs sm:text-sm text-slate-800 font-medium whitespace-pre-wrap break-words ${m.done ? 'line-through text-slate-400' : ''}">${esc(m.content)}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="window.editFeedbackMemo('${m.id}')" class="px-2 py-1 text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer">수정</button>
+                <button type="button" onclick="window.deleteFeedbackMemo('${m.id}')" class="px-2 py-1 text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition cursor-pointer">삭제</button>
               </div>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="window.editFeedbackMemo('${m.id}')" class="px-2 py-1 text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer">수정</button>
-              <button type="button" onclick="window.deleteFeedbackMemo('${m.id}')" class="px-2 py-1 text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition cursor-pointer">삭제</button>
-            </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       }
 
       if (footerEl) {
