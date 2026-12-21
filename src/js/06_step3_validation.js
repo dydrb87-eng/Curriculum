@@ -9649,12 +9649,12 @@
         `;
       }).join('');
 
-      // 3) 선택된 학생 상세 정보 패널 (1-1 ~ 3-2 학기별 교과군 분류 표)
+      // 3) 선택된 학생 상세 정보 패널 (교과군 × 1-1 ~ 3-2 학기별 매트릭스 표)
       const { st, bd } = cache[activeIdx];
       const cfg = getTransferAuditConfig();
-      const cats = (cfg.categories || []).filter(c => !isCombinedKorEngMathExactName(c.name));
       const semKeys = ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'];
       const allSubjects = Array.isArray(bd.subjList) ? bd.subjList : (Array.isArray(st.subjects) ? st.subjects : []);
+      const grandTotalCredits = allSubjects.reduce((acc, it) => acc + Number(it.credit || 0), 0);
 
       // 교과군별 이수 현황 요약 뱃지
       const catSummaryStripHtml = bd.catSummaries.length === 0
@@ -9670,85 +9670,85 @@
             }).join('')}
           </div>`;
 
-      // 학기별(1-1 ~ 3-2) 교과군 분류 포맷팅 (이수학점 검증 '전체 선택 과목' 표 방식)
-      const formatSemGroupedCoursesHtml = (semItems) => {
-        if (!Array.isArray(semItems) || semItems.length === 0) {
-          return '<span class="text-slate-400 text-[11px]">내역 없음</span>';
+      const renderCellSubjects = (items) => {
+        if (!Array.isArray(items) || items.length === 0) {
+          return '<span class="text-slate-300 text-[11px]">-</span>';
         }
-        const buckets = new Map();
-        semItems.forEach(item => {
-          const cId = getTransferSubjectCategory(item.subject);
-          const cat = cId ? cats.find(c => c.id === cId) : null;
-          const key = cat ? cat.id : '__unassigned__';
-          if (!buckets.has(key)) {
-            buckets.set(key, {
-              name: cat ? cat.name : '미지정',
-              color: cat ? (cat.color || 'slate') : 'slate',
-              items: []
-            });
-          }
-          buckets.get(key).items.push(item);
-        });
-
-        const orderedKeys = [
-          ...cats.map(c => c.id).filter(id => buckets.has(id)),
-          ...(buckets.has('__unassigned__') ? ['__unassigned__'] : [])
-        ];
-
-        return orderedKeys.map(k => {
-          const b = buckets.get(k);
-          const col = STEP3_COLOR_SCHEMES[b.color] || STEP3_COLOR_SCHEMES.slate;
-          const subjListHtml = b.items.map(it => {
+        return `<div class="flex flex-col gap-1 items-start text-left">
+          ${items.map(it => {
             const cr = Number(it.credit || 0);
             if (it.isFutureDesignated || it.sourceType === 'futureDesignated') {
-              return `<span class="text-sky-800 font-bold" title="향후 이수 예정 학교지정 과목">${escapeHtml(it.subject)}(${cr}·예정)</span>`;
+              return `<span class="inline-block px-1.5 py-0.2 rounded bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-bold leading-snug" title="향후 이수 예정 학교지정 과목">${escapeHtml(it.subject)}(${cr}·예정)</span>`;
             }
             if (it.sourceType === 'survey') {
-              return `<span class="text-indigo-700 font-bold" title="수강신청 선택 과목">${escapeHtml(it.subject)}(${cr}·신청)</span>`;
+              return `<span class="inline-block px-1.5 py-0.2 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold leading-snug" title="수강신청 선택 과목">${escapeHtml(it.subject)}(${cr}·신청)</span>`;
             }
-            return `<span class="text-slate-800 font-medium">${escapeHtml(it.subject)}(${cr})</span>`;
-          }).join(', ');
-          return `<span class="inline-flex flex-wrap items-center gap-1 mr-2 mb-1"><span class="px-1.5 py-0.2 rounded border text-[10px] font-black ${col.badge}">[${escapeHtml(b.name)}]</span><span class="text-xs leading-relaxed">${subjListHtml}</span></span>`;
-        }).join('<span class="text-slate-300 mr-2">/</span>');
+            return `<span class="inline-block px-1.5 py-0.2 rounded bg-slate-50 border border-slate-200 text-slate-800 text-[11px] font-semibold leading-snug">${escapeHtml(it.subject)}(${cr})</span>`;
+          }).join('')}
+        </div>`;
       };
 
-      let grandTotalCredits = 0;
-      const semTableRowsHtml = semKeys.map(semKey => {
-        const semItems = allSubjects.filter(it => String(it.sem || '') === semKey);
-        const semCredits = semItems.reduce((acc, it) => acc + Number(it.credit || 0), 0);
-        grandTotalCredits += semCredits;
+      // 행 목록: 설정된 교과군별(단, 통합 국영수 규칙 제외하고 개별 교과군 중심) + 미지정 과목 행
+      const matrixRows = bd.catSummaries.filter(cs => !isCombinedKorEngMathExactName(cs.category.name));
+      const matrixRowsHtml = matrixRows.map(cs => {
+        const col = STEP3_COLOR_SCHEMES[cs.category.color] || STEP3_COLOR_SCHEMES.blue;
+        const reqCr = cs.requiredCredits > 0 ? `/${cs.requiredCredits}` : '';
+        const statusTag = cs.requiredCredits > 0
+          ? (cs.isMet
+            ? '<span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded">충족</span>'
+            : (cs.isMaxRule
+              ? `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">+${cs.excess}</span>`
+              : `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">-${cs.deficit}</span>`))
+          : '';
 
-        const hasPrior = semItems.some(it => !it.isFutureDesignated && it.sourceType !== 'survey');
-        const hasSurvey = semItems.some(it => it.sourceType === 'survey');
-        const hasFuture = semItems.some(it => it.isFutureDesignated || it.sourceType === 'futureDesignated');
-
-        const sourceBadges = [];
-        if (hasPrior) sourceBadges.push('<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">기이수</span>');
-        if (hasSurvey) sourceBadges.push('<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">수강신청</span>');
-        if (hasFuture) sourceBadges.push('<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">지정·예정</span>');
-
-        const [gNum, sNum] = semKey.split('-');
-        const semLabel = `${gNum}학년 ${sNum}학기 (${semKey})`;
+        const semCellsHtml = semKeys.map(sk => {
+          const cellItems = (cs.subjects || []).filter(s => String(s.sem || '') === sk);
+          return `<td class="p-2 border-r border-slate-200 align-top ${cellItems.length > 0 ? 'bg-white' : 'bg-slate-50/40 text-center'}">${renderCellSubjects(cellItems)}</td>`;
+        }).join('');
 
         return `
-          <tr class="border-b border-slate-200 last:border-b-0 hover:bg-slate-50/80 transition-colors">
-            <td class="p-2.5 text-center font-black text-slate-800 border-r border-slate-200 whitespace-nowrap align-top text-xs bg-slate-50/60">
-              ${semLabel}
-            </td>
-            <td class="p-2.5 text-center border-r border-slate-200 whitespace-nowrap align-top">
-              <div class="flex flex-wrap justify-center gap-1">
-                ${sourceBadges.length > 0 ? sourceBadges.join(' ') : '<span class="text-[11px] text-slate-400">-</span>'}
+          <tr class="border-b border-slate-200 hover:bg-slate-50/70 transition-colors">
+            <td class="p-2.5 border-r border-slate-200 align-top whitespace-nowrap bg-slate-50/80">
+              <div class="flex flex-col gap-1 items-start">
+                <span class="px-2 py-0.5 rounded border text-[11px] font-black ${col.badge}">${escapeHtml(cs.category.name)}</span>
               </div>
             </td>
-            <td class="p-2.5 text-center font-black border-r border-slate-200 whitespace-nowrap align-top text-xs ${semCredits > 0 ? 'text-indigo-700' : 'text-slate-400'}">
-              ${semCredits > 0 ? `${semCredits}학점` : '-'}
-            </td>
-            <td class="p-2.5 text-left align-top">
-              <div class="flex flex-wrap items-center">${formatSemGroupedCoursesHtml(semItems)}</div>
+            ${semCellsHtml}
+            <td class="p-2.5 text-center align-top whitespace-nowrap font-black text-xs ${!cs.isMet ? 'bg-rose-50/60 text-rose-700' : 'bg-slate-50/60 text-slate-800'}">
+              <div>${cs.totalCredits}${reqCr}학점</div>
+              ${statusTag ? `<div class="mt-0.5">${statusTag}</div>` : ''}
             </td>
           </tr>
         `;
       }).join('');
+
+      const unmappedRowHtml = bd.unmapped.subjects.length > 0
+        ? `<tr class="border-b border-slate-200 hover:bg-slate-50/70 transition-colors">
+             <td class="p-2.5 border-r border-slate-200 align-top whitespace-nowrap bg-slate-50/80">
+               <span class="px-2 py-0.5 rounded border text-[11px] font-black bg-slate-100 text-slate-700 border-slate-300">미지정</span>
+             </td>
+             ${semKeys.map(sk => {
+               const cellItems = bd.unmapped.subjects.filter(s => String(s.sem || '') === sk);
+               return `<td class="p-2 border-r border-slate-200 align-top ${cellItems.length > 0 ? 'bg-white' : 'bg-slate-50/40 text-center'}">${renderCellSubjects(cellItems)}</td>`;
+             }).join('')}
+             <td class="p-2.5 text-center align-top whitespace-nowrap font-black text-xs bg-slate-50/60 text-slate-600">
+               ${bd.unmapped.totalCredits}학점
+             </td>
+           </tr>`
+        : '';
+
+      const semTotalsRowHtml = `
+        <tr class="bg-slate-100 font-black text-slate-800 border-t-2 border-slate-300">
+          <td class="p-2.5 text-center border-r border-slate-200 whitespace-nowrap text-xs">학기별 합계</td>
+          ${semKeys.map(sk => {
+            const semSum = allSubjects
+              .filter(it => String(it.sem || '') === sk)
+              .reduce((acc, it) => acc + Number(it.credit || 0), 0);
+            return `<td class="p-2.5 text-center border-r border-slate-200 whitespace-nowrap text-xs ${semSum > 0 ? 'text-indigo-700' : 'text-slate-400'}">${semSum > 0 ? `${semSum}학점` : '-'}</td>`;
+          }).join('')}
+          <td class="p-2.5 text-center whitespace-nowrap text-xs text-indigo-800 bg-indigo-50/70">${grandTotalCredits}학점</td>
+        </tr>
+      `;
 
       panelEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
@@ -9769,14 +9769,20 @@
           <table class="w-full text-xs border-collapse">
             <thead>
               <tr class="bg-slate-100 text-slate-700 font-black border-b border-slate-200">
-                <th class="p-2.5 text-center border-r border-slate-200 w-28">학년·학기</th>
-                <th class="p-2.5 text-center border-r border-slate-200 w-28">구분</th>
-                <th class="p-2.5 text-center border-r border-slate-200 w-20">학점</th>
-                <th class="p-2.5 text-left">교과군별 이수·수강 과목 목록</th>
+                <th class="p-2.5 text-center border-r border-slate-200 w-24">교과군</th>
+                <th class="p-2.5 text-center border-r border-slate-200 min-w-[115px]">1-1</th>
+                <th class="p-2.5 text-center border-r border-slate-200 min-w-[115px]">1-2</th>
+                <th class="p-2.5 text-center border-r border-slate-200 min-w-[115px]">2-1</th>
+                <th class="p-2.5 text-center border-r border-slate-200 min-w-[115px]">2-2</th>
+                <th class="p-2.5 text-center border-r border-slate-200 min-w-[115px]">3-1</th>
+                <th class="p-2.5 text-center border-r border-slate-200 min-w-[115px]">3-2</th>
+                <th class="p-2.5 text-center w-24">교과군 합계</th>
               </tr>
             </thead>
             <tbody>
-              ${semTableRowsHtml}
+              ${matrixRowsHtml}
+              ${unmappedRowHtml}
+              ${semTotalsRowHtml}
             </tbody>
           </table>
         </div>
