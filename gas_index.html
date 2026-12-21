@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_16:53)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_16:54)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_16:53)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_16:54)</span></p>
         </div>
       </div>
 
@@ -27046,19 +27046,16 @@ function createSangjiCourseSelectionForm() {
             issueBlocks.push(violCards);
           }
 
-          // 2) 중복 신청 배지 블록
+          // 2) 중복 신청 배지 블록 (붉은색 강조)
           if (hasDup && Array.isArray(item.dupList) && item.dupList.length > 0) {
             const badges = item.dupList.map(d => {
-              const isPrior = d.sourceType === 'prior_grade';
-              const badgeStyle = isPrior
-                ? 'bg-rose-100 text-rose-800 border-rose-300'
-                : 'bg-amber-100 text-amber-900 border-amber-300';
+              const badgeStyle = 'bg-rose-100 text-rose-800 border-rose-300';
               return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold border ${badgeStyle} mr-1 mb-0.5" title="${d.sourceLabel}">${d.subject} (${d.semester}학기 / ${d.sourceLabel})</span>`;
             }).filter((v, i, a) => a.indexOf(v) === i).join('');
 
             issueBlocks.push(`
-              <div class="p-1.5 rounded-lg border border-amber-200 bg-amber-50/50 shadow-2xs space-y-1">
-                <div class="text-[10px] font-black text-amber-800 flex items-center gap-1">
+              <div class="p-1.5 rounded-lg border border-rose-300 bg-rose-50/80 shadow-2xs space-y-1">
+                <div class="text-[10px] font-black text-rose-700 flex items-center gap-1">
                   <span>⚠️ 과목 중복 신청 (${item.dupList.length}건)</span>
                 </div>
                 <div class="flex flex-wrap items-center">${badges}</div>

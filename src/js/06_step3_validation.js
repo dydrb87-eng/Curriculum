@@ -4807,19 +4807,16 @@
             issueBlocks.push(violCards);
           }
 
-          // 2) 중복 신청 배지 블록
+          // 2) 중복 신청 배지 블록 (붉은색 강조)
           if (hasDup && Array.isArray(item.dupList) && item.dupList.length > 0) {
             const badges = item.dupList.map(d => {
-              const isPrior = d.sourceType === 'prior_grade';
-              const badgeStyle = isPrior
-                ? 'bg-rose-100 text-rose-800 border-rose-300'
-                : 'bg-amber-100 text-amber-900 border-amber-300';
+              const badgeStyle = 'bg-rose-100 text-rose-800 border-rose-300';
               return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold border ${badgeStyle} mr-1 mb-0.5" title="${d.sourceLabel}">${d.subject} (${d.semester}학기 / ${d.sourceLabel})</span>`;
             }).filter((v, i, a) => a.indexOf(v) === i).join('');
 
             issueBlocks.push(`
-              <div class="p-1.5 rounded-lg border border-amber-200 bg-amber-50/50 shadow-2xs space-y-1">
-                <div class="text-[10px] font-black text-amber-800 flex items-center gap-1">
+              <div class="p-1.5 rounded-lg border border-rose-300 bg-rose-50/80 shadow-2xs space-y-1">
+                <div class="text-[10px] font-black text-rose-700 flex items-center gap-1">
                   <span>⚠️ 과목 중복 신청 (${item.dupList.length}건)</span>
                 </div>
                 <div class="flex flex-wrap items-center">${badges}</div>
