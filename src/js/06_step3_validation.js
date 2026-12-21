@@ -9657,6 +9657,21 @@
       const allSubjects = Array.isArray(bd.subjList) ? bd.subjList : (Array.isArray(st.subjects) ? st.subjects : []);
       const grandTotalCredits = allSubjects.reduce((acc, it) => acc + Number(it.credit || 0), 0);
 
+      // 부족 내역 요약 ('학생별 교과군 이수 학점 및 수강 과목 목록 (전입생 기준)'의 '부족' 열과 동일)
+      const failCats = bd.catSummaries.filter(cs => cs.requiredCredits > 0 && !cs.isMet);
+      const failSummaryHtml = failCats.length > 0
+        ? failCats.map(cs => {
+            const diffTxt = cs.isMaxRule ? `+${cs.excess} 초과` : `-${cs.deficit} 부족`;
+            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black bg-rose-50 text-rose-800 border border-rose-200">${escapeHtml(cs.category.name)}(${cs.totalCredits}/${cs.requiredCredits} · ${diffTxt})</span>`;
+          }).join(' ')
+        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">✅ 전체 충족</span>';
+      const deficitBannerHtml = `
+        <div class="mb-3 p-2.5 rounded-xl border ${failCats.length > 0 ? 'border-rose-200 bg-rose-50/50' : 'border-emerald-200 bg-emerald-50/40'} flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-black ${failCats.length > 0 ? 'text-rose-800' : 'text-emerald-800'} shrink-0">📌 부족 내역:</span>
+          <div class="flex flex-wrap gap-1.5">${failSummaryHtml}</div>
+        </div>
+      `;
+
       // 교과군별 이수 현황 요약 뱃지
       const catSummaryStripHtml = bd.catSummaries.length === 0
         ? '<span class="text-slate-400 text-xs">교과군이 설정되지 않았습니다.</span>'
@@ -9707,11 +9722,18 @@
           return `<td class="p-2 border-r border-slate-200 align-top ${cellItems.length > 0 ? 'bg-white' : 'bg-slate-50/40 text-center'}">${renderCellSubjects(cellItems)}</td>`;
         }).join('');
 
+        const catStatusSubHtml = cs.requiredCredits > 0
+          ? (cs.isMet
+            ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded">${cs.totalCredits}/${cs.requiredCredits} · 충족</span>`
+            : `<span class="text-[10px] font-black text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded">${cs.totalCredits}/${cs.requiredCredits} · ${cs.isMaxRule ? `+${cs.excess} 초과` : `-${cs.deficit} 부족`}</span>`)
+          : '';
+
         return `
           <tr class="border-b border-slate-200 hover:bg-slate-50/70 transition-colors">
             <td class="p-2.5 border-r border-slate-200 align-top whitespace-nowrap bg-slate-50/80">
               <div class="flex flex-col gap-1 items-start">
                 <span class="px-2 py-0.5 rounded border text-[11px] font-black ${col.badge}">${escapeHtml(cs.category.name)}</span>
+                ${catStatusSubHtml}
               </div>
             </td>
             ${semCellsHtml}
@@ -9766,6 +9788,7 @@
           </div>
         </div>
         ${catSummaryStripHtml}
+        ${deficitBannerHtml}
         <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
           <table class="w-full text-xs border-collapse">
             <thead>
