@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_11:52)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_14:46)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_11:52)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_14:46)</span></p>
         </div>
       </div>
 
@@ -23716,11 +23716,77 @@ function createSangjiCourseSelectionForm() {
       const grade2Students = JSON.parse(JSON.stringify(g2List || []));
       const grade3Students = JSON.parse(JSON.stringify(g3List || []));
 
-      // 각 학년 레이블을 엄격하게 적용
+      // 각 학년 레이블을 엄격하게 적용 및 1단계 폐강·2단계 삭제 과목 제외
       grade2Students.forEach(st => { st.grade = '2학년'; });
       grade3Students.forEach(st => { st.grade = '3학년'; });
+      filterStudentChoicesByStep2(grade2Students, '2학년');
+      filterStudentChoicesByStep2(grade3Students, '3학년');
 
       return { grade2Students, grade3Students };
+    }
+
+    // 2단계(그룹핑)에서 삭제되거나 1단계에서 폐강된 과목을 교과 이수 점검 대상에서 제외하는 헬퍼
+    function filterStudentChoicesByStep2(studentsList, gradeLabel, sourceBucket = null) {
+      if (!Array.isArray(studentsList) || studentsList.length === 0) return studentsList;
+      const acadData = (typeof getAcadData === 'function') ? getAcadData() : {};
+      const y = MultiState?.activeYear;
+      const currAY = MultiState?.activeAcademicYear || '2027학년도';
+      const dateList = (MultiState?.datesByAcademicYear && MultiState.datesByAcademicYear[currAY]) || MultiState?.yearsList || [];
+
+      let bucket = sourceBucket;
+      if (!bucket) {
+        if (MultiState.activeGrade === gradeLabel && typeof AppState !== 'undefined' && AppState) {
+          bucket = AppState;
+        } else if (acadData[y]?.[gradeLabel]) {
+          bucket = acadData[y][gradeLabel];
+        } else {
+          for (const otherDate of dateList) {
+            if (acadData[otherDate]?.[gradeLabel]?.students?.length > 0) {
+              bucket = acadData[otherDate][gradeLabel];
+              break;
+            }
+          }
+        }
+      }
+      if (!bucket) return studentsList;
+
+      const normFn = (s) => {
+        const base = String(s || '').replace(/-[A-Z]$/, '').trim();
+        return (typeof normalizeSubject === 'function') ? normalizeSubject(base) : base;
+      };
+
+      const buildActiveFilter = (sem) => {
+        const closedSet = new Set((bucket.closedSubjects?.[sem] || []).map(normFn).filter(Boolean));
+        const plan = (bucket.currentPlans && bucket.currentPlans[sem])
+          || (bucket.currentPlan && Number(bucket.currentPlan.semester) === sem ? bucket.currentPlan : null);
+        const hasStep2Plan = Boolean(
+          plan && Array.isArray(plan.groups) && plan.groups.length > 0 && plan.groups.some(g => Array.isArray(g) && g.length > 0)
+        );
+        const activeInPlanSet = hasStep2Plan
+          ? new Set(plan.groups.flat().map(normFn).filter(Boolean))
+          : null;
+
+        return (arr) => {
+          if (!Array.isArray(arr)) return [];
+          return arr.filter(subj => {
+            const norm = normFn(subj);
+            if (!norm) return false;
+            if (closedSet.has(norm)) return false;
+            if (activeInPlanSet && !activeInPlanSet.has(norm)) return false;
+            return true;
+          });
+        };
+      };
+
+      const filterSem1 = buildActiveFilter(1);
+      const filterSem2 = buildActiveFilter(2);
+
+      studentsList.forEach(st => {
+        if (!st) return;
+        st.sem1 = filterSem1(st.sem1);
+        st.sem2 = filterSem2(st.sem2);
+      });
+      return studentsList;
     }
 
     function getPriorDataForGrade(grade) {
@@ -24197,10 +24263,13 @@ function createSangjiCourseSelectionForm() {
       let allStudents = [...grade3Students];
       if (allStudents.length === 0 && AppState.students && Array.isArray(AppState.students) && AppState.students.length > 0) {
         if (MultiState.activeGrade === '3학년' || AppState.detectedGrade === '3학년') {
-          allStudents = AppState.students.map(st => ({
-            ...st,
-            grade: '3학년'
-          }));
+          allStudents = filterStudentChoicesByStep2(
+            AppState.students.map(st => ({
+              ...st,
+              grade: '3학년'
+            })),
+            '3학년'
+          );
         }
       }
 
@@ -31278,8 +31347,12 @@ function createSangjiCourseSelectionForm() {
             }
           });
         };
-        addChoiceList(st.sem1, `${gradeLabel.replace(/[^0-9]/g, '') || '2'}-1`);
-        addChoiceList(st.sem2, `${gradeLabel.replace(/[^0-9]/g, '') || '2'}-2`);
+        const filteredClone = filterStudentChoicesByStep2(
+          [{ sem1: [...(st.sem1 || [])], sem2: [...(st.sem2 || [])] }],
+          gradeLabel
+        )[0];
+        addChoiceList(filteredClone?.sem1, `${gradeLabel.replace(/[^0-9]/g, '') || '2'}-1`);
+        addChoiceList(filteredClone?.sem2, `${gradeLabel.replace(/[^0-9]/g, '') || '2'}-2`);
       };
 
       let targetGrades = (targetGrade === '2학년' || targetGrade === '3학년') ? [targetGrade] : ['2학년', '3학년'];
