@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_11:45)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_11:49)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_11:45)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_11:49)</span></p>
         </div>
       </div>
 
@@ -18327,6 +18327,10 @@
       wsTT['!sheetPr'] = {
         pageSetUpPr: { fitToPage: true }
       };
+      wsTT['!sheetViewOptions'] = {
+        view: 'pageBreakPreview',
+        zoomScale: 40
+      };
 
       // 2. E6 기준 틀고정 (행 1~5, 열 A~D 고정: 스크롤 시 반/번호/이름 및 상단 헤더 고정 유지)
       wsTT['!freeze'] = {
@@ -33660,38 +33664,46 @@ window.renderYearGradeNav = renderYearGradeNav;
               }
             }
 
-            // 2. sheetView & 틀고정 (E6: xSplit=4, ySplit=5)
+            // 2. sheetView & 틀고정 (E6: xSplit=4, ySplit=5) 및 보기 모드/배율(pageBreakPreview, zoomScale)
             const freeze = sheet['!freeze'];
-            if (freeze) {
-              const xSplit = freeze?.xSplit || 0;
-              const ySplit = freeze?.ySplit || 0;
-              let topLeft = freeze?.topLeftCell || '';
-              if (!topLeft) {
-                if (xSplit > 0 && ySplit > 0) {
-                  topLeft = `${XLSX.utils.encode_col(xSplit)}${ySplit + 1}`;
-                } else if (xSplit > 0) {
-                  topLeft = `${XLSX.utils.encode_col(xSplit)}1`;
-                } else {
-                  topLeft = `A${ySplit + 1}`;
+            const viewOpts = sheet['!sheetViewOptions'];
+            if (freeze || viewOpts) {
+              let paneInnerXml = '';
+              if (freeze) {
+                const xSplit = freeze?.xSplit || 0;
+                const ySplit = freeze?.ySplit || 0;
+                let topLeft = freeze?.topLeftCell || '';
+                if (!topLeft) {
+                  if (xSplit > 0 && ySplit > 0) {
+                    topLeft = `${XLSX.utils.encode_col(xSplit)}${ySplit + 1}`;
+                  } else if (xSplit > 0) {
+                    topLeft = `${XLSX.utils.encode_col(xSplit)}1`;
+                  } else {
+                    topLeft = `A${ySplit + 1}`;
+                  }
+                }
+
+                let activePane = 'bottomLeft';
+                if (xSplit > 0 && ySplit > 0) activePane = 'bottomRight';
+                else if (xSplit > 0) activePane = 'topRight';
+
+                if (xSplit > 0 || ySplit > 0) {
+                  const splitAttrs = [];
+                  if (xSplit > 0) splitAttrs.push(`xSplit="${xSplit}"`);
+                  if (ySplit > 0) splitAttrs.push(`ySplit="${ySplit}"`);
+                  splitAttrs.push(`topLeftCell="${topLeft}"`);
+                  splitAttrs.push(`activePane="${activePane}"`);
+                  splitAttrs.push(`state="frozen"`);
+                  paneInnerXml = `<pane ${splitAttrs.join(' ')}/><selection pane="${activePane}" activeCell="${topLeft}" sqref="${topLeft}"/>`;
                 }
               }
 
-              let activePane = 'bottomLeft';
-              if (xSplit > 0 && ySplit > 0) activePane = 'bottomRight';
-              else if (xSplit > 0) activePane = 'topRight';
-
-              let paneInnerXml = '';
-              if (xSplit > 0 || ySplit > 0) {
-                const splitAttrs = [];
-                if (xSplit > 0) splitAttrs.push(`xSplit="${xSplit}"`);
-                if (ySplit > 0) splitAttrs.push(`ySplit="${ySplit}"`);
-                splitAttrs.push(`topLeftCell="${topLeft}"`);
-                splitAttrs.push(`activePane="${activePane}"`);
-                splitAttrs.push(`state="frozen"`);
-                paneInnerXml = `<pane ${splitAttrs.join(' ')}/><selection pane="${activePane}" activeCell="${topLeft}" sqref="${topLeft}"/>`;
-              }
-
-              const newSheetView = `<sheetView workbookViewId="0">${paneInnerXml}</sheetView>`;
+              const viewAttrs = ['workbookViewId="0"'];
+              if (viewOpts?.view) viewAttrs.push(`view="${viewOpts.view}"`);
+              if (viewOpts?.zoomScale) viewAttrs.push(`zoomScale="${viewOpts.zoomScale}"`);
+              const newSheetView = paneInnerXml
+                ? `<sheetView ${viewAttrs.join(' ')}>${paneInnerXml}</sheetView>`
+                : `<sheetView ${viewAttrs.join(' ')}/>`;
 
               if (sheetXml.includes('<sheetView workbookViewId="0"/>')) {
                 sheetXml = sheetXml.replace('<sheetView workbookViewId="0"/>', newSheetView);

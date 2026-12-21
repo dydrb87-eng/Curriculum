@@ -1533,38 +1533,46 @@ window.renderYearGradeNav = renderYearGradeNav;
               }
             }
 
-            // 2. sheetView & 틀고정 (E6: xSplit=4, ySplit=5)
+            // 2. sheetView & 틀고정 (E6: xSplit=4, ySplit=5) 및 보기 모드/배율(pageBreakPreview, zoomScale)
             const freeze = sheet['!freeze'];
-            if (freeze) {
-              const xSplit = freeze?.xSplit || 0;
-              const ySplit = freeze?.ySplit || 0;
-              let topLeft = freeze?.topLeftCell || '';
-              if (!topLeft) {
-                if (xSplit > 0 && ySplit > 0) {
-                  topLeft = `${XLSX.utils.encode_col(xSplit)}${ySplit + 1}`;
-                } else if (xSplit > 0) {
-                  topLeft = `${XLSX.utils.encode_col(xSplit)}1`;
-                } else {
-                  topLeft = `A${ySplit + 1}`;
+            const viewOpts = sheet['!sheetViewOptions'];
+            if (freeze || viewOpts) {
+              let paneInnerXml = '';
+              if (freeze) {
+                const xSplit = freeze?.xSplit || 0;
+                const ySplit = freeze?.ySplit || 0;
+                let topLeft = freeze?.topLeftCell || '';
+                if (!topLeft) {
+                  if (xSplit > 0 && ySplit > 0) {
+                    topLeft = `${XLSX.utils.encode_col(xSplit)}${ySplit + 1}`;
+                  } else if (xSplit > 0) {
+                    topLeft = `${XLSX.utils.encode_col(xSplit)}1`;
+                  } else {
+                    topLeft = `A${ySplit + 1}`;
+                  }
+                }
+
+                let activePane = 'bottomLeft';
+                if (xSplit > 0 && ySplit > 0) activePane = 'bottomRight';
+                else if (xSplit > 0) activePane = 'topRight';
+
+                if (xSplit > 0 || ySplit > 0) {
+                  const splitAttrs = [];
+                  if (xSplit > 0) splitAttrs.push(`xSplit="${xSplit}"`);
+                  if (ySplit > 0) splitAttrs.push(`ySplit="${ySplit}"`);
+                  splitAttrs.push(`topLeftCell="${topLeft}"`);
+                  splitAttrs.push(`activePane="${activePane}"`);
+                  splitAttrs.push(`state="frozen"`);
+                  paneInnerXml = `<pane ${splitAttrs.join(' ')}/><selection pane="${activePane}" activeCell="${topLeft}" sqref="${topLeft}"/>`;
                 }
               }
 
-              let activePane = 'bottomLeft';
-              if (xSplit > 0 && ySplit > 0) activePane = 'bottomRight';
-              else if (xSplit > 0) activePane = 'topRight';
-
-              let paneInnerXml = '';
-              if (xSplit > 0 || ySplit > 0) {
-                const splitAttrs = [];
-                if (xSplit > 0) splitAttrs.push(`xSplit="${xSplit}"`);
-                if (ySplit > 0) splitAttrs.push(`ySplit="${ySplit}"`);
-                splitAttrs.push(`topLeftCell="${topLeft}"`);
-                splitAttrs.push(`activePane="${activePane}"`);
-                splitAttrs.push(`state="frozen"`);
-                paneInnerXml = `<pane ${splitAttrs.join(' ')}/><selection pane="${activePane}" activeCell="${topLeft}" sqref="${topLeft}"/>`;
-              }
-
-              const newSheetView = `<sheetView workbookViewId="0">${paneInnerXml}</sheetView>`;
+              const viewAttrs = ['workbookViewId="0"'];
+              if (viewOpts?.view) viewAttrs.push(`view="${viewOpts.view}"`);
+              if (viewOpts?.zoomScale) viewAttrs.push(`zoomScale="${viewOpts.zoomScale}"`);
+              const newSheetView = paneInnerXml
+                ? `<sheetView ${viewAttrs.join(' ')}>${paneInnerXml}</sheetView>`
+                : `<sheetView ${viewAttrs.join(' ')}/>`;
 
               if (sheetXml.includes('<sheetView workbookViewId="0"/>')) {
                 sheetXml = sheetXml.replace('<sheetView workbookViewId="0"/>', newSheetView);

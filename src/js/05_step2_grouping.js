@@ -4153,6 +4153,10 @@
       wsTT['!sheetPr'] = {
         pageSetUpPr: { fitToPage: true }
       };
+      wsTT['!sheetViewOptions'] = {
+        view: 'pageBreakPreview',
+        zoomScale: 40
+      };
 
       // 2. E6 기준 틀고정 (행 1~5, 열 A~D 고정: 스크롤 시 반/번호/이름 및 상단 헤더 고정 유지)
       wsTT['!freeze'] = {
