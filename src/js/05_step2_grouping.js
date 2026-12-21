@@ -6399,6 +6399,16 @@
         if (AppState.neisReopenedSubjects?.[sem]) {
           AppState.neisReopenedSubjects[sem] = AppState.neisReopenedSubjects[sem].filter(s => normalizeSubject(s) !== normParent);
         }
+        // 첫 수강신청 데이터(origSem)는 보존하고 활성 수강신청 내역(sem1/sem2)은 취소 처리
+        (AppState.students || []).forEach(st => {
+          if (sem === 1) {
+            if (!st.origSem1 && st.sem1) st.origSem1 = [...st.sem1];
+            if (Array.isArray(st.sem1)) st.sem1 = st.sem1.filter(s => normalizeSubject(s) !== normParent);
+          } else {
+            if (!st.origSem2 && st.sem2) st.origSem2 = [...st.sem2];
+            if (Array.isArray(st.sem2)) st.sem2 = st.sem2.filter(s => normalizeSubject(s) !== normParent);
+          }
+        });
       }
 
       // customAssignments에서 삭제된 과목 정리

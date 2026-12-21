@@ -394,7 +394,7 @@
         return true; // 'all'
       });
 
-      // 2. Sort: 개설(개설 확정 포함) 과목을 왼쪽, 폐강 예정(기준 이하) 과목을 오른쪽으로 배치하고 각 그룹 내 신청 인원 내림차순·가나다순 정렬
+      // 2. Sort: 폐강 예정(기준 이하·회색) 과목을 왼쪽, 개설(개설 확정 포함) 과목을 오른쪽으로 배치하고 각 그룹 내 신청 인원 내림차순·가나다순 정렬
       result.sort((a, b) => {
         const normA = normalizeSubject(a);
         const normB = normalizeSubject(b);
@@ -402,7 +402,7 @@
         const closedB = closedList.some(c => normalizeSubject(c) === normB);
         const underA = !closedA && !openedConfirmedNorms.has(normA) && (counts[a] || 0) <= threshold;
         const underB = !closedB && !openedConfirmedNorms.has(normB) && (counts[b] || 0) <= threshold;
-        if (underA !== underB) return underA ? 1 : -1;
+        if (underA !== underB) return underA ? -1 : 1;
         const diff = (counts[b] || 0) - (counts[a] || 0);
         return diff !== 0 ? diff : a.localeCompare(b, 'ko');
       });
@@ -1900,8 +1900,19 @@
       };
 
       if (idx >= 0) {
-        // 폐강 해제 -> 2단계 플랜이 있다면 1그룹에 복귀 추가
+        // 폐강 해제 -> 첫 수강신청 데이터(origSem)에 있던 학생 선택 복원 + 2단계 플랜이 있다면 1그룹에 복귀 추가
         AppState.closedSubjects[sem].splice(idx, 1);
+        (AppState.students || []).forEach(st => {
+          const origList = getStudentOriginalChoices(st, sem);
+          const origMatch = origList.find(s => normalizeSubject(s) === normTarget);
+          if (origMatch) {
+            const activeList = sem === 1 ? (st.sem1 || (st.sem1 = [])) : (st.sem2 || (st.sem2 = []));
+            if (!activeList.some(s => normalizeSubject(s) === normTarget)) {
+              activeList.push(origMatch);
+              activeList.sort();
+            }
+          }
+        });
         if (!AppState.neisReopenedSubjects) AppState.neisReopenedSubjects = { 1: [], 2: [] };
         if (!AppState.neisReopenedSubjects[sem]) AppState.neisReopenedSubjects[sem] = [];
         if (!AppState.neisReopenedSubjects[sem].some(s => normalizeSubject(s) === normTarget)) {
@@ -1916,8 +1927,16 @@
           }
         });
       } else {
-        // 폐강 확정 -> 2단계 플랜(현재안 및 연결된 저장안)에서 해당 과목만 그룹에서 안전 제거
+        // 폐강 확정 -> 첫 수강신청 데이터(origSem)는 보존하고 활성 수강신청 내역(sem1/sem2)은 모두 '취소' 처리 + 2단계 플랜에서 제거
         AppState.closedSubjects[sem].push(subjectName);
+        (AppState.students || []).forEach(st => {
+          getStudentOriginalChoices(st, sem); // 첫 수강신청 데이터 보존 보장
+          if (sem === 1 && Array.isArray(st.sem1)) {
+            st.sem1 = st.sem1.filter(s => normalizeSubject(s) !== normTarget);
+          } else if (sem === 2 && Array.isArray(st.sem2)) {
+            st.sem2 = st.sem2.filter(s => normalizeSubject(s) !== normTarget);
+          }
+        });
         if (AppState.openedConfirmedSubjects?.[sem]) {
           AppState.openedConfirmedSubjects[sem] = AppState.openedConfirmedSubjects[sem].filter(s => normalizeSubject(s) !== normTarget);
         }
@@ -1969,6 +1988,7 @@
         });
       }
 
+      if (typeof runCrossCheckAnalysis === 'function') runCrossCheckAnalysis();
       renderStep1();
       initStep2Controls();
 
@@ -3352,7 +3372,7 @@
           const normB = normalizeSubject(b);
           const underA = !closedNormsExp.has(normA) && !openedConfirmedNormsExp.has(normA) && counts[a] <= threshold;
           const underB = !closedNormsExp.has(normB) && !openedConfirmedNormsExp.has(normB) && counts[b] <= threshold;
-          if (underA !== underB) return underA ? 1 : -1;
+          if (underA !== underB) return underA ? -1 : 1;
           const diff = (counts[b] || 0) - (counts[a] || 0);
           return diff !== 0 ? diff : a.localeCompare(b, 'ko');
         });
