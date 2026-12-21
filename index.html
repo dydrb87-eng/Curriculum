@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_11:49)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_11:52)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_11:49)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_11:52)</span></p>
         </div>
       </div>
 
@@ -17732,10 +17732,10 @@
 
       let colIdx = 4;
       const colWidths = [
-        { wch: 8 },
-        { wch: 8 },
-        { wch: 14 },
-        { wch: 22, hidden: true } // D열(진로/관심학과) 숨기기 설정
+        { wch: 10 },
+        { wch: 10 },
+        { wch: 18 },
+        { wch: 26, hidden: true } // D열(진로/관심학과) 숨기기 설정
       ];
 
       const groupColSpans = [];
@@ -17754,11 +17754,11 @@
 
         if (groupSubjs.length === 0) {
           h2.push('(과목 없음)');
-          colWidths.push({ wch: 15 });
+          colWidths.push({ wch: 18 });
         } else {
           groupSubjs.forEach(sName => {
             h2.push(sName);
-            colWidths.push({ wch: Math.max(15, Math.min(28, sName.length * 2.6 + 5)) });
+            colWidths.push({ wch: Math.max(18, Math.min(34, sName.length * 3.1 + 6)) });
           });
         }
         colIdx += span;
@@ -17767,13 +17767,13 @@
       h1.push('배정 상태');
       h2.push('배정 상태');
       merges.push({ s: { r: 3, c: colIdx }, e: { r: 4, c: colIdx } });
-      colWidths.push({ wch: 18 });
+      colWidths.push({ wch: 22 });
       colIdx++;
 
       h1.push('추천/상담 메모');
       h2.push('추천/상담 메모');
       merges.push({ s: { r: 3, c: colIdx }, e: { r: 4, c: colIdx } });
-      colWidths.push({ wch: 30 });
+      colWidths.push({ wch: 36 });
       colIdx++;
 
       const totalCols = colIdx;
@@ -17918,10 +17918,10 @@
         { hpt: 40 },
         { hpt: 22 },
         { hpt: 10 },
-        { hpt: 32 },
-        { hpt: 30 }
+        { hpt: 38 },
+        { hpt: 36 }
       ];
-      const withSz14 = (style) => ({ ...style, font: { ...(style.font || {}), sz: 14 } });
+      const withSz18 = (style) => ({ ...style, font: { ...(style.font || {}), sz: 18 } });
 
       // Style TT Sheet Title & Subtitle (전체 열 병합 + 가운데 정렬, 타이틀 20pt + 학기별 강조 색상)
       const semTitleColor = (sem === 1) ? '16A34A' : '2563EB';
@@ -17960,13 +17960,13 @@
         const isRight = (c === 3);
         const infoBorder = ExcelStyler.getBorder(isRight, c === 0, 'medium', 'medium');
         ExcelStyler.setCell(wsTT, 3, c, {
-          font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: '1E3A8A' } },
+          font: { name: ExcelStyler.fontFamily, sz: 18, bold: true, color: { rgb: '1E3A8A' } },
           fill: { fgColor: { rgb: 'E0E7FF' } },
           alignment: { horizontal: 'center', vertical: 'center' },
           border: infoBorder
         });
         ExcelStyler.setCell(wsTT, 4, c, {
-          font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: '1E3A8A' } },
+          font: { name: ExcelStyler.fontFamily, sz: 18, bold: true, color: { rgb: '1E3A8A' } },
           fill: { fgColor: { rgb: 'E0E7FF' } },
           alignment: { horizontal: 'center', vertical: 'center' },
           border: infoBorder
@@ -17981,14 +17981,14 @@
           const isGroupLeft = (c === item.startCol);
 
           ExcelStyler.setCell(wsTT, 3, c, {
-            font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: gTheme.headerText } },
+            font: { name: ExcelStyler.fontFamily, sz: 18, bold: true, color: { rgb: gTheme.headerText } },
             fill: { fgColor: { rgb: gTheme.headerBg } },
             alignment: { horizontal: 'center', vertical: 'center' },
             border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'medium', 'thin')
           });
 
           ExcelStyler.setCell(wsTT, 4, c, {
-            font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: gTheme.subText } },
+            font: { name: ExcelStyler.fontFamily, sz: 18, bold: true, color: { rgb: gTheme.subText } },
             fill: { fgColor: { rgb: gTheme.subBg } },
             alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
             border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', 'medium')
@@ -17999,13 +17999,13 @@
       // Status & Memo Header
       for (let c = colIdx - 2; c < colIdx; c++) {
         ExcelStyler.setCell(wsTT, 3, c, {
-          font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: '1E293B' } },
+          font: { name: ExcelStyler.fontFamily, sz: 18, bold: true, color: { rgb: '1E293B' } },
           fill: { fgColor: { rgb: 'E2E8F0' } },
           alignment: { horizontal: 'center', vertical: 'center' },
           border: ExcelStyler.getBorder(c === colIdx - 1, c === colIdx - 2, 'medium', 'medium')
         });
         ExcelStyler.setCell(wsTT, 4, c, {
-          font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: '1E293B' } },
+          font: { name: ExcelStyler.fontFamily, sz: 18, bold: true, color: { rgb: '1E293B' } },
           fill: { fgColor: { rgb: 'E2E8F0' } },
           alignment: { horizontal: 'center', vertical: 'center' },
           border: ExcelStyler.getBorder(c === colIdx - 1, c === colIdx - 2, 'medium', 'medium')
@@ -18018,15 +18018,15 @@
         const isShaded = Math.floor(sIdx / 5) % 2 === 1;
         const isBlockEnd = (sIdx + 1) % 5 === 0 && (sIdx + 1) < targetStudents.length;
         const bottomBorder = isBlockEnd ? 'double' : 'thin';
-        rowHeights.push({ hpt: 28 });
+        rowHeights.push({ hpt: 34 });
         const overlaps = expOverlaps[st.id] || {};
         const origList = showMods ? getStudentOriginalChoices(st, sem) : [];
         const activeList = showMods ? getStudentActiveChoices(st, sem) : [];
 
-        ExcelStyler.setCell(wsTT, r, 0, withSz14(ExcelStyler.dataCenter(isShaded, false, true, 'thin', bottomBorder)));
-        ExcelStyler.setCell(wsTT, r, 1, withSz14(ExcelStyler.dataCenter(isShaded, false, false, 'thin', bottomBorder)));
-        ExcelStyler.setCell(wsTT, r, 2, withSz14(ExcelStyler.dataBold(isShaded, false, false, 'thin', bottomBorder)));
-        ExcelStyler.setCell(wsTT, r, 3, withSz14(ExcelStyler.dataLeft(isShaded, true, false, 'thin', bottomBorder)));
+        ExcelStyler.setCell(wsTT, r, 0, withSz18(ExcelStyler.dataCenter(isShaded, false, true, 'thin', bottomBorder)));
+        ExcelStyler.setCell(wsTT, r, 1, withSz18(ExcelStyler.dataCenter(isShaded, false, false, 'thin', bottomBorder)));
+        ExcelStyler.setCell(wsTT, r, 2, withSz18(ExcelStyler.dataBold(isShaded, false, false, 'thin', bottomBorder)));
+        ExcelStyler.setCell(wsTT, r, 3, withSz18(ExcelStyler.dataLeft(isShaded, true, false, 'thin', bottomBorder)));
 
         let curC = 4;
         let hasConflict = false;
@@ -18035,7 +18035,7 @@
           const isGrpConf = inGrp.length > 1;
 
           if (groupSubjs.length === 0) {
-            ExcelStyler.setCell(wsTT, r, curC, withSz14(ExcelStyler.dataCenter(isShaded, true, true, 'thin', bottomBorder)));
+            ExcelStyler.setCell(wsTT, r, curC, withSz18(ExcelStyler.dataCenter(isShaded, true, true, 'thin', bottomBorder)));
             curC++;
           } else {
             groupSubjs.forEach((sName, sIdx) => {
@@ -18051,21 +18051,21 @@
                 if (isGrpConf) {
                   hasConflict = true;
                   ExcelStyler.setCell(wsTT, r, curC, {
-                    font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: 'DC2626' } },
+                    font: { name: ExcelStyler.fontFamily, sz: 18, bold: true, color: { rgb: 'DC2626' } },
                     fill: { fgColor: { rgb: 'FEE2E2' } },
                     alignment: { horizontal: 'center', vertical: 'center' },
                     border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
                   });
                 } else if (isNewlyAdded) {
                   ExcelStyler.setCell(wsTT, r, curC, {
-                    font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: '047857' } },
+                    font: { name: ExcelStyler.fontFamily, sz: 18, bold: true, color: { rgb: '047857' } },
                     fill: { fgColor: { rgb: 'ECFDF5' } },
                     alignment: { horizontal: 'center', vertical: 'center' },
                     border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
                   });
                 } else {
                   ExcelStyler.setCell(wsTT, r, curC, {
-                    font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: '1D4ED8' } },
+                    font: { name: ExcelStyler.fontFamily, sz: 18, bold: true, color: { rgb: '1D4ED8' } },
                     fill: { fgColor: { rgb: 'EFF6FF' } },
                     alignment: { horizontal: 'center', vertical: 'center' },
                     border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
@@ -18073,13 +18073,13 @@
                 }
               } else if (showMods && wasOrig && !isAct) {
                 ExcelStyler.setCell(wsTT, r, curC, {
-                  font: { name: ExcelStyler.fontFamily, sz: 14, strike: true, color: { rgb: 'E11D48' } },
+                  font: { name: ExcelStyler.fontFamily, sz: 18, strike: true, color: { rgb: 'E11D48' } },
                   fill: { fgColor: { rgb: 'FFF1F2' } },
                   alignment: { horizontal: 'center', vertical: 'center' },
                   border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', bottomBorder)
                 });
               } else {
-                ExcelStyler.setCell(wsTT, r, curC, withSz14(ExcelStyler.dataCenter(isShaded, isGroupRight, isGroupLeft, 'thin', bottomBorder)));
+                ExcelStyler.setCell(wsTT, r, curC, withSz18(ExcelStyler.dataCenter(isShaded, isGroupRight, isGroupLeft, 'thin', bottomBorder)));
               }
               curC++;
             });
@@ -18088,7 +18088,7 @@
 
         // 상태
         ExcelStyler.setCell(wsTT, r, curC, {
-          font: { name: ExcelStyler.fontFamily, sz: 14, bold: hasConflict, color: { rgb: hasConflict ? 'DC2626' : '15803D' } },
+          font: { name: ExcelStyler.fontFamily, sz: 18, bold: hasConflict, color: { rgb: hasConflict ? 'DC2626' : '15803D' } },
           fill: { fgColor: { rgb: hasConflict ? 'FEE2E2' : (isShaded ? ExcelStyler.colors.slateBg : 'FFFFFF') } },
           alignment: { horizontal: 'center', vertical: 'center' },
           border: ExcelStyler.getBorder(true, true, 'thin', bottomBorder)
@@ -18097,7 +18097,7 @@
 
         // 추천/상담 메모
         ExcelStyler.setCell(wsTT, r, curC, {
-          font: { name: ExcelStyler.fontFamily, sz: 14, color: { rgb: '475569' } },
+          font: { name: ExcelStyler.fontFamily, sz: 18, color: { rgb: '475569' } },
           fill: { fgColor: { rgb: isShaded ? ExcelStyler.colors.slateBg : 'FFFFFF' } },
           alignment: { horizontal: 'left', vertical: 'center' },
           border: ExcelStyler.getBorder(true, false, 'thin', bottomBorder)
@@ -18106,12 +18106,12 @@
 
       // Bottom Summary Rows Styling
       rowHeights.push({ hpt: 12 });
-      rowHeights.push({ hpt: 28 });
-      rowHeights.push({ hpt: 30 });
+      rowHeights.push({ hpt: 34 });
+      rowHeights.push({ hpt: 36 });
 
       // 1. Style Subject Sum Row
       ExcelStyler.setRange(wsTT, subjSumR, 0, subjSumR, 3, {
-        font: { name: '맑은 고딕', sz: 14, bold: true, color: { rgb: '1E3A8A' } },
+        font: { name: '맑은 고딕', sz: 18, bold: true, color: { rgb: '1E3A8A' } },
         fill: { fgColor: { rgb: 'EEF2FF' } },
         alignment: { vertical: 'center', horizontal: 'center' },
         border: softBorder
@@ -18126,7 +18126,7 @@
             t: 's',
             v: '-',
             s: {
-              font: { name: '맑은 고딕', sz: 14, bold: true, color: { rgb: '64748B' } },
+              font: { name: '맑은 고딕', sz: 18, bold: true, color: { rgb: '64748B' } },
               fill: { fgColor: { rgb: gTheme.subBg } },
               alignment: { vertical: 'center', horizontal: 'center' },
               border: softBorder
@@ -18149,7 +18149,7 @@
               v: subjCounts[sName] || 0,
               z: '#,##0"명"',
               s: {
-                font: { name: '맑은 고딕', sz: 14, bold: true, color: { rgb: gTheme.headerText } },
+                font: { name: '맑은 고딕', sz: 18, bold: true, color: { rgb: gTheme.headerText } },
                 fill: { fgColor: { rgb: gTheme.subBg } },
                 alignment: { vertical: 'center', horizontal: 'center' },
                 border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', 'thin')
@@ -18159,12 +18159,12 @@
           });
         }
       });
-      ExcelStyler.setCell(wsTT, subjSumR, sumColIdx, withSz14(ExcelStyler.dataCenter(false, true, true)));
-      ExcelStyler.setCell(wsTT, subjSumR, sumColIdx + 1, withSz14(ExcelStyler.dataCenter(false, true, false)));
+      ExcelStyler.setCell(wsTT, subjSumR, sumColIdx, withSz18(ExcelStyler.dataCenter(false, true, true)));
+      ExcelStyler.setCell(wsTT, subjSumR, sumColIdx + 1, withSz18(ExcelStyler.dataCenter(false, true, false)));
 
       // 2. Style Group Sum Row with SUM function
       ExcelStyler.setRange(wsTT, grpSumR, 0, grpSumR, 3, {
-        font: { name: '맑은 고딕', sz: 14, bold: true, color: { rgb: '0F172A' } },
+        font: { name: '맑은 고딕', sz: 18, bold: true, color: { rgb: '0F172A' } },
         fill: { fgColor: { rgb: 'E2E8F0' } },
         alignment: { vertical: 'center', horizontal: 'center' },
         border: softBorder
@@ -18181,7 +18181,7 @@
             t: 's',
             v: '-',
             s: {
-              font: { name: '맑은 고딕', sz: 14, bold: true, color: { rgb: '64748B' } },
+              font: { name: '맑은 고딕', sz: 18, bold: true, color: { rgb: '64748B' } },
               fill: { fgColor: { rgb: gTheme.headerBg } },
               alignment: { vertical: 'center', horizontal: 'center' },
               border: softBorder
@@ -18208,7 +18208,7 @@
                 v: groupTotal,
                 z: '#,##0"명"',
                 s: {
-                  font: { name: '맑은 고딕', sz: 14, bold: true, color: { rgb: gTheme.headerText } },
+                  font: { name: '맑은 고딕', sz: 18, bold: true, color: { rgb: gTheme.headerText } },
                   fill: { fgColor: { rgb: gTheme.headerBg } },
                   alignment: { vertical: 'center', horizontal: 'center' },
                   border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', 'double')
@@ -18219,7 +18219,7 @@
                 t: 's',
                 v: '',
                 s: {
-                  font: { name: '맑은 고딕', sz: 14 },
+                  font: { name: '맑은 고딕', sz: 18 },
                   fill: { fgColor: { rgb: gTheme.headerBg } },
                   border: ExcelStyler.getBorder(isGroupRight, isGroupLeft, 'thin', 'double')
                 }
@@ -18229,23 +18229,23 @@
           });
         }
       });
-      ExcelStyler.setCell(wsTT, grpSumR, grpColIdx, withSz14(ExcelStyler.dataCenter(false, true, true)));
-      ExcelStyler.setCell(wsTT, grpSumR, grpColIdx + 1, withSz14(ExcelStyler.dataCenter(false, true, false)));
+      ExcelStyler.setCell(wsTT, grpSumR, grpColIdx, withSz18(ExcelStyler.dataCenter(false, true, true)));
+      ExcelStyler.setCell(wsTT, grpSumR, grpColIdx + 1, withSz18(ExcelStyler.dataCenter(false, true, false)));
 
       if (memoHRIdx !== -1 && memoCRIdx !== -1) {
         const memoLines = (plan.memo || '').trim().split('\n');
         rowHeights.push({ hpt: 10 });
-        rowHeights.push({ hpt: 28 });
-        rowHeights.push({ hpt: Math.min(180, Math.max(48, memoLines.length * 22)) });
+        rowHeights.push({ hpt: 34 });
+        rowHeights.push({ hpt: Math.min(200, Math.max(56, memoLines.length * 26)) });
 
         ExcelStyler.setRange(wsTT, memoHRIdx, 0, memoHRIdx, totalCols - 1, {
-          font: { name: '맑은 고딕', sz: 14, bold: true, color: { rgb: '1E3A8A' } },
+          font: { name: '맑은 고딕', sz: 18, bold: true, color: { rgb: '1E3A8A' } },
           fill: { fgColor: { rgb: 'EEF2FF' } },
           alignment: { vertical: 'center', horizontal: 'left' },
           border: softBorder
         });
         ExcelStyler.setRange(wsTT, memoCRIdx, 0, memoCRIdx, totalCols - 1, {
-          font: { name: '맑은 고딕', sz: 14, color: { rgb: '334155' } },
+          font: { name: '맑은 고딕', sz: 18, color: { rgb: '334155' } },
           fill: { fgColor: { rgb: 'F8FAFC' } },
           alignment: { vertical: 'top', horizontal: 'left', wrapText: true },
           border: softBorder
@@ -18286,7 +18286,7 @@
         } else if (currentRatio < targetAspectRatio * 0.96) {
           // 세로가 상대적으로 길어 오른쪽 여백이 남는 경우 -> 학생 행 높이 소폭 압축 + 표시 열 너비 비례 확장
           if (studentCount > 45) {
-            const compactHpt = Math.max(20, Math.min(28, Math.round((28 * (currentRatio / targetAspectRatio)) * 10) / 10));
+            const compactHpt = Math.max(24, Math.min(34, Math.round((34 * (currentRatio / targetAspectRatio)) * 10) / 10));
             for (let i = 0; i < studentCount; i++) {
               const rIdx = 5 + i;
               if (rowHeights[rIdx]) rowHeights[rIdx].hpt = compactHpt;
