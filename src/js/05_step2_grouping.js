@@ -2333,6 +2333,7 @@
 
       renderStep2Results();
       renderSavedPlansList();
+      if (typeof renderStep1 === 'function') renderStep1();
       saveAllState();
 
       const msg = `✅ <strong>[${subjA}]</strong> (${gA + 1}그룹) ⇄ <strong>[${subjB}]</strong> (${gB + 1}그룹) 맞교환 완료! (현재 수강 충돌: <strong>${plan.conflictCount}명</strong>)`;
@@ -2365,6 +2366,7 @@
 
       renderStep2Results();
       renderSavedPlansList();
+      if (typeof renderStep1 === 'function') renderStep1();
       saveAllState();
 
       const undoMsg = last.action === 'move'
@@ -2505,6 +2507,7 @@
 
       renderStep2Results();
       renderSavedPlansList();
+      if (typeof renderStep1 === 'function') renderStep1();
       saveAllState();
 
       const msg = `✅ <strong>[${sName}]</strong> 과목이 <strong>${fromGIdx + 1}그룹 → ${targetGIdx + 1}그룹</strong>으로 이동되었습니다! (현재 수강 충돌: <strong>${plan.conflictCount}명</strong>)`;
@@ -6370,10 +6373,42 @@
       // Remove from group
       plan.groups[gIdx] = plan.groups[gIdx].filter(s => s !== sName);
 
-      // Clean pinned if any
+      // Clean pinned & split info
       const parentName = sName.replace(/-[A-Z]$/, '');
+      const normParent = normalizeSubject(parentName);
       if (AppState.pinnedSubjects?.[sem]?.[parentName]) {
         delete AppState.pinnedSubjects[sem][parentName];
+      }
+
+      // 남은 분반 수 확인 -> 0개면 1단계 폐강 확정에도 자동 연동, 1개면 분반 설정 해제
+      const remainingSections = plan.groups.flat().filter(s => normalizeSubject(String(s).replace(/-[A-Z]$/, '')) === normParent);
+      if (remainingSections.length <= 1 && AppState.splitSubjects?.[sem]) {
+        Object.keys(AppState.splitSubjects[sem]).forEach(k => {
+          if (normalizeSubject(k) === normParent) delete AppState.splitSubjects[sem][k];
+        });
+      }
+      if (remainingSections.length === 0) {
+        if (!AppState.closedSubjects) AppState.closedSubjects = { 1: [], 2: [] };
+        if (!AppState.closedSubjects[sem]) AppState.closedSubjects[sem] = [];
+        if (!AppState.closedSubjects[sem].some(s => normalizeSubject(s) === normParent)) {
+          AppState.closedSubjects[sem].push(parentName);
+        }
+        if (AppState.openedConfirmedSubjects?.[sem]) {
+          AppState.openedConfirmedSubjects[sem] = AppState.openedConfirmedSubjects[sem].filter(s => normalizeSubject(s) !== normParent);
+        }
+        if (AppState.neisReopenedSubjects?.[sem]) {
+          AppState.neisReopenedSubjects[sem] = AppState.neisReopenedSubjects[sem].filter(s => normalizeSubject(s) !== normParent);
+        }
+      }
+
+      // customAssignments에서 삭제된 과목 정리
+      if (plan.customAssignments && typeof plan.customAssignments === 'object') {
+        Object.keys(plan.customAssignments).forEach(stKey => {
+          const map = plan.customAssignments[stKey];
+          if (map && typeof map === 'object' && Array.isArray(map[gIdx])) {
+            map[gIdx] = map[gIdx].filter(s => s !== sName);
+          }
+        });
       }
 
       // Recalculate
@@ -6384,8 +6419,21 @@
       if (!AppState.currentPlans) AppState.currentPlans = { 1: null, 2: null };
       AppState.currentPlans[sem] = plan;
 
-      saveAllState();
+      const match = (AppState.savedPlans || []).find(p => p.id === plan.id);
+      if (match) {
+        match.groups = JSON.parse(JSON.stringify(plan.groups));
+        match.conflictCount = plan.conflictCount;
+        match.conflicts = JSON.parse(JSON.stringify(plan.conflicts));
+        match.groupCounts = JSON.parse(JSON.stringify(analysis.groupCounts));
+        match.studentGroupOverlaps = JSON.parse(JSON.stringify(analysis.studentGroupOverlaps));
+      }
+
+      if (typeof renderStep1 === 'function') renderStep1();
       renderStep2Results();
+      renderSavedPlansList();
+      window._step3LastValidationResult = null;
+      if (typeof runStep3Validation === 'function') runStep3Validation(false);
+      saveAllState();
     };
 
             // Loading helpers

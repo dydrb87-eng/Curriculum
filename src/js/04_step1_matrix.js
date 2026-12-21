@@ -1957,6 +1957,9 @@
 
       renderStep2Results();
       renderSavedPlansList();
+      window._step3LastValidationResult = null;
+      if (typeof runStep3Validation === 'function') runStep3Validation(false);
+      if (typeof renderYearGradeNav === 'function') renderYearGradeNav();
       saveAllState();
     };
 
@@ -2008,6 +2011,9 @@
       initStep2Controls();
       renderStep2Results();
       renderSavedPlansList();
+      window._step3LastValidationResult = null;
+      if (typeof runStep3Validation === 'function') runStep3Validation(false);
+      if (typeof renderYearGradeNav === 'function') renderYearGradeNav();
       saveAllState();
     };
 
