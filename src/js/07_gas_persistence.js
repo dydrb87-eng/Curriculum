@@ -1617,6 +1617,31 @@ window.renderYearGradeNav = renderYearGradeNav;
               sheetModified = true;
             }
 
+            // 5. 셀 부분 서식 (Rich Text: 타이틀 내 '1학기'/'2학기' 등 부분 색상 적용)
+            if (sheet['!richTextCells']) {
+              const escXml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+              for (const [cellRef, runs] of Object.entries(sheet['!richTextCells'])) {
+                if (!Array.isArray(runs) || runs.length === 0) continue;
+                const runsXml = runs.map(r => {
+                  const szVal = r.sz || 20;
+                  const rgbVal = (r.color || '0F172A').replace('#', '');
+                  const argbVal = rgbVal.length === 6 ? `FF${rgbVal}` : rgbVal;
+                  const bTag = r.bold ? '<b/>' : '';
+                  const fontName = escXml(r.font || '맑은 고딕');
+                  return `<r><rPr>${bTag}<sz val="${szVal}"/><color rgb="${argbVal}"/><rFont val="${fontName}"/></rPr><t xml:space="preserve">${escXml(r.text)}</t></r>`;
+                }).join('');
+                const cellRegex = new RegExp(`<c r="${cellRef}"([^>]*)>(?:[\\s\\S]*?<\\/c>|\\s*\\/>)`);
+                if (cellRegex.test(sheetXml)) {
+                  sheetXml = sheetXml.replace(cellRegex, (m, attrs) => {
+                    const sMatch = attrs.match(/\ss="[^"]*"/);
+                    const sAttr = sMatch ? sMatch[0] : '';
+                    return `<c r="${cellRef}"${sAttr} t="inlineStr"><is>${runsXml}</is></c>`;
+                  });
+                  sheetModified = true;
+                }
+              }
+            }
+
             if (sheetModified) {
               zip.file(targetXmlName, sheetXml);
               modified = true;
