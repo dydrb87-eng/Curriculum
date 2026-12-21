@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_15:32)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_16:22)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_15:32)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_16:22)</span></p>
         </div>
       </div>
 
@@ -4820,16 +4820,9 @@
   </div>
 
   <!-- ========================================================================= -->
-  <!-- DRAWER: 업무 로드맵 (오른쪽 슬라이드 패널 + 가장자리 화살표 탭) -->
+  <!-- DRAWER: 업무 로드맵 (오른쪽 슬라이드 패널) -->
   <!-- ========================================================================= -->
   <div id="workRoadmapModal" class="fixed inset-y-0 right-0 z-[60] w-full max-w-xl transform translate-x-full transition-transform duration-300 ease-out pointer-events-none flex">
-    <!-- Floating Edge Tab / Arrow Handle -->
-    <button id="workRoadmapEdgeTab" type="button" onclick="window.toggleWorkRoadmapDrawer()" class="pointer-events-auto self-center -ml-10 w-10 py-3.5 bg-teal-600 hover:bg-teal-700 text-white rounded-l-2xl shadow-lg border border-r-0 border-teal-500 flex flex-col items-center justify-center gap-1.5 cursor-pointer select-none transition-colors" title="업무 로드맵 슬라이드 패널 열기 / 닫기">
-      <span id="workRoadmapEdgeArrow" class="text-xs font-black leading-none">◀</span>
-      <span class="text-sm leading-none">🗺️</span>
-      <span class="text-[10px] font-extrabold tracking-tight [writing-mode:vertical-rl]">로드맵</span>
-    </button>
-
     <!-- Drawer Panel -->
     <div class="pointer-events-auto flex-1 h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden">
       <!-- Header -->
@@ -5142,48 +5135,6 @@
         <span id="feedbackFooterSummary" class="text-xs font-medium text-slate-500"></span>
         <button type="button" onclick="window.closeFeedbackMemoModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer">
           닫기
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================================================= -->
-  <!-- DRAWER: 업무 로드맵 (오른쪽 슬라이드 패널 + 가장자리 화살표 탭) -->
-  <!-- ========================================================================= -->
-  <div id="workRoadmapModal" class="fixed inset-y-0 right-0 z-[60] w-full max-w-xl transform translate-x-full transition-transform duration-300 ease-out pointer-events-none flex">
-    <!-- Floating Edge Tab / Arrow Handle -->
-    <button id="workRoadmapEdgeTab" type="button" onclick="window.toggleWorkRoadmapDrawer()" class="pointer-events-auto self-center -ml-10 w-10 py-3.5 bg-teal-600 hover:bg-teal-700 text-white rounded-l-2xl shadow-lg border border-r-0 border-teal-500 flex flex-col items-center justify-center gap-1.5 cursor-pointer select-none transition-colors" title="업무 로드맵 슬라이드 패널 열기 / 닫기">
-      <span id="workRoadmapEdgeArrow" class="text-xs font-black leading-none">◀</span>
-      <span class="text-sm leading-none">🗺️</span>
-      <span class="text-[10px] font-extrabold tracking-tight [writing-mode:vertical-rl]">로드맵</span>
-    </button>
-
-    <!-- Drawer Panel -->
-    <div class="pointer-events-auto flex-1 h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden">
-      <!-- Header -->
-      <div class="px-5 py-4 bg-gradient-to-r from-teal-50 via-white to-indigo-50/70 border-b border-slate-200 flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-lg border border-teal-200 shadow-2xs shrink-0">🗺️</div>
-          <div class="min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <h3 class="text-sm sm:text-base font-black text-slate-800">업무 로드맵</h3>
-              <span id="roadmapContextBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 border border-teal-200">2027학년도 · 2학년 기준</span>
-            </div>
-            <p class="text-[11px] text-slate-500 mt-0.5 truncate">시기별 흐름에 따른 준비 사항 · 주요 작업 · 유의 사항 안내</p>
-          </div>
-        </div>
-        <button type="button" onclick="window.closeWorkRoadmapModal()" class="text-slate-400 hover:text-slate-700 text-xl font-light p-1 leading-none cursor-pointer transition shrink-0" title="패널 닫기">✕</button>
-      </div>
-
-      <!-- Step Cards Container -->
-      <div id="workRoadmapBody" class="flex-1 overflow-y-auto overscroll-contain p-4 bg-slate-50/40 space-y-3.5 custom-scrollbar">
-      </div>
-
-      <!-- Footer -->
-      <div class="px-5 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
-        <span class="text-[11px] font-medium text-slate-500 truncate">💡 시기별 업무 흐름에 따라 준비 사항과 유의 사항을 참고하세요.</span>
-        <button type="button" onclick="window.closeWorkRoadmapModal()" class="px-3.5 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition cursor-pointer shrink-0">
-          접기 ▶
         </button>
       </div>
     </div>
