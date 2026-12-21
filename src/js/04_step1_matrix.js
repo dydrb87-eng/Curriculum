@@ -372,6 +372,7 @@
       const threshold = closeMax;
       window.syncStep1ThresholdInputs();
       const closedList = AppState.closedSubjects?.[sem] || [];
+      const openedConfirmedNorms = new Set((AppState.openedConfirmedSubjects?.[sem] || []).map(c => normalizeSubject(c)));
       const sortMode = document.getElementById('step1SubjectSortSelect')?.value || 'default';
       const filterMode = document.getElementById('step1SubjectFilterSelect')?.value || 'all';
 
@@ -380,7 +381,8 @@
         const count = counts[s] || 0;
         const normS = normalizeSubject(s);
         const isClosed = closedList.some(c => normalizeSubject(c) === normS);
-        const isUnder = count <= threshold;
+        const isOpenedConfirmed = !isClosed && openedConfirmedNorms.has(normS);
+        const isUnder = !isOpenedConfirmed && count <= threshold;
 
         if (filterMode === 'opened') {
           return !isClosed && !isUnder;
@@ -392,8 +394,15 @@
         return true; // 'all'
       });
 
-      // 2. Sort: 신청 인원 합계가 높은 과목부터 왼쪽(내림차순), 동률 시 과목명 가나다순
+      // 2. Sort: 개설(개설 확정 포함) 과목을 왼쪽, 폐강 예정(기준 이하) 과목을 오른쪽으로 배치하고 각 그룹 내 신청 인원 내림차순·가나다순 정렬
       result.sort((a, b) => {
+        const normA = normalizeSubject(a);
+        const normB = normalizeSubject(b);
+        const closedA = closedList.some(c => normalizeSubject(c) === normA);
+        const closedB = closedList.some(c => normalizeSubject(c) === normB);
+        const underA = !closedA && !openedConfirmedNorms.has(normA) && (counts[a] || 0) <= threshold;
+        const underB = !closedB && !openedConfirmedNorms.has(normB) && (counts[b] || 0) <= threshold;
+        if (underA !== underB) return underA ? 1 : -1;
         const diff = (counts[b] || 0) - (counts[a] || 0);
         return diff !== 0 ? diff : a.localeCompare(b, 'ko');
       });
@@ -1596,6 +1605,9 @@
         return ' <span class="text-slate-400 font-normal text-[10px]">⇅</span>';
       };
 
+      const closedNormsMatrix = new Set((AppState.closedSubjects?.[sem] || []).map(c => normalizeSubject(c)));
+      const openedConfirmedNormsMatrix = new Set((AppState.openedConfirmedSubjects?.[sem] || []).map(c => normalizeSubject(c)));
+
       // Build Table HTML
       let html = '<thead><tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300 sticky top-0 z-20">';
       html += `<th onclick="window.handleStep1ColHeaderClick('classNum')" class="p-2.5 text-center border-r border-slate-200 w-[48px] min-w-[48px] max-w-[48px] bg-slate-100 sticky left-0 z-30 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 반 순서 정렬">반${getStep1SortIcon('classNum')}</th>`;
@@ -1604,7 +1616,10 @@
       html += `<th onclick="window.handleStep1ColHeaderClick('career')" class="p-2.5 text-left border-r border-slate-200 w-28 bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 진로 순서 정렬">진로·관심학과${getStep1SortIcon('career')}</th>`;
 
       subjects.forEach(s => {
-        const isUnder = counts[s] <= threshold;
+        const normS = normalizeSubject(s);
+        const isClosed = closedNormsMatrix.has(normS);
+        const isOpenedConfirmed = !isClosed && openedConfirmedNormsMatrix.has(normS);
+        const isUnder = !isClosed && !isOpenedConfirmed && counts[s] <= threshold;
         const isTargetFilter = step1TableSortState.subjectFilter === s;
         const isColSorted = step1TableSortState.sortCol === s;
         
@@ -1615,6 +1630,8 @@
           colStyle = 'style="background-color: #e0e7ff; color: #3730a3;"';
         } else if (isUnder) {
           colStyle = 'style="background-color: #cbd5e1; color: #334155;"';
+        } else if (isOpenedConfirmed && counts[s] <= threshold) {
+          colStyle = 'style="background-color: #dcfce7; color: #166534;"';
         }
 
         let sortBadge = '<span class="text-slate-400 font-normal text-[10px] ml-0.5 opacity-60 group-hover:opacity-100">⇅</span>';
@@ -1687,7 +1704,9 @@
           const normS = normalizeSubject(s);
           const wasOriginallySelected = origList.some(orig => normalizeSubject(orig) === normS);
           const isCurrentlySelected = activeList.some(act => normalizeSubject(act) === normS);
-          const isUnder = counts[s] <= threshold;
+          const isClosed = closedNormsMatrix.has(normS);
+          const isOpenedConfirmed = !isClosed && openedConfirmedNormsMatrix.has(normS);
+          const isUnder = !isClosed && !isOpenedConfirmed && counts[s] <= threshold;
           const isDup = dupSubjNorms.has(normS);
 
           let cellContent = '';
@@ -1760,11 +1779,14 @@
       html += '<td colspan="3" class="p-2.5 text-center border-r-2 border-slate-300 font-bold bg-slate-200 sticky left-0 z-30 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.12)]">신청 인원 합계</td>';
       html += '<td class="p-2.5 text-center border-r border-slate-300 bg-slate-200"></td>';
       subjects.forEach(s => {
-        const isUnder = counts[s] <= threshold;
+        const normS = normalizeSubject(s);
+        const isClosed = closedNormsMatrix.has(normS);
+        const isOpenedConfirmed = !isClosed && openedConfirmedNormsMatrix.has(normS);
+        const isUnder = !isClosed && !isOpenedConfirmed && counts[s] <= threshold;
         const colStyle = isUnder ? 'style="background-color: #94a3b8; color: #ffffff;"' : '';
         html += `<td class="p-2.5 text-center border-r border-slate-300 font-black text-sm" ${colStyle}>
           ${counts[s]}명
-          ${isUnder ? '<span class="block text-[10px] font-normal">(기준 이하)</span>' : ''}
+          ${isUnder ? '<span class="block text-[10px] font-normal">(기준 이하)</span>' : (isOpenedConfirmed && counts[s] <= threshold ? '<span class="block text-[10px] font-bold text-emerald-700">(개설 확정)</span>' : '')}
         </td>`;
       });
       revisionColumns.forEach(() => {
@@ -1947,7 +1969,7 @@
         });
       }
 
-      renderSubjectSummaryTable();
+      renderStep1();
       initStep2Controls();
 
       // 플랜이 아예 없을 때만 최초 자동 생성(runOptimization) 실행
@@ -2007,7 +2029,7 @@
         }
       }
 
-      renderSubjectSummaryTable();
+      renderStep1();
       initStep2Controls();
       renderStep2Results();
       renderSavedPlansList();
@@ -3323,7 +3345,14 @@
             if (counts[canonical] !== undefined) counts[canonical]++;
           });
         });
+        const closedNormsExp = new Set((AppState.closedSubjects?.[sem] || []).map(c => normalizeSubject(c)));
+        const openedConfirmedNormsExp = new Set((AppState.openedConfirmedSubjects?.[sem] || []).map(c => normalizeSubject(c)));
         const subjects = [...rawSubjects].sort((a, b) => {
+          const normA = normalizeSubject(a);
+          const normB = normalizeSubject(b);
+          const underA = !closedNormsExp.has(normA) && !openedConfirmedNormsExp.has(normA) && counts[a] <= threshold;
+          const underB = !closedNormsExp.has(normB) && !openedConfirmedNormsExp.has(normB) && counts[b] <= threshold;
+          if (underA !== underB) return underA ? 1 : -1;
           const diff = (counts[b] || 0) - (counts[a] || 0);
           return diff !== 0 ? diff : a.localeCompare(b, 'ko');
         });
@@ -3511,7 +3540,8 @@
         }
         subjects.forEach((s, sIdx) => {
           const c = 4 + sIdx;
-          const isUnder = counts[s] <= threshold;
+          const normS = normalizeSubject(s);
+          const isUnder = !closedNormsExp.has(normS) && !openedConfirmedNormsExp.has(normS) && counts[s] <= threshold;
           const isRight = (sIdx === subjects.length - 1 && revisionColumns.length === 0);
           ExcelStyler.setCell(ws, sumR, c, ExcelStyler.summaryStyle(isUnder, isRight, false));
         });

@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_15:07)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.21_15:20)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_15:07)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.21_15:20)</span></p>
         </div>
       </div>
 
@@ -9392,6 +9392,7 @@
       const threshold = closeMax;
       window.syncStep1ThresholdInputs();
       const closedList = AppState.closedSubjects?.[sem] || [];
+      const openedConfirmedNorms = new Set((AppState.openedConfirmedSubjects?.[sem] || []).map(c => normalizeSubject(c)));
       const sortMode = document.getElementById('step1SubjectSortSelect')?.value || 'default';
       const filterMode = document.getElementById('step1SubjectFilterSelect')?.value || 'all';
 
@@ -9400,7 +9401,8 @@
         const count = counts[s] || 0;
         const normS = normalizeSubject(s);
         const isClosed = closedList.some(c => normalizeSubject(c) === normS);
-        const isUnder = count <= threshold;
+        const isOpenedConfirmed = !isClosed && openedConfirmedNorms.has(normS);
+        const isUnder = !isOpenedConfirmed && count <= threshold;
 
         if (filterMode === 'opened') {
           return !isClosed && !isUnder;
@@ -9412,8 +9414,15 @@
         return true; // 'all'
       });
 
-      // 2. Sort: 신청 인원 합계가 높은 과목부터 왼쪽(내림차순), 동률 시 과목명 가나다순
+      // 2. Sort: 개설(개설 확정 포함) 과목을 왼쪽, 폐강 예정(기준 이하) 과목을 오른쪽으로 배치하고 각 그룹 내 신청 인원 내림차순·가나다순 정렬
       result.sort((a, b) => {
+        const normA = normalizeSubject(a);
+        const normB = normalizeSubject(b);
+        const closedA = closedList.some(c => normalizeSubject(c) === normA);
+        const closedB = closedList.some(c => normalizeSubject(c) === normB);
+        const underA = !closedA && !openedConfirmedNorms.has(normA) && (counts[a] || 0) <= threshold;
+        const underB = !closedB && !openedConfirmedNorms.has(normB) && (counts[b] || 0) <= threshold;
+        if (underA !== underB) return underA ? 1 : -1;
         const diff = (counts[b] || 0) - (counts[a] || 0);
         return diff !== 0 ? diff : a.localeCompare(b, 'ko');
       });
@@ -10616,6 +10625,9 @@
         return ' <span class="text-slate-400 font-normal text-[10px]">⇅</span>';
       };
 
+      const closedNormsMatrix = new Set((AppState.closedSubjects?.[sem] || []).map(c => normalizeSubject(c)));
+      const openedConfirmedNormsMatrix = new Set((AppState.openedConfirmedSubjects?.[sem] || []).map(c => normalizeSubject(c)));
+
       // Build Table HTML
       let html = '<thead><tr class="bg-slate-100 text-slate-800 font-bold border-b border-slate-300 sticky top-0 z-20">';
       html += `<th onclick="window.handleStep1ColHeaderClick('classNum')" class="p-2.5 text-center border-r border-slate-200 w-[48px] min-w-[48px] max-w-[48px] bg-slate-100 sticky left-0 z-30 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 반 순서 정렬">반${getStep1SortIcon('classNum')}</th>`;
@@ -10624,7 +10636,10 @@
       html += `<th onclick="window.handleStep1ColHeaderClick('career')" class="p-2.5 text-left border-r border-slate-200 w-28 bg-slate-100 cursor-pointer hover:bg-slate-200 select-none transition-colors" title="클릭하여 진로 순서 정렬">진로·관심학과${getStep1SortIcon('career')}</th>`;
 
       subjects.forEach(s => {
-        const isUnder = counts[s] <= threshold;
+        const normS = normalizeSubject(s);
+        const isClosed = closedNormsMatrix.has(normS);
+        const isOpenedConfirmed = !isClosed && openedConfirmedNormsMatrix.has(normS);
+        const isUnder = !isClosed && !isOpenedConfirmed && counts[s] <= threshold;
         const isTargetFilter = step1TableSortState.subjectFilter === s;
         const isColSorted = step1TableSortState.sortCol === s;
         
@@ -10635,6 +10650,8 @@
           colStyle = 'style="background-color: #e0e7ff; color: #3730a3;"';
         } else if (isUnder) {
           colStyle = 'style="background-color: #cbd5e1; color: #334155;"';
+        } else if (isOpenedConfirmed && counts[s] <= threshold) {
+          colStyle = 'style="background-color: #dcfce7; color: #166534;"';
         }
 
         let sortBadge = '<span class="text-slate-400 font-normal text-[10px] ml-0.5 opacity-60 group-hover:opacity-100">⇅</span>';
@@ -10707,7 +10724,9 @@
           const normS = normalizeSubject(s);
           const wasOriginallySelected = origList.some(orig => normalizeSubject(orig) === normS);
           const isCurrentlySelected = activeList.some(act => normalizeSubject(act) === normS);
-          const isUnder = counts[s] <= threshold;
+          const isClosed = closedNormsMatrix.has(normS);
+          const isOpenedConfirmed = !isClosed && openedConfirmedNormsMatrix.has(normS);
+          const isUnder = !isClosed && !isOpenedConfirmed && counts[s] <= threshold;
           const isDup = dupSubjNorms.has(normS);
 
           let cellContent = '';
@@ -10780,11 +10799,14 @@
       html += '<td colspan="3" class="p-2.5 text-center border-r-2 border-slate-300 font-bold bg-slate-200 sticky left-0 z-30 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.12)]">신청 인원 합계</td>';
       html += '<td class="p-2.5 text-center border-r border-slate-300 bg-slate-200"></td>';
       subjects.forEach(s => {
-        const isUnder = counts[s] <= threshold;
+        const normS = normalizeSubject(s);
+        const isClosed = closedNormsMatrix.has(normS);
+        const isOpenedConfirmed = !isClosed && openedConfirmedNormsMatrix.has(normS);
+        const isUnder = !isClosed && !isOpenedConfirmed && counts[s] <= threshold;
         const colStyle = isUnder ? 'style="background-color: #94a3b8; color: #ffffff;"' : '';
         html += `<td class="p-2.5 text-center border-r border-slate-300 font-black text-sm" ${colStyle}>
           ${counts[s]}명
-          ${isUnder ? '<span class="block text-[10px] font-normal">(기준 이하)</span>' : ''}
+          ${isUnder ? '<span class="block text-[10px] font-normal">(기준 이하)</span>' : (isOpenedConfirmed && counts[s] <= threshold ? '<span class="block text-[10px] font-bold text-emerald-700">(개설 확정)</span>' : '')}
         </td>`;
       });
       revisionColumns.forEach(() => {
@@ -10967,7 +10989,7 @@
         });
       }
 
-      renderSubjectSummaryTable();
+      renderStep1();
       initStep2Controls();
 
       // 플랜이 아예 없을 때만 최초 자동 생성(runOptimization) 실행
@@ -11027,7 +11049,7 @@
         }
       }
 
-      renderSubjectSummaryTable();
+      renderStep1();
       initStep2Controls();
       renderStep2Results();
       renderSavedPlansList();
@@ -12343,7 +12365,14 @@
             if (counts[canonical] !== undefined) counts[canonical]++;
           });
         });
+        const closedNormsExp = new Set((AppState.closedSubjects?.[sem] || []).map(c => normalizeSubject(c)));
+        const openedConfirmedNormsExp = new Set((AppState.openedConfirmedSubjects?.[sem] || []).map(c => normalizeSubject(c)));
         const subjects = [...rawSubjects].sort((a, b) => {
+          const normA = normalizeSubject(a);
+          const normB = normalizeSubject(b);
+          const underA = !closedNormsExp.has(normA) && !openedConfirmedNormsExp.has(normA) && counts[a] <= threshold;
+          const underB = !closedNormsExp.has(normB) && !openedConfirmedNormsExp.has(normB) && counts[b] <= threshold;
+          if (underA !== underB) return underA ? 1 : -1;
           const diff = (counts[b] || 0) - (counts[a] || 0);
           return diff !== 0 ? diff : a.localeCompare(b, 'ko');
         });
@@ -12531,7 +12560,8 @@
         }
         subjects.forEach((s, sIdx) => {
           const c = 4 + sIdx;
-          const isUnder = counts[s] <= threshold;
+          const normS = normalizeSubject(s);
+          const isUnder = !closedNormsExp.has(normS) && !openedConfirmedNormsExp.has(normS) && counts[s] <= threshold;
           const isRight = (sIdx === subjects.length - 1 && revisionColumns.length === 0);
           ExcelStyler.setCell(ws, sumR, c, ExcelStyler.summaryStyle(isUnder, isRight, false));
         });
@@ -31256,7 +31286,8 @@ function createSangjiCourseSelectionForm() {
           subject: item.subject,
           credit: cr,
           sem: item.sem || '',
-          isFutureDesignated: !!item.isFutureDesignated
+          isFutureDesignated: !!item.isFutureDesignated,
+          sourceType: item.sourceType || (item.isFutureDesignated ? 'futureDesignated' : 'prior')
         };
         if (catId && byCat[catId]) {
           byCat[catId].totalCredits += cr;
@@ -31297,11 +31328,15 @@ function createSangjiCourseSelectionForm() {
         catSummaries,
         unmapped,
         failedCats,
+        subjList,
         isAllPass: failedCats.length === 0
       };
     }
 
     function getStep1StudentCandidatesForTransfer(options = {}) {
+      if (MultiState?.activeGrade !== '전체' && typeof syncCurrentToMulti === 'function') {
+        syncCurrentToMulti();
+      }
       const targetGrade = options.grade || 'all';
       const nameQuery = String(options.nameQuery || '').trim().toLowerCase();
       const keysSet = options.keysSet instanceof Set ? options.keysSet : null;
@@ -31312,19 +31347,34 @@ function createSangjiCourseSelectionForm() {
       const currAY = MultiState?.activeAcademicYear || '2027학년도';
       const dateList = (MultiState?.datesByAcademicYear && MultiState.datesByAcademicYear[currAY]) || MultiState?.yearsList || [];
 
-      const getLatestGradeBucket = (gLabel) => {
-        if (MultiState?.activeGrade === gLabel && (AppState?.students?.length > 0 || AppState?.priorData?.students?.length > 0)) {
-          return { students: AppState.students, priorData: AppState.priorData };
+      const getLatestGradeStudents = (gLabel) => {
+        if (MultiState?.activeGrade === gLabel && Array.isArray(AppState?.students) && AppState.students.length > 0) {
+          return AppState.students;
         }
-        if (acadData[y]?.[gLabel]?.students?.length > 0 || acadData[y]?.[gLabel]?.priorData?.students?.length > 0) {
-          return acadData[y][gLabel];
+        if (Array.isArray(acadData[y]?.[gLabel]?.students) && acadData[y][gLabel].students.length > 0) {
+          return acadData[y][gLabel].students;
         }
         for (const d of dateList) {
-          if (acadData[d]?.[gLabel]?.students?.length > 0 || acadData[d]?.[gLabel]?.priorData?.students?.length > 0) {
-            return acadData[d][gLabel];
+          if (Array.isArray(acadData[d]?.[gLabel]?.students) && acadData[d][gLabel].students.length > 0) {
+            return acadData[d][gLabel].students;
           }
         }
-        return null;
+        return [];
+      };
+
+      const getLatestGradePriorStudents = (gLabel) => {
+        if (MultiState?.activeGrade === gLabel && Array.isArray(AppState?.priorData?.students) && AppState.priorData.students.length > 0) {
+          return AppState.priorData.students;
+        }
+        if (Array.isArray(acadData[y]?.[gLabel]?.priorData?.students) && acadData[y][gLabel].priorData.students.length > 0) {
+          return acadData[y][gLabel].priorData.students;
+        }
+        for (const d of dateList) {
+          if (Array.isArray(acadData[d]?.[gLabel]?.priorData?.students) && acadData[d][gLabel].priorData.students.length > 0) {
+            return acadData[d][gLabel].priorData.students;
+          }
+        }
+        return [];
       };
 
       const addOrMergeStudent = (st, gradeLabel, priorStudents) => {
@@ -31333,8 +31383,8 @@ function createSangjiCourseSelectionForm() {
         // 이름 필터가 있으면 가장 먼저 걸러내어 불필요한 O(N^2) 과목/학점 연산을 건너뜀
         if (nameQuery && !sName.toLowerCase().includes(nameQuery)) return;
 
-        const cNum = String(st.classNum || '1').replace(/[^0-9]/g, '') || '1';
-        const sNum = String(st.studentNum || '01').replace(/[^0-9]/g, '') || '01';
+        const cNum = String(parseInt(String(st.classNum || '1').replace(/[^0-9]/g, ''), 10) || 1);
+        const sNum = String(parseInt(String(st.studentNum || '01').replace(/[^0-9]/g, ''), 10) || 1);
         const key = `${gradeLabel}::${cNum}::${sNum}::${sName}`;
         if (keysSet && !keysSet.has(key)) return;
 
@@ -31354,6 +31404,8 @@ function createSangjiCourseSelectionForm() {
           });
         }
         const rec = candidateMap.get(key);
+        if (Array.isArray(st.sem1) && st.sem1.length > 0 && rec.sem1.length === 0) rec.sem1 = [...st.sem1];
+        if (Array.isArray(st.sem2) && st.sem2.length > 0 && rec.sem2.length === 0) rec.sem2 = [...st.sem2];
 
         // 1) 교과학습발달상황(기이수 과목) 학점 수집
         let priorSt = null;
@@ -31380,7 +31432,7 @@ function createSangjiCourseSelectionForm() {
               rec._seen.add(dedupeKey);
               const targetGradeForCredit = isPlacementSem2 ? (gradeLabel === '3학년' ? '2학년' : '1학년') : (cd.grade || gradeLabel);
               const cr = parseFloat(cd.credit) || (typeof getStep3SubjectCredit === 'function' ? getStep3SubjectCredit(cleanS, targetGradeForCredit) : 4);
-              rec.subjects.push({ subject: cleanS, credit: cr, sem: semStr });
+              rec.subjects.push({ subject: cleanS, credit: cr, sem: semStr, sourceType: isPlacementSem2 ? 'placement' : 'prior' });
               if (rec.credits[semStr] !== undefined) rec.credits[semStr] += cr;
             }
           });
@@ -31396,7 +31448,7 @@ function createSangjiCourseSelectionForm() {
             if (!rec._seen.has(dedupeKey)) {
               rec._seen.add(dedupeKey);
               const cr = (typeof getStep3SubjectCredit === 'function') ? getStep3SubjectCredit(cleanS, gradeLabel) : 4;
-              rec.subjects.push({ subject: cleanS, credit: cr, sem: semTag });
+              rec.subjects.push({ subject: cleanS, credit: cr, sem: semTag, sourceType: 'survey' });
               if (rec.credits[semTag] !== undefined) rec.credits[semTag] += cr;
             }
           });
@@ -31419,10 +31471,10 @@ function createSangjiCourseSelectionForm() {
         if (keyGrades.size > 0) targetGrades = Array.from(keyGrades);
       }
       targetGrades.forEach(gLabel => {
-        const bucket = getLatestGradeBucket(gLabel);
-        const priorList = bucket?.priorData?.students || (MultiState?.activeGrade === gLabel ? AppState?.priorData?.students : null) || [];
-        if (Array.isArray(bucket?.students)) {
-          bucket.students.forEach(st => addOrMergeStudent(st, gLabel, priorList));
+        const surveyList = getLatestGradeStudents(gLabel);
+        const priorList = getLatestGradePriorStudents(gLabel);
+        if (Array.isArray(surveyList)) {
+          surveyList.forEach(st => addOrMergeStudent(st, gLabel, priorList));
         }
         if (Array.isArray(priorList)) {
           priorList.forEach(st => addOrMergeStudent(st, gLabel, priorList));
@@ -31856,53 +31908,106 @@ function createSangjiCourseSelectionForm() {
         `;
       }).join('');
 
-      // 3) 선택된 학생 상세 정보 패널 (과목 목록 포함)
+      // 3) 선택된 학생 상세 정보 패널 (1-1 ~ 3-2 학기별 교과군 분류 표)
       const { st, bd } = cache[activeIdx];
-      const catsHtml = bd.catSummaries.length === 0
+      const cfg = getTransferAuditConfig();
+      const cats = (cfg.categories || []).filter(c => !isCombinedKorEngMathExactName(c.name));
+      const semKeys = ['1-1', '1-2', '2-1', '2-2', '3-1', '3-2'];
+      const allSubjects = Array.isArray(bd.subjList) ? bd.subjList : (Array.isArray(st.subjects) ? st.subjects : []);
+
+      // 교과군별 이수 현황 요약 뱃지
+      const catSummaryStripHtml = bd.catSummaries.length === 0
         ? '<span class="text-slate-400 text-xs">교과군이 설정되지 않았습니다.</span>'
-        : `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+        : `<div class="flex flex-wrap gap-1.5 mb-3">
             ${bd.catSummaries.map(cs => {
               const col = STEP3_COLOR_SCHEMES[cs.category.color] || STEP3_COLOR_SCHEMES.blue;
-              const subjText = cs.subjects.length > 0
-                ? cs.subjects.map(s => s.isFutureDesignated
-                  ? `<span class="inline-block px-1.5 py-0.2 bg-sky-50 border border-sky-300 rounded text-[10px] font-bold text-sky-900" title="향후 이수 예정 학교지정 과목 (${escapeHtml(s.sem)})">${escapeHtml(s.subject)}(${s.credit}·예정)</span>`
-                  : `<span class="inline-block px-1.5 py-0.2 bg-white border border-slate-200 rounded text-[10px] font-semibold text-slate-700">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')
-                : '<span class="text-[10px] text-slate-400 italic">수강 과목 없음</span>';
-
-              const reqText = cs.requiredCredits > 0 ? ` / ${cs.requiredCredits}학점` : '';
-              const statusBadge = cs.requiredCredits > 0
-                ? (cs.isMet
-                  ? '<span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded">충족</span>'
-                  : (cs.isMaxRule
-                    ? `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">+${cs.excess} 초과</span>`
-                    : `<span class="text-[10px] font-black text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded">-${cs.deficit} 부족</span>`))
+              const reqCr = cs.requiredCredits > 0 ? `/${cs.requiredCredits}` : '';
+              const diffTxt = cs.requiredCredits > 0
+                ? (cs.isMet ? ' ✓' : (cs.isMaxRule ? ` (+${cs.excess})` : ` (-${cs.deficit})`))
                 : '';
-
-              return `
-                <div class="p-2.5 rounded-xl border ${cs.isMet ? 'border-slate-200 bg-white' : 'border-rose-300 bg-rose-50/40'} space-y-1.5 shadow-2xs">
-                  <div class="flex items-center justify-between gap-1">
-                    <span class="text-[10px] font-black px-1.5 py-0.2 rounded border ${col.badge}">${escapeHtml(cs.category.name)}</span>
-                    <div class="flex items-center gap-1">
-                      <span class="text-[11px] font-black text-slate-800">${cs.totalCredits}학점${reqText}</span>
-                      ${statusBadge}
-                    </div>
-                  </div>
-                  <div class="flex flex-wrap gap-1">${subjText}</div>
-                </div>
-              `;
+              return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-bold ${col.badge} ${!cs.isMet ? 'ring-1 ring-rose-400' : ''}">${escapeHtml(cs.category.name)} ${cs.totalCredits}${reqCr}학점${diffTxt}</span>`;
             }).join('')}
           </div>`;
 
-      const unmappedHtml = bd.unmapped.subjects.length > 0
-        ? `<div class="mt-3 p-3 rounded-xl bg-white border border-slate-200 space-y-1.5">
-             <div class="text-[11px] font-black text-slate-700">미지정 과목 (총 ${bd.unmapped.totalCredits}학점 / ${bd.unmapped.subjects.length}과목)</div>
-             <div class="flex flex-wrap gap-1">
-               ${bd.unmapped.subjects.map(s => s.isFutureDesignated
-                 ? `<span class="inline-block px-1.5 py-0.2 bg-sky-50 border border-sky-300 rounded text-[10px] font-bold text-sky-900" title="향후 이수 예정 학교지정 과목 (${escapeHtml(s.sem)})">${escapeHtml(s.subject)}(${s.credit}·예정)</span>`
-                 : `<span class="inline-block px-1.5 py-0.2 bg-slate-100 border border-slate-200 rounded text-[10px] text-slate-600">${escapeHtml(s.subject)}(${s.credit})</span>`).join(' ')}
-             </div>
-           </div>`
-        : '';
+      // 학기별(1-1 ~ 3-2) 교과군 분류 포맷팅 (이수학점 검증 '전체 선택 과목' 표 방식)
+      const formatSemGroupedCoursesHtml = (semItems) => {
+        if (!Array.isArray(semItems) || semItems.length === 0) {
+          return '<span class="text-slate-400 text-[11px]">내역 없음</span>';
+        }
+        const buckets = new Map();
+        semItems.forEach(item => {
+          const cId = getTransferSubjectCategory(item.subject);
+          const cat = cId ? cats.find(c => c.id === cId) : null;
+          const key = cat ? cat.id : '__unassigned__';
+          if (!buckets.has(key)) {
+            buckets.set(key, {
+              name: cat ? cat.name : '미지정',
+              color: cat ? (cat.color || 'slate') : 'slate',
+              items: []
+            });
+          }
+          buckets.get(key).items.push(item);
+        });
+
+        const orderedKeys = [
+          ...cats.map(c => c.id).filter(id => buckets.has(id)),
+          ...(buckets.has('__unassigned__') ? ['__unassigned__'] : [])
+        ];
+
+        return orderedKeys.map(k => {
+          const b = buckets.get(k);
+          const col = STEP3_COLOR_SCHEMES[b.color] || STEP3_COLOR_SCHEMES.slate;
+          const subjListHtml = b.items.map(it => {
+            const cr = Number(it.credit || 0);
+            if (it.isFutureDesignated || it.sourceType === 'futureDesignated') {
+              return `<span class="text-sky-800 font-bold" title="향후 이수 예정 학교지정 과목">${escapeHtml(it.subject)}(${cr}·예정)</span>`;
+            }
+            if (it.sourceType === 'survey') {
+              return `<span class="text-indigo-700 font-bold" title="수강신청 선택 과목">${escapeHtml(it.subject)}(${cr}·신청)</span>`;
+            }
+            return `<span class="text-slate-800 font-medium">${escapeHtml(it.subject)}(${cr})</span>`;
+          }).join(', ');
+          return `<span class="inline-flex flex-wrap items-center gap-1 mr-2 mb-1"><span class="px-1.5 py-0.2 rounded border text-[10px] font-black ${col.badge}">[${escapeHtml(b.name)}]</span><span class="text-xs leading-relaxed">${subjListHtml}</span></span>`;
+        }).join('<span class="text-slate-300 mr-2">/</span>');
+      };
+
+      let grandTotalCredits = 0;
+      const semTableRowsHtml = semKeys.map(semKey => {
+        const semItems = allSubjects.filter(it => String(it.sem || '') === semKey);
+        const semCredits = semItems.reduce((acc, it) => acc + Number(it.credit || 0), 0);
+        grandTotalCredits += semCredits;
+
+        const hasPrior = semItems.some(it => !it.isFutureDesignated && it.sourceType !== 'survey');
+        const hasSurvey = semItems.some(it => it.sourceType === 'survey');
+        const hasFuture = semItems.some(it => it.isFutureDesignated || it.sourceType === 'futureDesignated');
+
+        const sourceBadges = [];
+        if (hasPrior) sourceBadges.push('<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">기이수</span>');
+        if (hasSurvey) sourceBadges.push('<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">수강신청</span>');
+        if (hasFuture) sourceBadges.push('<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">지정·예정</span>');
+
+        const [gNum, sNum] = semKey.split('-');
+        const semLabel = `${gNum}학년 ${sNum}학기 (${semKey})`;
+
+        return `
+          <tr class="border-b border-slate-200 last:border-b-0 hover:bg-slate-50/80 transition-colors">
+            <td class="p-2.5 text-center font-black text-slate-800 border-r border-slate-200 whitespace-nowrap align-top text-xs bg-slate-50/60">
+              ${semLabel}
+            </td>
+            <td class="p-2.5 text-center border-r border-slate-200 whitespace-nowrap align-top">
+              <div class="flex flex-wrap justify-center gap-1">
+                ${sourceBadges.length > 0 ? sourceBadges.join(' ') : '<span class="text-[11px] text-slate-400">-</span>'}
+              </div>
+            </td>
+            <td class="p-2.5 text-center font-black border-r border-slate-200 whitespace-nowrap align-top text-xs ${semCredits > 0 ? 'text-indigo-700' : 'text-slate-400'}">
+              ${semCredits > 0 ? `${semCredits}학점` : '-'}
+            </td>
+            <td class="p-2.5 text-left align-top">
+              <div class="flex flex-wrap items-center">${formatSemGroupedCoursesHtml(semItems)}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
 
       panelEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
@@ -31910,6 +32015,7 @@ function createSangjiCourseSelectionForm() {
             <span class="px-2 py-0.5 rounded-lg text-xs font-black ${st.grade === '2학년' ? 'bg-sky-100 text-sky-800 border border-sky-300' : 'bg-purple-100 text-purple-800 border border-purple-300'}">${escapeHtml(st.grade || '전입생')}</span>
             <span class="text-sm font-black text-slate-900">${escapeHtml(st.name)}</span>
             ${st.studentIdStr ? `<span class="text-xs font-bold text-slate-500">(${escapeHtml(st.studentIdStr)})</span>` : ''}
+            <span class="px-2 py-0.5 rounded-lg text-[11px] font-black bg-indigo-50 text-indigo-800 border border-indigo-200">누적 ${grandTotalCredits}학점</span>
           </div>
           <div>
             ${bd.failedCats.length === 0
@@ -31917,8 +32023,22 @@ function createSangjiCourseSelectionForm() {
               : `<span class="px-2.5 py-1 rounded-full text-xs font-black bg-rose-100 text-rose-800 border border-rose-200">🚨 ${bd.failedCats.length}개 교과군 미달</span>`}
           </div>
         </div>
-        ${catsHtml}
-        ${unmappedHtml}
+        ${catSummaryStripHtml}
+        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 font-black border-b border-slate-200">
+                <th class="p-2.5 text-center border-r border-slate-200 w-28">학년·학기</th>
+                <th class="p-2.5 text-center border-r border-slate-200 w-28">구분</th>
+                <th class="p-2.5 text-center border-r border-slate-200 w-20">학점</th>
+                <th class="p-2.5 text-left">교과군별 이수·수강 과목 목록</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${semTableRowsHtml}
+            </tbody>
+          </table>
+        </div>
       `;
     }
     window.renderTransferDetailStudentSection = renderTransferDetailStudentSection;
