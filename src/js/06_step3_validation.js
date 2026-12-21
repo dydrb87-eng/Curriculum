@@ -4844,8 +4844,12 @@
             <td class="py-3 px-2 text-center whitespace-nowrap shrink-0 w-24">
               ${statusBadgeHtml}
             </td>
-            <td class="py-3 px-3 align-top min-w-[280px] max-w-[340px]">${issueDetailsHtml}</td>
-            <td class="py-3 px-3 align-top min-w-[260px] max-w-[340px]">${chosenInCatHtml}</td>
+            <td class="py-3 px-3 align-top min-w-[360px] max-w-[520px]">
+              <div class="space-y-2">
+                ${issueDetailsHtml}
+                ${(!isPass && chosenInCatHtml && chosenInCatHtml !== '-') ? `<div class="pt-1.5 border-t border-slate-200/80">${chosenInCatHtml}</div>` : ''}
+              </div>
+            </td>
             <td class="py-3 px-3 align-top min-w-[380px]">
               ${allCoursesMatrixHtml}
             </td>
@@ -6656,7 +6660,7 @@
       function buildStructuredValidationSheet(studentList, sheetGradeTitle, subNote = '') {
         const rows = [];
         const merges = [];
-        const LAST_COL = 6; // 7개 항목 (0 ~ 6)
+        const LAST_COL = 5; // 6개 항목 (0 ~ 5)
 
         // Title row: exact required format 'nnnn학년도 n학년 1,2학기 학생별 교육과정 점검 결과'
         const mainTitle = `[상지대관령고등학교] ${acadYear} ${sheetGradeTitle} 1,2학기 학생별 교육과정 점검 결과`;
@@ -6688,7 +6692,6 @@
           '반/번호',
           '학생명',
           '검증 상태',
-          '점검 필요 내역 (위반·중복)',
           '해당 교과군 선택 과목',
           '전체 선택 과목 (1학기 / 2학기)'
         ]);
@@ -6770,13 +6773,16 @@
           const sem2Str = formatGroupedCoursesForExcel(st.sem2);
           const allCoursesText = `1학기: ${sem1Str}\n2학기: ${sem2Str}`;
 
+          const combinedCatText = (chosenInCatText && chosenInCatText !== '-')
+            ? `${issueText}\n\n${chosenInCatText}`
+            : issueText;
+
           rows.push([
             st.grade,
             `${st.classNum}반 ${st.studentNum}번`,
             st.name,
             statusText,
-            issueText,
-            chosenInCatText,
+            combinedCatText,
             allCoursesText
           ]);
         });
@@ -6788,7 +6794,6 @@
           `총 ${totalCnt}명`,
           `정상 ${passCnt}명 / 점검 ${needCnt}명`,
           `위반 ${violCnt}명, 중복 ${dupCnt}명`,
-          '',
           ''
         ]);
         const sumRowIdx = rows.length - 1;
@@ -6797,15 +6802,14 @@
         const ws = XLSX.utils.aoa_to_sheet(rows);
         ws['!merges'] = merges;
 
-        // Column widths (7개 항목 최적화)
+        // Column widths (6개 항목 최적화)
         const colWidths = [
           { wch: 9 },  // 0: 학년
           { wch: 12 }, // 1: 반/번호
           { wch: 12 }, // 2: 학생명
           { wch: 13 }, // 3: 검증 상태
-          { wch: 44 }, // 4: 점검 필요 내역 (위반·중복)
-          { wch: 38 }, // 5: 해당 교과군 선택 과목 (구체적 과목명)
-          { wch: 54 }  // 6: 전체 선택 과목 (1학기 / 2학기)
+          { wch: 58 }, // 4: 해당 교과군 선택 과목 (점검 필요 내역 + 구체적 과목명)
+          { wch: 54 }  // 5: 전체 선택 과목 (1학기 / 2학기)
         ];
         ws['!cols'] = colWidths;
 
@@ -6820,10 +6824,9 @@
         for (let i = 0; i < studentList.length; i++) {
           const dataRow = rows[5 + i] || [];
           const linesStatus = calcWrappedLineCount(dataRow[3], colWidths[3].wch);
-          const linesIssue  = calcWrappedLineCount(dataRow[4], colWidths[4].wch);
-          const linesChosen = calcWrappedLineCount(dataRow[5], colWidths[5].wch);
-          const linesAll    = calcWrappedLineCount(dataRow[6], colWidths[6].wch);
-          const maxLines = Math.max(1, linesStatus, linesIssue, linesChosen, linesAll);
+          const linesChosen = calcWrappedLineCount(dataRow[4], colWidths[4].wch);
+          const linesAll    = calcWrappedLineCount(dataRow[5], colWidths[5].wch);
+          const maxLines = Math.max(1, linesStatus, linesChosen, linesAll);
           const dynamicHpt = Math.max(28, maxLines * 16 + 12);
           rowHeights.push({ hpt: dynamicHpt });
         }
@@ -6954,11 +6957,9 @@
             } else if (c === 3) { // 검증 상태
               cellFont = { name: fontKo, sz: 9.5, bold: true, color: { rgb: statusColor } };
               cellBg = statusBg;
-            } else if (c === 4 && !st.isPass) { // 점검 필요 내역 (위반·중복)
+            } else if (c === 4 && !st.isPass) { // 해당 교과군 선택 과목 (점검 필요 내역 + 구체적 과목명)
               const issueColor = st.hasViol ? '9F1239' : 'B45309';
               cellFont = { name: fontKo, sz: 9, bold: true, color: { rgb: issueColor } };
-            } else if (c === 5 && st.hasViol) { // 해당 교과군 선택 과목
-              cellFont = { name: fontKo, sz: 9, color: { rgb: '1E293B' } };
             }
 
             ws[ref].s = {
