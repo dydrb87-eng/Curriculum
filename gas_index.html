@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_11:36)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_11:50)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_11:36)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_11:50)</span></p>
         </div>
       </div>
 
@@ -2047,8 +2047,7 @@
                     <th class="py-3 px-2 w-14 text-center shrink-0">학년</th>
                     <th class="py-3 px-2 w-20 text-center shrink-0">반/번호</th>
                     <th class="py-3 px-3 w-24 text-center shrink-0">학생명</th>
-                    <th class="py-3 px-3 min-w-[440px]">해당 교과군 선택 과목</th>
-                    <th class="py-3 px-3 min-w-[380px]">전체 선택 과목 (1학기 / 2학기)</th>
+                    <th class="py-3 px-3 min-w-[680px]">해당 교과군 선택 과목 (전체 학기)</th>
                     <th class="py-3 px-2 w-24 text-center shrink-0">기이수 관리</th>
                   </tr>
                 </thead>
@@ -26928,55 +26927,132 @@ function createSangjiCourseSelectionForm() {
           desc = String(desc || '').replace(/\[2·3학년\s*전체\s*연간\]/g, '연간').replace(/\[2·3학년\s*전체\s*/g, '[');
           return desc.trim();
         };
-        const buildEvalTableHtml = (evalList) => {
-          const rowsHtml = evalList.map((v, rIdx) => {
+        const buildIntegratedEvalTableHtml = () => {
+          const normFn = (s) => (typeof normalizeSubject === 'function') ? normalizeSubject(s) : String(s || '').replace(/\s+/g, '');
+          const s21Norms = new Set((item.priorSem1 || []).map(normFn));
+          const s22Norms = new Set((item.priorSem2 || []).map(normFn));
+          const s31Norms = new Set((item.sem1 || []).map(normFn));
+          const s32Norms = new Set((item.sem2 || []).map(normFn));
+
+          // 해당 교과군 선택 과목(evaluations) 기준: 위반 항목 또는 인정/제외 과목이 있는 항목
+          const targetEvals = (item.evaluations || []).filter(e =>
+            e.isViolated ||
+            (Array.isArray(e.allSubjects) && e.allSubjects.length > 0) ||
+            (Array.isArray(e.excludedSubjects) && e.excludedSubjects.length > 0)
+          );
+
+          const coveredNorms = new Set();
+          const evalRows = targetEvals.map((v, rIdx) => {
             const cat = v.category;
             const cColor = cat ? (STEP3_COLOR_SCHEMES[cat.color] || STEP3_COLOR_SCHEMES.blue) : STEP3_COLOR_SCHEMES.blue;
             const totalInCat = Array.isArray(v.allSubjects) ? v.allSubjects.length : (v.count || 0);
             const catLabel = formatCompactCatName(cat);
             const ruleShort = formatCompactRuleText(cat, v.ruleDesc);
-            const rowBgCls = rIdx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
+            const rowBgCls = v.isViolated ? 'bg-rose-50/40' : (rIdx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white');
 
-            let pillsHtml = '';
-            if (totalInCat === 0 && !(v.excludedSubjects && v.excludedSubjects.length > 0)) {
-              pillsHtml = '<span class="italic text-slate-400">인정 과목 없음</span>';
-            } else {
-              const chosenPills = (v.subjects || []).map(s =>
-                `<span class="text-[10px] font-extrabold px-1.5 py-0.2 rounded ${cColor.badge} border shadow-2xs" title="3학년 수강신청 선택과목">${s}</span>`
-              ).join('');
-              const priorPills = (v.priorSubjects || []).map(s => {
-                const isSem2 = (item.priorDetails || []).some(cd => (cd.subject === s || cd.normSubject === s) && (cd.source === '학생편성현황' || Number(cd.uploadSem) === 2 || String(cd.source).includes('학생편성현황') || Number(cd.semester) === 2));
-                const badgeStyle = isSem2 ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-sky-50 text-sky-800 border-sky-300';
-                const label = isSem2 ? '[2-2편성(선택)]' : '[2-1이수(선택)]';
-                return `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded border shadow-2xs ${badgeStyle}" title="1단계 사전데이터 인정 과목">${label} ${s}</span>`;
-              }).join('');
-              const excludedPills = (v.excludedSubjects || []).map(s =>
-                `<span class="text-[10px] font-bold line-through text-slate-400 bg-slate-100 border border-slate-300 px-1.5 py-0.2 rounded shadow-3xs" title="예외처리되어 카운트 제외됨">${s} (제외)</span>`
-              ).join(' ');
-              pillsHtml = `<div class="flex flex-wrap items-center gap-1">${chosenPills}${priorPills}${excludedPills}</div>`;
-            }
+            const cols = { s21: [], s22: [], s31: [], s32: [] };
+            const pushToSemCols = (subjName, isExcludedTag) => {
+              const n = normFn(subjName);
+              coveredNorms.add(n);
+              let placed = false;
+              if (s21Norms.has(n)) { cols.s21.push({ name: subjName, isExcluded: isExcludedTag, sem: '2-1' }); placed = true; }
+              if (s22Norms.has(n)) { cols.s22.push({ name: subjName, isExcluded: isExcludedTag, sem: '2-2' }); placed = true; }
+              if (s31Norms.has(n)) { cols.s31.push({ name: subjName, isExcluded: isExcludedTag, sem: '3-1' }); placed = true; }
+              if (s32Norms.has(n)) { cols.s32.push({ name: subjName, isExcluded: isExcludedTag, sem: '3-2' }); placed = true; }
+              if (!placed) {
+                const isPrior = (v.priorSubjects || []).some(ps => normFn(ps) === n);
+                if (isPrior) cols.s21.push({ name: subjName, isExcluded: isExcludedTag, sem: '2-1' });
+                else cols.s31.push({ name: subjName, isExcluded: isExcludedTag, sem: '3-1' });
+              }
+            };
+
+            (v.allSubjects || []).forEach(s => pushToSemCols(s, false));
+            (v.excludedSubjects || []).forEach(s => pushToSemCols(s, true));
+
+            const renderSemCell = (arr, optClass) => {
+              if (!arr || arr.length === 0) {
+                return '<td class="border border-slate-200 px-2 py-1 text-left text-slate-300 text-[10px]">-</td>';
+              }
+              const tags = arr.map(entry => {
+                if (entry.isExcluded) {
+                  return `<span class="text-[10px] font-bold line-through text-slate-400 bg-slate-100 border border-slate-300 px-1.5 py-0.2 rounded shadow-3xs" title="예외처리되어 카운트 제외됨">${entry.name} (제외)</span>`;
+                }
+                const cls = optClass || `${cColor.badge} border`;
+                return `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded ${cls}">${entry.name}</span>`;
+              }).join(' ');
+              return `<td class="border border-slate-200 px-2 py-1 align-middle text-left"><div class="flex flex-wrap gap-1 justify-start">${tags}</div></td>`;
+            };
 
             return `
               <tr class="${rowBgCls}">
-                <td class="border border-slate-200 px-2 py-1 font-black text-slate-700 whitespace-nowrap align-middle w-[108px]">[${catLabel}]</td>
-                <td class="border border-slate-200 px-2 py-1 font-bold text-slate-600 whitespace-nowrap align-middle w-[100px]">${ruleShort}</td>
-                <td class="border border-slate-200 px-2 py-1 font-black text-slate-800 whitespace-nowrap align-middle w-[96px]">${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목)</td>
-                <td class="border border-slate-200 px-2 py-1 align-middle">${pillsHtml}</td>
+                <td class="border border-slate-200 px-2 py-1 font-black text-slate-700 whitespace-nowrap align-middle text-left">
+                  <span class="inline-block text-[9.5px] font-black px-1.5 py-0.5 rounded ${cColor.badge} border">${catLabel}</span>
+                </td>
+                <td class="border border-slate-200 px-2 py-1 font-bold text-slate-600 whitespace-nowrap align-middle text-left">${ruleShort}</td>
+                <td class="border border-slate-200 px-2 py-1 font-black ${v.isViolated ? 'text-rose-700' : 'text-slate-800'} whitespace-nowrap align-middle text-left">${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목)</td>
+                ${renderSemCell(cols.s21, 'bg-sky-50 text-sky-800 border border-sky-300')}
+                ${renderSemCell(cols.s22, 'bg-emerald-50 text-emerald-800 border border-emerald-300')}
+                ${renderSemCell(cols.s31, '')}
+                ${renderSemCell(cols.s32, '')}
               </tr>
             `;
-          }).join('');
-          return `<table class="w-full border-collapse text-[10px] rounded-lg overflow-hidden border border-slate-200 bg-white shadow-2xs"><tbody>${rowsHtml}</tbody></table>`;
+          });
+
+          // 교과군 미지정 또는 평가 목록 외 선택 과목 보완 행
+          const extraCols = {
+            s21: (item.priorSem1 || []).filter(s => !coveredNorms.has(normFn(s))),
+            s22: (item.priorSem2 || []).filter(s => !coveredNorms.has(normFn(s))),
+            s31: (item.sem1 || []).filter(s => !coveredNorms.has(normFn(s))),
+            s32: (item.sem2 || []).filter(s => !coveredNorms.has(normFn(s)))
+          };
+          const extraAll = [...extraCols.s21, ...extraCols.s22, ...extraCols.s31, ...extraCols.s32];
+          if (extraAll.length > 0) {
+            const extraCredits = extraAll.reduce((sum, s) => sum + ((typeof getStep3SubjectCredit === 'function') ? getStep3SubjectCredit(s, item.grade) : 4), 0);
+            const renderExtraCell = (arr, cls) => {
+              if (!arr || arr.length === 0) return '<td class="border border-slate-200 px-2 py-1 text-left text-slate-300 text-[10px]">-</td>';
+              const tags = arr.map(s => `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded ${cls}">${s}</span>`).join(' ');
+              return `<td class="border border-slate-200 px-2 py-1 align-middle text-left"><div class="flex flex-wrap gap-1 justify-start">${tags}</div></td>`;
+            };
+            evalRows.push(`
+              <tr class="bg-slate-50/50">
+                <td class="border border-slate-200 px-2 py-1 font-black text-slate-500 whitespace-nowrap align-middle text-left">
+                  <span class="inline-block text-[9.5px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">미지정</span>
+                </td>
+                <td class="border border-slate-200 px-2 py-1 font-bold text-slate-400 whitespace-nowrap align-middle text-left">조건 없음</td>
+                <td class="border border-slate-200 px-2 py-1 font-black text-slate-600 whitespace-nowrap align-middle text-left">${extraCredits}학점 (${extraAll.length}과목)</td>
+                ${renderExtraCell(extraCols.s21, 'bg-sky-50 text-sky-800 border border-sky-300')}
+                ${renderExtraCell(extraCols.s22, 'bg-emerald-50 text-emerald-800 border border-emerald-300')}
+                ${renderExtraCell(extraCols.s31, 'bg-slate-100 text-slate-700 border border-slate-200')}
+                ${renderExtraCell(extraCols.s32, 'bg-slate-100 text-slate-700 border border-slate-200')}
+              </tr>
+            `);
+          }
+
+          if (evalRows.length === 0) {
+            return '<div class="text-[10px] text-slate-400 py-2 text-left px-2 bg-slate-50 rounded-lg border border-slate-200">선택/이수 과목 없음</div>';
+          }
+
+          return `
+            <table class="w-full border-collapse text-[10px] rounded-lg overflow-hidden border border-slate-200 bg-white shadow-2xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 font-black">
+                  <th class="border border-slate-200 px-2 py-1 text-center whitespace-nowrap">교과군</th>
+                  <th class="border border-slate-200 px-2 py-1 text-center whitespace-nowrap">조건</th>
+                  <th class="border border-slate-200 px-2 py-1 text-center whitespace-nowrap">학점(과목수)</th>
+                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-sky-50/70 text-sky-900">2-1</th>
+                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-emerald-50/70 text-emerald-900">2-2</th>
+                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-blue-50/70 text-blue-900">3-1</th>
+                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-indigo-50/70 text-indigo-900">3-2</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${evalRows.join('')}
+              </tbody>
+            </table>
+          `;
         };
 
-        let chosenInCatHtml = '';
-        if (!hasViol) {
-          const satisfiedCats = (item.evaluations || []).filter(e => !e.isViolated && e.allSubjects && e.allSubjects.length > 0);
-          chosenInCatHtml = satisfiedCats.length === 0
-            ? '<span class="text-emerald-700 text-xs font-bold">✅ 전원 충족</span>'
-            : buildEvalTableHtml(satisfiedCats);
-        } else {
-          chosenInCatHtml = buildEvalTableHtml(item.violations || []);
-        }
+        const chosenInCatHtml = buildIntegratedEvalTableHtml();
 
         const renderSubjTag = (subj, optClass = '') => {
           const cId = getSubjectCategory(subj, item.grade);
@@ -27142,14 +27218,11 @@ function createSangjiCourseSelectionForm() {
                 ${item.student && item.student.isNewlyAdded ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-black bg-indigo-100 text-indigo-700 border border-indigo-200" title="2단계에서 추가된 학생">추가</span>' : ''}
               </div>
             </td>
-            <td class="py-3 px-3 align-top min-w-[440px]">
+            <td class="py-3 px-3 align-top min-w-[680px]">
               <div class="space-y-2">
                 ${issueDetailsHtml}
                 ${(chosenInCatHtml && chosenInCatHtml !== '-') ? `<div class="pt-1.5 border-t border-slate-200/80">${chosenInCatHtml}</div>` : ''}
               </div>
-            </td>
-            <td class="py-3 px-3 align-top min-w-[380px]">
-              ${allCoursesMatrixHtml}
             </td>
             <td class="py-3 px-2 text-center whitespace-nowrap shrink-0 w-24 align-top">
               <button type="button"
