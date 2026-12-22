@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_14:55)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_15:04)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_14:55)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_15:04)</span></p>
         </div>
       </div>
 
@@ -9756,7 +9756,10 @@
       if (!container) return;
 
       const missingList = getMissingStudentsForCurrentGrade();
-      const hasPrior = !!(AppState.priorData && AppState.priorData.students && AppState.priorData.students.length > 0);
+      const excludedList = (AppState.priorData && Array.isArray(AppState.priorData.excludedStudents))
+        ? AppState.priorData.excludedStudents
+        : [];
+      const hasPrior = !!(AppState.priorData && ((AppState.priorData.students && AppState.priorData.students.length > 0) || excludedList.length > 0));
 
       if (badge) {
         badge.textContent = hasPrior ? `${missingList.length}명` : '사전명부 미등록';
@@ -9775,38 +9778,63 @@
         return;
       }
 
-      if (missingList.length === 0) {
-        container.innerHTML = `
+      const missingHtml = missingList.length === 0
+        ? `
           <div class="p-3 text-center text-xs font-bold text-emerald-700 bg-emerald-50/80 rounded-xl border border-emerald-200">
             ✅ 사전 명부의 모든 학생이 이미 추가되었거나 수강신청을 완료했습니다! (미수행자 0명)<br/>
             <span class="font-normal text-[11px] text-slate-500">명부에 없는 전입생 등도 아래 입력란에서 임의로 추가할 수 있습니다.</span>
           </div>
+        `
+        : `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            ${missingList.map(st => {
+              const key = `${st.classNum}_${st.studentNum}_${st.name}`;
+              const isSelected = (_addStudentModalState.selectedMissingKey === key);
+              const safeName = String(st.name || '').replace(/'/g, "\\'");
+              return `
+                <div onclick="window.selectMissingStudentForAdd('${st.classNum}', '${st.studentNum}', '${safeName}')"
+                     class="p-2 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 select-none ${isSelected ? 'bg-indigo-50 border-indigo-500 ring-2 ring-indigo-300 shadow-xs' : 'bg-white hover:bg-rose-100/50 border-rose-200'}">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-black text-[10px] shrink-0">${st.classNum}반 ${st.studentNum}번</span>
+                    <span class="text-xs font-black text-slate-900 truncate">${st.name}</span>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    ${isSelected ? '<span class="text-[10px] font-black text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded">선택됨 ✓</span>' : '<span class="text-[10px] text-slate-400 font-semibold">클릭 선택</span>'}
+                    <button type="button" onclick="event.stopPropagation(); window.excludeTransferredMissingStudent('${st.classNum}', '${st.studentNum}', '${safeName}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-rose-600 text-slate-600 hover:text-white border border-slate-300 hover:border-rose-600 text-[10px] font-bold transition cursor-pointer" title="전출 등으로 인해 이 학생을 명단에서 완전히 제외합니다">제외 처리(전출)</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
         `;
-        return;
-      }
 
-      container.innerHTML = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-          ${missingList.map(st => {
-            const key = `${st.classNum}_${st.studentNum}_${st.name}`;
-            const isSelected = (_addStudentModalState.selectedMissingKey === key);
-            const safeName = String(st.name || '').replace(/'/g, "\\'");
-            return `
-              <div onclick="window.selectMissingStudentForAdd('${st.classNum}', '${st.studentNum}', '${safeName}')"
-                   class="p-2 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 select-none ${isSelected ? 'bg-indigo-50 border-indigo-500 ring-2 ring-indigo-300 shadow-xs' : 'bg-white hover:bg-rose-100/50 border-rose-200'}">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-black text-[10px] shrink-0">${st.classNum}반 ${st.studentNum}번</span>
-                  <span class="text-xs font-black text-slate-900 truncate">${st.name}</span>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  ${isSelected ? '<span class="text-[10px] font-black text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded">선택됨 ✓</span>' : '<span class="text-[10px] text-slate-400 font-semibold">클릭 선택</span>'}
-                  <button type="button" onclick="event.stopPropagation(); window.excludeTransferredMissingStudent('${st.classNum}', '${st.studentNum}', '${safeName}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-rose-600 text-slate-600 hover:text-white border border-slate-300 hover:border-rose-600 text-[10px] font-bold transition cursor-pointer" title="전출 등으로 인해 이 학생을 명단에서 완전히 제외합니다">제외 처리(전출)</button>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
+      const excludedHtml = excludedList.length > 0
+        ? `
+          <div class="mt-2.5 pt-2.5 border-t border-rose-200/80 space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-black text-slate-700">🚫 제외 처리된 학생 내역 (전출 등)</span>
+              <span class="px-1.5 py-0.2 bg-slate-200 text-slate-700 text-[10px] rounded-full font-black">${excludedList.length}명</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              ${excludedList.map(st => {
+                const safeName = String(st.name || '').replace(/'/g, "\\'");
+                return `
+                  <div class="p-2 rounded-xl border border-slate-200 bg-slate-100/80 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-black text-[10px] shrink-0">${st.classNum}반 ${st.studentNum}번</span>
+                      <span class="text-xs font-bold text-slate-500 line-through truncate">${st.name}</span>
+                      <span class="px-1.5 py-0.2 rounded bg-slate-200/80 text-slate-600 text-[9.5px] font-bold shrink-0">제외됨</span>
+                    </div>
+                    <button type="button" onclick="window.restoreExcludedMissingStudent('${st.classNum}', '${st.studentNum}', '${safeName}')" class="px-1.5 py-0.5 rounded bg-white hover:bg-indigo-600 text-slate-600 hover:text-white border border-slate-300 hover:border-indigo-600 text-[10px] font-bold transition cursor-pointer shrink-0" title="제외 처리를 취소하고 사전 명부에 복원합니다">복원</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `
+        : '';
+
+      container.innerHTML = missingHtml + excludedHtml;
     }
 
     window.selectMissingStudentForAdd = function(classNum, studentNum, name) {
@@ -9837,16 +9865,66 @@
       }
 
       if (AppState.priorData && Array.isArray(AppState.priorData.students)) {
-        AppState.priorData.students = AppState.priorData.students.filter(p => !(
+        if (!Array.isArray(AppState.priorData.excludedStudents)) {
+          AppState.priorData.excludedStudents = [];
+        }
+        const matchFn = (p) => (
           String(p.classNum || '').replace(/[^0-9]/g, '') === clsClean &&
           String(p.studentNum || '').replace(/[^0-9]/g, '') === numClean &&
           String(p.name || '').trim() === nameClean
-        ));
+        );
+        const removed = AppState.priorData.students.filter(matchFn);
+        if (removed.length > 0) {
+          removed.forEach(r => {
+            if (!AppState.priorData.excludedStudents.some(matchFn)) {
+              AppState.priorData.excludedStudents.push({ ...r, excludedAt: new Date().toISOString() });
+            }
+          });
+        } else if (!AppState.priorData.excludedStudents.some(matchFn)) {
+          AppState.priorData.excludedStudents.push({ classNum: clsClean, studentNum: numClean, name: nameClean, excludedAt: new Date().toISOString() });
+        }
+        AppState.priorData.students = AppState.priorData.students.filter(p => !matchFn(p));
       }
 
       const key = `${classNum}_${studentNum}_${name}`;
       if (_addStudentModalState.selectedMissingKey === key) {
         window.resetAddStudentForm();
+      }
+
+      if (typeof runCrossCheckAnalysis === 'function') runCrossCheckAnalysis();
+      renderStep1();
+      if (AppState.currentPlan && typeof renderStep2Results === 'function') {
+        renderStep2Results();
+      }
+      saveAllState();
+
+      window._step3LastValidationResult = null;
+      if (typeof runStep3Validation === 'function') {
+        runStep3Validation(false);
+      }
+      if (typeof renderYearGradeNav === 'function') renderYearGradeNav();
+      renderAddStudentMissingList();
+    };
+
+    window.restoreExcludedMissingStudent = function(classNum, studentNum, name) {
+      const clsClean = String(classNum || '').replace(/[^0-9]/g, '');
+      const numClean = String(studentNum || '').replace(/[^0-9]/g, '');
+      const nameClean = String(name || '').trim();
+      if (!AppState.priorData || !Array.isArray(AppState.priorData.excludedStudents)) return;
+
+      const matchFn = (p) => (
+        String(p.classNum || '').replace(/[^0-9]/g, '') === clsClean &&
+        String(p.studentNum || '').replace(/[^0-9]/g, '') === numClean &&
+        String(p.name || '').trim() === nameClean
+      );
+      const target = AppState.priorData.excludedStudents.find(matchFn);
+      AppState.priorData.excludedStudents = AppState.priorData.excludedStudents.filter(p => !matchFn(p));
+
+      if (!Array.isArray(AppState.priorData.students)) AppState.priorData.students = [];
+      if (target && !AppState.priorData.students.some(matchFn)) {
+        const restored = { ...target };
+        delete restored.excludedAt;
+        AppState.priorData.students.push(restored);
       }
 
       if (typeof runCrossCheckAnalysis === 'function') runCrossCheckAnalysis();
