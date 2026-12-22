@@ -8686,6 +8686,17 @@
             });
           }
         });
+        const hasCombinedLife = syncedCats.some(c => isCombinedLifeLiberalExactName(c.name));
+        const hasLifeSub = syncedCats.some(c => isLifeLiberalSubCategoryName(c.name));
+        if (!hasCombinedLife && hasLifeSub) {
+          const lifeName = '생활·교양·기술·가정·정보·제2외국어';
+          syncedCats.push({
+            id: 'tcat_life_combined',
+            name: lifeName,
+            color: 'cyan',
+            requiredCredits: (existingReqMap[lifeName] !== undefined) ? existingReqMap[lifeName] : (defaultReqMap[lifeName] ?? 16)
+          });
+        }
         cfg.categories = syncedCats;
         cfg._initializedFromMain = true;
       } else if (cfg.categories.length === 0 && !cfg._initializedFromMain) {
@@ -9117,6 +9128,8 @@
 
       const combinedKemCat = cats.find(c => isCombinedKorEngMathExactName(c.name));
       const kemSubCatIds = new Set(cats.filter(c => isKorOrEngOrMathCategoryName(c.name)).map(c => c.id));
+      const combinedLifeCat = cats.find(c => isCombinedLifeLiberalExactName(c.name));
+      const lifeSubCatIds = new Set(cats.filter(c => isLifeLiberalSubCategoryName(c.name)).map(c => c.id));
 
       const rawList = Array.isArray(st.subjects) ? st.subjects : [];
       const seenSemSubj = new Set();
@@ -9158,6 +9171,10 @@
           if (combinedKemCat && byCat[combinedKemCat.id] && kemSubCatIds.has(catId)) {
             byCat[combinedKemCat.id].totalCredits += cr;
             byCat[combinedKemCat.id].subjects.push(entry);
+          }
+          if (combinedLifeCat && byCat[combinedLifeCat.id] && lifeSubCatIds.has(catId)) {
+            byCat[combinedLifeCat.id].totalCredits += cr;
+            byCat[combinedLifeCat.id].subjects.push(entry);
           }
         } else {
           unmapped.totalCredits += cr;
