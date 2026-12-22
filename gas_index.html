@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_16:04)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_16:05)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_16:04)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_16:05)</span></p>
         </div>
       </div>
 
@@ -19308,6 +19308,240 @@
       XLSX.utils.book_append_sheet(wb, ws, customSheetName.substring(0, 31));
     }
 
+    function buildDesignatedSubjectsSheet(wb, customSheetName = '지정과목') {
+      const acadYearStr = MultiState?.activeAcademicYear || '2027학년도';
+      const gradeStr = AppState.detectedGrade || MultiState?.activeGrade || '3학년';
+      const targetGradeNum = parseInt(String(gradeStr).replace(/[^0-9]/g, ''), 10) || 3;
+      const totalStudentsCount = (AppState.students && AppState.students.length) || 0;
+
+      const normSubj = (s) => (typeof normalizeSubject === 'function')
+        ? normalizeSubject(s)
+        : String(s || '').replace(/\s+/g, '').toLowerCase();
+
+      const seen = new Set();
+      const allDesignated = [];
+
+      const pushItem = (sem, category, subjectType, subject, hours) => {
+        const sNum = Number(sem);
+        if (sNum !== 1 && sNum !== 2) return;
+        const cleanSubj = String(subject || '').trim();
+        if (!cleanSubj) return;
+        const key = `${sNum}::${normSubj(cleanSubj)}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        allDesignated.push({
+          semester: sNum,
+          category: String(category || '').trim(),
+          subjectType: String(subjectType || '').trim(),
+          subject: cleanSubj,
+          hours: Number(hours) || 0
+        });
+      };
+
+      // 1. NEIS 입학생 교육과정 편성표에서 학교지정 과목 추출
+      const neisMap = MultiState?.neisCurriculumsByAcademicYear?.[acadYearStr] || {};
+      const neisData = AppState?.neisCurriculum || neisMap[gradeStr];
+      if (neisData && Array.isArray(neisData.subjects)) {
+        neisData.subjects.forEach(s => {
+          if (!s || s.type !== '학교지정') return;
+          const gNum = parseInt(String(s.grade || s.gradeStr || '').replace(/[^0-9]/g, ''), 10);
+          if (gNum && gNum !== targetGradeNum) return;
+          pushItem(s.semester, s.category || s.domain, s.subjectType, s.subject, s.hours);
+        });
+      }
+
+      // 2. 편제표(getAllGradesCurriculum)에서 지정 과목 보충
+      if (typeof getAllGradesCurriculum === 'function') {
+        (getAllGradesCurriculum() || []).forEach(c => {
+          if (!c || c.status === '폐강') return;
+          if (c.category !== '지정' && c.category !== '학교지정') return;
+          const gNum = parseInt(String(c.grade || '').replace(/[^0-9]/g, ''), 10);
+          if (gNum && gNum !== targetGradeNum) return;
+          pushItem(c.semester, c.group || c.domain || '', c.subjectType || '', c.subject, c.hours);
+        });
+      }
+
+      const sem1List = allDesignated.filter(x => x.semester === 1);
+      const sem2List = allDesignated.filter(x => x.semester === 2);
+      const sem1Hours = sem1List.reduce((acc, x) => acc + (Number(x.hours) || 0), 0);
+      const sem2Hours = sem2List.reduce((acc, x) => acc + (Number(x.hours) || 0), 0);
+
+      const totalCols = 9; // Col 0..3 (1학기) | Col 4 (여백) | Col 5..8 (2학기)
+      const rows = [];
+      const merges = [];
+      const rowHeights = [];
+
+      // Row 0: 타이틀
+      rows.push([`${acadYearStr} ${gradeStr} 학교지정 과목 및 수강 인원 안내`]);
+      merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } });
+      rowHeights.push({ hpt: 32 });
+
+      // Row 1: 서브 타이틀
+      rows.push([`대상: ${gradeStr} 전체 | 총 학생 수: ${totalStudentsCount}명 | 출력일시: ${new Date().toLocaleDateString('ko-KR')}`]);
+      merges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } });
+      rowHeights.push({ hpt: 20 });
+
+      // Row 2: 여백
+      rows.push([]);
+      rowHeights.push({ hpt: 10 });
+
+      // Row 3: 학기 배너
+      const bannerR = rows.length;
+      rows.push([
+        `■ 1학기 학교지정 과목 (${sem1List.length}과목 · 총 ${sem1Hours}학점)`, '', '', '',
+        '',
+        `■ 2학기 학교지정 과목 (${sem2List.length}과목 · 총 ${sem2Hours}학점)`, '', '', ''
+      ]);
+      merges.push({ s: { r: bannerR, c: 0 }, e: { r: bannerR, c: 3 } });
+      merges.push({ s: { r: bannerR, c: 5 }, e: { r: bannerR, c: 8 } });
+      rowHeights.push({ hpt: 24 });
+
+      // Row 4: 열 헤더
+      const headerR = rows.length;
+      rows.push([
+        '교과군', '지정 과목명', '학점(시수)', '수강 인원',
+        '',
+        '교과군', '지정 과목명', '학점(시수)', '수강 인원'
+      ]);
+      rowHeights.push({ hpt: 22 });
+
+      // Row 5+: 데이터 행
+      const maxRows = Math.max(sem1List.length, sem2List.length, 1);
+      const dataStartR = rows.length;
+      for (let i = 0; i < maxRows; i++) {
+        const it1 = sem1List[i];
+        const it2 = sem2List[i];
+        rows.push([
+          it1 ? (it1.category || '-') : (i === 0 && sem1List.length === 0 ? '-' : ''),
+          it1 ? it1.subject : (i === 0 && sem1List.length === 0 ? '등록된 지정과목 없음' : ''),
+          it1 ? (it1.hours || 0) : '',
+          it1 ? `${totalStudentsCount}명` : '',
+          '',
+          it2 ? (it2.category || '-') : (i === 0 && sem2List.length === 0 ? '-' : ''),
+          it2 ? it2.subject : (i === 0 && sem2List.length === 0 ? '등록된 지정과목 없음' : ''),
+          it2 ? (it2.hours || 0) : '',
+          it2 ? `${totalStudentsCount}명` : ''
+        ]);
+        rowHeights.push({ hpt: 21 });
+      }
+
+      // 합계 행
+      const totalR = rows.length;
+      rows.push([
+        '합계', `${sem1List.length}과목`, `${sem1Hours}학점`, `전원 (${totalStudentsCount}명)`,
+        '',
+        '합계', `${sem2List.length}과목`, `${sem2Hours}학점`, `전원 (${totalStudentsCount}명)`
+      ]);
+      rowHeights.push({ hpt: 23 });
+
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!merges'] = merges;
+      ws['!rows'] = rowHeights;
+      ws['!cols'] = [
+        { wch: 15 }, { wch: 24 }, { wch: 11 }, { wch: 14 },
+        { wch: 3 },
+        { wch: 15 }, { wch: 24 }, { wch: 11 }, { wch: 14 }
+      ];
+
+      // 스타일 적용
+      ExcelStyler.setRange(ws, 0, 0, 0, totalCols - 1, {
+        font: { name: ExcelStyler.fontFamily, sz: 14, bold: true, color: { rgb: '1E293B' } },
+        fill: { fgColor: { rgb: 'F1F5F9' } },
+        alignment: { horizontal: 'center', vertical: 'center' },
+        border: { bottom: { style: 'medium', color: { rgb: '334155' } } }
+      });
+      ExcelStyler.setRange(ws, 1, 0, 1, totalCols - 1, {
+        font: { name: ExcelStyler.fontFamily, sz: 9.5, color: { rgb: '475569' } },
+        fill: { fgColor: { rgb: 'F8FAFC' } },
+        alignment: { horizontal: 'center', vertical: 'center' }
+      });
+
+      const medBorder = {
+        top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+      };
+
+      // 배너 스타일
+      ExcelStyler.setRange(ws, bannerR, 0, bannerR, 3, {
+        font: { name: ExcelStyler.fontFamily, sz: 11, bold: true, color: { rgb: '3730A3' } },
+        fill: { fgColor: { rgb: 'E0E7FF' } },
+        alignment: { horizontal: 'center', vertical: 'center' },
+        border: { top: { style: 'medium', color: { rgb: '6366F1' } }, bottom: { style: 'thin', color: { rgb: 'A5B4FC' } }, left: { style: 'medium', color: { rgb: '6366F1' } }, right: { style: 'medium', color: { rgb: '6366F1' } } }
+      });
+      ExcelStyler.setRange(ws, bannerR, 5, bannerR, 8, {
+        font: { name: ExcelStyler.fontFamily, sz: 11, bold: true, color: { rgb: '065F46' } },
+        fill: { fgColor: { rgb: 'D1FAE5' } },
+        alignment: { horizontal: 'center', vertical: 'center' },
+        border: { top: { style: 'medium', color: { rgb: '10B981' } }, bottom: { style: 'thin', color: { rgb: '6EE7B7' } }, left: { style: 'medium', color: { rgb: '10B981' } }, right: { style: 'medium', color: { rgb: '10B981' } } }
+      });
+
+      // 헤더 스타일
+      for (let c = 0; c <= 3; c++) {
+        const ref = XLSX.utils.encode_cell({ r: headerR, c });
+        if (!ws[ref]) ws[ref] = { v: '' };
+        ExcelStyler.applyStyle(ws[ref], {
+          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '1E3A8A' } },
+          fill: { fgColor: { rgb: 'EEF2FF' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: medBorder
+        });
+      }
+      for (let c = 5; c <= 8; c++) {
+        const ref = XLSX.utils.encode_cell({ r: headerR, c });
+        if (!ws[ref]) ws[ref] = { v: '' };
+        ExcelStyler.applyStyle(ws[ref], {
+          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '064E3B' } },
+          fill: { fgColor: { rgb: 'ECFDF5' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: medBorder
+        });
+      }
+
+      // 데이터 행 스타일
+      for (let i = 0; i < maxRows; i++) {
+        const r = dataStartR + i;
+        const bg = (i % 2 === 1) ? 'F8FAFC' : 'FFFFFF';
+        [0, 1, 2, 3, 5, 6, 7, 8].forEach(c => {
+          const ref = XLSX.utils.encode_cell({ r, c });
+          if (!ws[ref]) ws[ref] = { v: '' };
+          const isNameCol = (c === 1 || c === 6);
+          const isCatCol = (c === 0 || c === 5);
+          ExcelStyler.applyStyle(ws[ref], {
+            font: { name: ExcelStyler.fontFamily, sz: 10, bold: isNameCol, color: { rgb: isCatCol ? '475569' : '0F172A' } },
+            fill: { fgColor: { rgb: bg } },
+            alignment: { horizontal: isNameCol ? 'left' : 'center', vertical: 'center', indent: isNameCol ? 1 : 0 },
+            border: medBorder
+          });
+        });
+      }
+
+      // 합계 행 스타일
+      for (let c = 0; c <= 3; c++) {
+        const ref = XLSX.utils.encode_cell({ r: totalR, c });
+        if (!ws[ref]) ws[ref] = { v: '' };
+        ExcelStyler.applyStyle(ws[ref], {
+          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '1E3A8A' } },
+          fill: { fgColor: { rgb: 'E0E7FF' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: { top: { style: 'double', color: { rgb: '6366F1' } }, bottom: { style: 'medium', color: { rgb: '6366F1' } }, left: { style: 'thin', color: { rgb: 'A5B4FC' } }, right: { style: 'thin', color: { rgb: 'A5B4FC' } } }
+        });
+      }
+      for (let c = 5; c <= 8; c++) {
+        const ref = XLSX.utils.encode_cell({ r: totalR, c });
+        if (!ws[ref]) ws[ref] = { v: '' };
+        ExcelStyler.applyStyle(ws[ref], {
+          font: { name: ExcelStyler.fontFamily, sz: 10, bold: true, color: { rgb: '064E3B' } },
+          fill: { fgColor: { rgb: 'D1FAE5' } },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: { top: { style: 'double', color: { rgb: '10B981' } }, bottom: { style: 'medium', color: { rgb: '10B981' } }, left: { style: 'thin', color: { rgb: '6EE7B7' } }, right: { style: 'thin', color: { rgb: '6EE7B7' } } }
+        });
+      }
+
+      XLSX.utils.book_append_sheet(wb, ws, customSheetName.substring(0, 31));
+    }
+
     // Helper to build Combined 1st & 2nd Semester Placement Sheet (한 페이지에 1,2학기 배치표 동시 확인)
     function buildCombinedPlacementSheet(wb, plan1, plan2, customSheetName = '1,2학기_배치표') {
       const acadYearStr = MultiState?.activeAcademicYear || '2027학년도';
@@ -19768,6 +20002,9 @@
 
         // 1·2학기_과목배치_및_인원안내 (학생 배포 및 출력용 통합 요약 안내표 + 안내사항)
         buildSummaryTimetableSheet(wb, plan1, plan2, '1·2학기_과목배치_및_인원안내');
+
+        // 지정과목 시트 탭 추가 (1·2학기 학교지정 과목 및 수강 인원)
+        buildDesignatedSubjectsSheet(wb, '지정과목');
 
         // _APP_STATE 메타데이터 시트 (추후 100% 복원용)
         appendAppStateSheet(wb, plan1, plan2);
