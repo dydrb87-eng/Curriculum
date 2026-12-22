@@ -1237,6 +1237,48 @@
     }
     window.getDefault2022GroupForSubject = getDefault2022GroupForSubject;
 
+    function getDefault2022SubjectTypeForSubject(subjectName) {
+      if (!subjectName) return null;
+      const raw = String(subjectName).trim();
+      const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(raw) : raw.replace(/[\(\[].*?[\)\]]/g, '').trim();
+      const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+
+      for (const item of getCustomMasterSubjects()) {
+        if (item.subject === raw || item.subject === clean) return item.subjectType || '일반 선택';
+        const itemNorm = (typeof normalizeSubject === 'function') ? normalizeSubject(item.subject) : item.subject.replace(/\s+/g, '');
+        if (itemNorm === norm) return item.subjectType || '일반 선택';
+      }
+
+      if (/^(공통국어|공통수학|공통영어|통합사회|통합과학|과학탐구실험|한국사)[12ⅠⅡ]?$/.test(norm)) return '공통';
+
+      if (typeof DEFAULT_2022_ELECTIVE_MASTER !== 'undefined') {
+        for (const item of DEFAULT_2022_ELECTIVE_MASTER) {
+          if (item.subject === raw || item.subject === clean) return item.subjectType || '일반 선택';
+          const itemNorm = (typeof normalizeSubject === 'function') ? normalizeSubject(item.subject) : item.subject.replace(/\s+/g, '');
+          if (itemNorm === norm) return item.subjectType || '일반 선택';
+        }
+      }
+      return null;
+    }
+    window.getDefault2022SubjectTypeForSubject = getDefault2022SubjectTypeForSubject;
+
+    function getSubjectTypeForStep3(subjectName, grade, sDataObj) {
+      const sData = sDataObj || getStep3Data();
+      const raw = String(subjectName || '').trim();
+      const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(raw) : raw;
+      const norm = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+      const typesMap = sData?.subjectTypes || {};
+      if (grade && typesMap[`${grade}::${raw}`]) return typesMap[`${grade}::${raw}`];
+      if (grade && typesMap[`${grade}::${clean}`]) return typesMap[`${grade}::${clean}`];
+      if (typesMap[raw]) return typesMap[raw];
+      if (typesMap[clean]) return typesMap[clean];
+      if (typesMap[norm]) return typesMap[norm];
+      const neisInfo = (typeof getSubjectNeisInfo === 'function') ? getSubjectNeisInfo(raw, grade) : null;
+      if (neisInfo?.subjectType) return neisInfo.subjectType;
+      return getDefault2022SubjectTypeForSubject(raw) || '';
+    }
+    window.getSubjectTypeForStep3 = getSubjectTypeForStep3;
+
     function applyDefault2022ElectiveMappings(data) {
       if (!data || !Array.isArray(data.categories) || data.categories.length === 0) return;
       if (!data.mappings) data.mappings = {};
@@ -2965,7 +3007,14 @@
               : '';
             const isExcluded = (typeof isSubjectExcludedFromValidation === 'function') ? isSubjectExcludedFromValidation(cs.subject, cs.grade) : false;
             const neisInfo = (typeof getSubjectNeisInfo === 'function') ? getSubjectNeisInfo(cs.subject, cs.grade) : null;
-            const subjTypeBadge = cs.subjectType || neisInfo?.subjectType || '';
+            const subjTypeBadge = (typeof getSubjectTypeForStep3 === 'function' ? getSubjectTypeForStep3(cs.subject, cs.grade, sData) : '') || cs.subjectType || neisInfo?.subjectType || '';
+            const subjTypeBadgeCls = subjTypeBadge === '공통'
+              ? 'bg-purple-100 text-purple-800 border-purple-200'
+              : (subjTypeBadge === '일반 선택'
+                ? 'bg-sky-50 text-sky-700 border-sky-200'
+                : (subjTypeBadge === '진로 선택'
+                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                  : (subjTypeBadge === '융합 선택' ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-slate-100 text-slate-700 border-slate-200')));
 
             return `
               <div data-scm-subj="${escapeHtml(cs.subject)}"
@@ -2977,7 +3026,7 @@
                   <div class="flex items-center gap-1 shrink-0">
                     <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200">${cs.grade} ${cs.semester}학기</span>
                     <span class="text-[10px] font-medium px-1 py-0.2 rounded border ${cs.category === '지정' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-sky-50 text-sky-700 border-sky-200'}">${cs.category || '선택'}</span>
-                    ${subjTypeBadge ? `<span class="text-[9px] font-bold px-1 py-0.2 rounded ${subjTypeBadge === '공통' ? 'bg-purple-100 text-purple-800 border border-purple-200' : 'bg-slate-100 text-slate-700 border border-slate-200'}">${subjTypeBadge}</span>` : ''}
+                    ${subjTypeBadge ? `<span class="text-[9px] font-bold px-1 py-0.2 rounded border ${subjTypeBadgeCls}">${subjTypeBadge}</span>` : ''}
                     ${(subjTypeBadge === '공통' || neisInfo?.isCommon) ? `<span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 shadow-3xs" title="입학생 교육과정 편성표 '공통' 과목으로 검증에서 제외됩니다">검증 제외 (공통)</span>` : ''}
                     ${!neisInfo ? `<span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 shadow-3xs" title="입학생 교육과정 편성표 파일에 없는 과목입니다">⚠️ 편성표 외 과목</span>` : ''}
                     ${statusBadge}
@@ -3064,7 +3113,14 @@
               : '';
             const isExcluded = (typeof isSubjectExcludedFromValidation === 'function') ? isSubjectExcludedFromValidation(cs.subject, cs.grade) : false;
             const neisInfo = (typeof getSubjectNeisInfo === 'function') ? getSubjectNeisInfo(cs.subject, cs.grade) : null;
-            const subjTypeBadge = cs.subjectType || neisInfo?.subjectType || '';
+            const subjTypeBadge = (typeof getSubjectTypeForStep3 === 'function' ? getSubjectTypeForStep3(cs.subject, cs.grade, sData) : '') || cs.subjectType || neisInfo?.subjectType || '';
+            const subjTypeBadgeCls = subjTypeBadge === '공통'
+              ? 'bg-purple-100 text-purple-800 border-purple-200'
+              : (subjTypeBadge === '일반 선택'
+                ? 'bg-sky-50 text-sky-700 border-sky-200'
+                : (subjTypeBadge === '진로 선택'
+                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                  : (subjTypeBadge === '융합 선택' ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-slate-100 text-slate-700 border-slate-200')));
 
             return `
               <div data-scm-subj="${escapeHtml(cs.subject)}"
@@ -3076,7 +3132,7 @@
                   <div class="flex items-center gap-1 shrink-0">
                     <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200">${cs.grade} ${cs.semester}학기</span>
                     <span class="text-[10px] font-medium px-1 py-0.2 rounded border ${cs.category === '지정' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-sky-50 text-sky-700 border-sky-200'}">${cs.category || '선택'}</span>
-                    ${subjTypeBadge ? `<span class="text-[9px] font-bold px-1 py-0.2 rounded ${subjTypeBadge === '공통' ? 'bg-purple-100 text-purple-800 border border-purple-200' : 'bg-slate-100 text-slate-700 border border-slate-200'}">${subjTypeBadge}</span>` : ''}
+                    ${subjTypeBadge ? `<span class="text-[9px] font-bold px-1 py-0.2 rounded border ${subjTypeBadgeCls}">${subjTypeBadge}</span>` : ''}
                     ${(subjTypeBadge === '공통' || neisInfo?.isCommon) ? `<span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 shadow-3xs" title="입학생 교육과정 편성표 '공통' 과목으로 검증에서 제외됩니다">검증 제외 (공통)</span>` : ''}
                     ${!neisInfo ? `<span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 shadow-3xs" title="입학생 교육과정 편성표 파일에 없는 과목입니다">⚠️ 편성표 외 과목</span>` : ''}
                     ${statusBadge}
@@ -6176,18 +6232,39 @@
       sData.mappings = {};
       sData.manualMappings = {};
       sData.explicitlyUnmapped = {};
+      sData.subjectTypes = {};
       sData._master2022Applied = true;
 
       applyDefault2022ElectiveMappings(sData);
 
-      // 현재 교육과정/업로드 과목 중 기준 교과군(2022 마스터 및 한국사)에 해당하는 과목만 배치하고, 없는 과목은 미배정 유지
+      // 현재 교육과정/업로드 과목 중 기준 교과군(2022 마스터 및 한국사)에 해당하는 과목만 배치하고, 선택 유형도 함께 반영
       const subjects = getAllCurriculumSubjectsForStep3();
       const histCat = categories.find(c => String(c.name || '').includes('한국사'));
+      const activeAY = MultiState?.activeAcademicYear || '2027학년도';
+      const allCurrList = (MultiState?.curriculumByAcademicYear?.[activeAY]) || [];
       let assignedCount = 0;
+      let typeMatchedCount = 0;
 
       subjects.forEach(cs => {
         const key = `${cs.grade}::${cs.subject}`;
         const clean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(cs.subject) : cs.subject;
+        const normClean = (typeof normalizeSubject === 'function') ? normalizeSubject(clean) : clean.replace(/\s+/g, '');
+
+        const masterType = getDefault2022SubjectTypeForSubject(clean);
+        if (masterType) {
+          sData.subjectTypes[key] = masterType;
+          sData.subjectTypes[cs.subject] = masterType;
+          sData.subjectTypes[normClean] = masterType;
+          typeMatchedCount++;
+          allCurrList.forEach(cItem => {
+            if (!cItem || !cItem.subject) return;
+            const cClean = (typeof getBaseSubjectName === 'function') ? getBaseSubjectName(cItem.subject) : cItem.subject;
+            const cNorm = (typeof normalizeSubject === 'function') ? normalizeSubject(cClean) : cClean.replace(/\s+/g, '');
+            if (cNorm === normClean) {
+              cItem.subjectType = masterType;
+            }
+          });
+        }
 
         let targetCatId = null;
         const pdfGroup = getDefault2022GroupForSubject(clean);
@@ -6230,7 +6307,7 @@
       renderStep3SubjectMappingTable();
       if (typeof renderScmModal === 'function') renderScmModal();
       if (typeof renderAllGradesCurriculumTable === 'function') renderAllGradesCurriculumTable();
-      alert(`📚 사용자 수정 내역을 초기화하고, 기준 데이터에 해당하는 과목만 교과군별로 배정했습니다. (배정 ${assignedCount}건)`);
+      alert(`📚 사용자 수정 내역을 초기화하고, 기준 데이터에 해당하는 과목의 교과군(배정 ${assignedCount}건) 및 선택 유형(반영 ${typeMatchedCount}건)을 함께 적용했습니다.`);
     }
     window.assignSubjectsByMasterData = assignSubjectsByMasterData;
 
