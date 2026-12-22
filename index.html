@@ -27033,15 +27033,15 @@ function createSangjiCourseSelectionForm() {
             const cellsHtml = semCols.map(col => {
               const list = b[col.key];
               if (!list || list.length === 0) {
-                return '<td class="border border-slate-200 px-1.5 py-1 text-center text-slate-300 text-[10px]">-</td>';
+                return '<td class="border border-slate-200 px-2 py-1 text-left text-slate-300 text-[10px]">-</td>';
               }
               const tags = list.map(s => renderSubjTag(s, col.optClass)).join(' ');
-              return `<td class="border border-slate-200 px-1.5 py-1 align-middle"><div class="flex flex-wrap gap-1 justify-center">${tags}</div></td>`;
+              return `<td class="border border-slate-200 px-2 py-1 align-middle text-left"><div class="flex flex-wrap gap-1 justify-start">${tags}</div></td>`;
             }).join('');
 
             return `
               <tr class="${rowBgClass}">
-                <td class="border border-slate-200 px-1.5 py-1 text-center align-middle whitespace-nowrap">
+                <td class="border border-slate-200 px-2 py-1 text-left align-middle whitespace-nowrap">
                   <span class="inline-block text-[9.5px] font-black px-1.5 py-0.5 rounded ${catBadgeClass}">${catName}</span>
                 </td>
                 ${cellsHtml}
