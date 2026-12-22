@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_11:22)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_11:36)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_11:22)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_11:36)</span></p>
         </div>
       </div>
 
@@ -26916,95 +26916,66 @@ function createSangjiCourseSelectionForm() {
           violHtml += '</div>';
         }
 
-        let chosenInCatHtml = '';
-        if (!hasViol) {
-          // 정상 학생의 경우에도 교과군별로 인정된 과목(사전 1·2학기 포함) 요약 표시
-          const satisfiedCats = (item.evaluations || []).filter(e => !e.isViolated && e.allSubjects && e.allSubjects.length > 0);
-          if (satisfiedCats.length === 0) {
-            chosenInCatHtml = '<span class="text-emerald-700 text-xs font-bold">✅ 전원 충족</span>';
-          } else {
-            chosenInCatHtml = '<div class="space-y-1">';
-            satisfiedCats.forEach(v => {
-              const cat = v.category;
-              const cColor = cat ? (STEP3_COLOR_SCHEMES[cat.color] || STEP3_COLOR_SCHEMES.blue) : STEP3_COLOR_SCHEMES.blue;
-              const totalInCat = v.allSubjects.length;
-              const chosenPills = (v.subjects || []).map(s => `
-                <span class="text-[10px] font-extrabold px-1.5 py-0.2 rounded ${cColor.badge} border shadow-2xs" title="3학년 수강신청 선택과목">${s}</span>
-              `).join('');
-              const priorPills = (v.priorSubjects || []).map(s => {
-                const isSem2 = (item.priorDetails || []).some(cd => (cd.subject === s || cd.normSubject === s) && (cd.source === '학생편성현황' || Number(cd.uploadSem) === 2 || String(cd.source).includes('학생편성현황') || Number(cd.semester) === 2));
-                const badgeStyle = isSem2
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                  : 'bg-sky-50 text-sky-800 border-sky-300';
-                const label = isSem2 ? '[2-2편성(선택)]' : '[2-1이수(선택)]';
-                return `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded border shadow-2xs ${badgeStyle}" title="1단계 사전데이터 인정 과목">${label} ${s}</span>`;
-              }).join('');
-
-              const excludedPills = (v.excludedSubjects || []).map(s => 
-                `<span class="text-[10px] font-bold line-through text-slate-400 bg-slate-100 border border-slate-300 px-1.5 py-0.2 rounded shadow-3xs" title="예외처리되어 카운트 제외됨">${s} (제외)</span>`
-              ).join(' ');
-
-              const ruleShort = v.ruleDesc || (cat ? formatStep3RuleDesc(cat) : '');
-              chosenInCatHtml += `
-                <div class="py-0.5 px-1.5 rounded bg-white/80 border border-slate-200 text-[10px] flex items-center gap-1 flex-wrap">
-                  <span class="font-black text-slate-700 mr-0.5">[${cat ? cat.name : ''}]</span>${ruleShort ? `<span class="text-[9.5px] font-bold text-slate-500 bg-slate-100 px-1 py-0.2 rounded mr-0.5">${ruleShort}</span>` : ''}<span class="font-black text-slate-700 mr-1">${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목):</span>
-                  ${chosenPills} ${priorPills} ${excludedPills}
-                </div>
-              `;
-            });
-            chosenInCatHtml += '</div>';
+        const formatCompactCatName = (catObj) => {
+          const rawName = catObj ? String(catObj.name || '') : '교과군';
+          if (typeof isCombinedLifeLiberalExactName === 'function' && isCombinedLifeLiberalExactName(rawName)) {
+            return '생활·교양 등';
           }
-        } else {
-          chosenInCatHtml = '<div class="space-y-1.5">';
-          item.violations.forEach(v => {
+          return rawName;
+        };
+        const formatCompactRuleText = (catObj, fallbackDesc) => {
+          let desc = fallbackDesc || (catObj ? formatStep3RuleDesc(catObj) : '');
+          desc = String(desc || '').replace(/\[2·3학년\s*전체\s*연간\]/g, '연간').replace(/\[2·3학년\s*전체\s*/g, '[');
+          return desc.trim();
+        };
+        const buildEvalTableHtml = (evalList) => {
+          const rowsHtml = evalList.map((v, rIdx) => {
             const cat = v.category;
             const cColor = cat ? (STEP3_COLOR_SCHEMES[cat.color] || STEP3_COLOR_SCHEMES.blue) : STEP3_COLOR_SCHEMES.blue;
             const totalInCat = Array.isArray(v.allSubjects) ? v.allSubjects.length : (v.count || 0);
-            if (totalInCat === 0) {
-              const excludedPills = (v.excludedSubjects || []).map(s => 
-                `<span class="text-[10px] font-bold line-through text-slate-400 bg-slate-100 border border-slate-300 px-1.5 py-0.2 rounded shadow-3xs" title="예외처리되어 카운트 제외됨">${s} (제외)</span>`
-              ).join(' ');
+            const catLabel = formatCompactCatName(cat);
+            const ruleShort = formatCompactRuleText(cat, v.ruleDesc);
+            const rowBgCls = rIdx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
 
-              chosenInCatHtml += `
-                <div class="py-1 px-2 rounded-lg bg-slate-100/80 border border-slate-200 text-slate-500 text-xs flex items-center gap-1.5 flex-wrap">
-                  <span class="italic text-slate-400">[${cat ? cat.name : ''}] 해당 교과군 인정 과목 없음 (0개)</span>
-                  ${excludedPills}
-                </div>
-              `;
+            let pillsHtml = '';
+            if (totalInCat === 0 && !(v.excludedSubjects && v.excludedSubjects.length > 0)) {
+              pillsHtml = '<span class="italic text-slate-400">인정 과목 없음</span>';
             } else {
-              const chosenPills = (v.subjects || []).map(s => `
-                <span class="text-[11px] font-extrabold px-1.5 py-0.5 rounded ${cColor.badge} border shadow-2xs" title="3학년 수강신청 선택과목">${s}</span>
-              `).join('');
+              const chosenPills = (v.subjects || []).map(s =>
+                `<span class="text-[10px] font-extrabold px-1.5 py-0.2 rounded ${cColor.badge} border shadow-2xs" title="3학년 수강신청 선택과목">${s}</span>`
+              ).join('');
               const priorPills = (v.priorSubjects || []).map(s => {
                 const isSem2 = (item.priorDetails || []).some(cd => (cd.subject === s || cd.normSubject === s) && (cd.source === '학생편성현황' || Number(cd.uploadSem) === 2 || String(cd.source).includes('학생편성현황') || Number(cd.semester) === 2));
-                const badgeStyle = isSem2
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                  : 'bg-sky-50 text-sky-800 border-sky-300';
+                const badgeStyle = isSem2 ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-sky-50 text-sky-800 border-sky-300';
                 const label = isSem2 ? '[2-2편성(선택)]' : '[2-1이수(선택)]';
-                return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded border shadow-2xs ${badgeStyle}" title="1단계 사전데이터 인정 과목">${label} ${s}</span>`;
+                return `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded border shadow-2xs ${badgeStyle}" title="1단계 사전데이터 인정 과목">${label} ${s}</span>`;
               }).join('');
-
-              const excludedPills = (v.excludedSubjects || []).map(s => 
+              const excludedPills = (v.excludedSubjects || []).map(s =>
                 `<span class="text-[10px] font-bold line-through text-slate-400 bg-slate-100 border border-slate-300 px-1.5 py-0.2 rounded shadow-3xs" title="예외처리되어 카운트 제외됨">${s} (제외)</span>`
               ).join(' ');
-
-              const ruleShort = v.ruleDesc || (cat ? formatStep3RuleDesc(cat) : '');
-              chosenInCatHtml += `
-                <div class="py-1 px-2 rounded-lg bg-white border border-slate-200 shadow-2xs space-y-1">
-                  <div class="flex items-center justify-between text-[10px] font-black text-slate-600">
-                    <span>[${cat ? cat.name : ''}] ${ruleShort ? `<span class="font-bold text-slate-500">(${ruleShort})</span> ` : ''}${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목)</span>
-                    ${v.priorCount > 0 ? `<span class="text-indigo-600 font-bold">(선택 ${v.chosenCount} + 기이수/수강 ${v.priorCount})</span>` : ''}
-                  </div>
-                  <div class="flex flex-wrap gap-1 items-center">
-                    ${chosenPills}
-                    ${priorPills}
-                    ${excludedPills}
-                  </div>
-                </div>
-              `;
+              pillsHtml = `<div class="flex flex-wrap items-center gap-1">${chosenPills}${priorPills}${excludedPills}</div>`;
             }
-          });
-          chosenInCatHtml += '</div>';
+
+            return `
+              <tr class="${rowBgCls}">
+                <td class="border border-slate-200 px-2 py-1 font-black text-slate-700 whitespace-nowrap align-middle w-[108px]">[${catLabel}]</td>
+                <td class="border border-slate-200 px-2 py-1 font-bold text-slate-600 whitespace-nowrap align-middle w-[100px]">${ruleShort}</td>
+                <td class="border border-slate-200 px-2 py-1 font-black text-slate-800 whitespace-nowrap align-middle w-[96px]">${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목)</td>
+                <td class="border border-slate-200 px-2 py-1 align-middle">${pillsHtml}</td>
+              </tr>
+            `;
+          }).join('');
+          return `<table class="w-full border-collapse text-[10px] rounded-lg overflow-hidden border border-slate-200 bg-white shadow-2xs"><tbody>${rowsHtml}</tbody></table>`;
+        };
+
+        let chosenInCatHtml = '';
+        if (!hasViol) {
+          const satisfiedCats = (item.evaluations || []).filter(e => !e.isViolated && e.allSubjects && e.allSubjects.length > 0);
+          chosenInCatHtml = satisfiedCats.length === 0
+            ? '<span class="text-emerald-700 text-xs font-bold">✅ 전원 충족</span>'
+            : buildEvalTableHtml(satisfiedCats);
+        } else {
+          chosenInCatHtml = buildEvalTableHtml(item.violations || []);
         }
 
         const renderSubjTag = (subj, optClass = '') => {
