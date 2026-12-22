@@ -4669,9 +4669,10 @@
                 `<span class="text-[10px] font-bold line-through text-slate-400 bg-slate-100 border border-slate-300 px-1.5 py-0.2 rounded shadow-3xs" title="예외처리되어 카운트 제외됨">${s} (제외)</span>`
               ).join(' ');
 
+              const ruleShort = v.ruleDesc || (cat ? formatStep3RuleDesc(cat) : '');
               chosenInCatHtml += `
                 <div class="py-0.5 px-1.5 rounded bg-white/80 border border-slate-200 text-[10px] flex items-center gap-1 flex-wrap">
-                  <span class="font-black text-slate-700 mr-1">[${cat ? cat.name : ''}] 총 ${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목):</span>
+                  <span class="font-black text-slate-700 mr-0.5">[${cat ? cat.name : ''}]</span>${ruleShort ? `<span class="text-[9.5px] font-bold text-slate-500 bg-slate-100 px-1 py-0.2 rounded mr-0.5">${ruleShort}</span>` : ''}<span class="font-black text-slate-700 mr-1">${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목):</span>
                   ${chosenPills} ${priorPills} ${excludedPills}
                 </div>
               `;
@@ -4712,10 +4713,11 @@
                 `<span class="text-[10px] font-bold line-through text-slate-400 bg-slate-100 border border-slate-300 px-1.5 py-0.2 rounded shadow-3xs" title="예외처리되어 카운트 제외됨">${s} (제외)</span>`
               ).join(' ');
 
+              const ruleShort = v.ruleDesc || (cat ? formatStep3RuleDesc(cat) : '');
               chosenInCatHtml += `
                 <div class="py-1 px-2 rounded-lg bg-white border border-slate-200 shadow-2xs space-y-1">
                   <div class="flex items-center justify-between text-[10px] font-black text-slate-600">
-                    <span>[${cat ? cat.name : ''}] 총 인정 ${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목)</span>
+                    <span>[${cat ? cat.name : ''}] ${ruleShort ? `<span class="font-bold text-slate-500">(${ruleShort})</span> ` : ''}${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목)</span>
                     ${v.priorCount > 0 ? `<span class="text-indigo-600 font-bold">(선택 ${v.chosenCount} + 기이수/수강 ${v.priorCount})</span>` : ''}
                   </div>
                   <div class="flex flex-wrap gap-1 items-center">
@@ -4894,10 +4896,7 @@
                 ${item.student && item.student.isNewlyAdded ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-black bg-indigo-100 text-indigo-700 border border-indigo-200" title="2단계에서 추가된 학생">추가</span>' : ''}
               </div>
             </td>
-            <td class="py-3 px-2 text-center whitespace-nowrap shrink-0 w-24">
-              ${statusBadgeHtml}
-            </td>
-            <td class="py-3 px-3 align-top min-w-[360px] max-w-[520px]">
+            <td class="py-3 px-3 align-top min-w-[440px]">
               <div class="space-y-2">
                 ${issueDetailsHtml}
                 ${(chosenInCatHtml && chosenInCatHtml !== '-') ? `<div class="pt-1.5 border-t border-slate-200/80">${chosenInCatHtml}</div>` : ''}
