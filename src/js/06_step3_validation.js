@@ -4643,6 +4643,9 @@
 
         const formatCompactCatName = (catObj) => {
           const rawName = catObj ? String(catObj.name || '') : '교과군';
+          if (typeof isCombinedKorEngMathExactName === 'function' && isCombinedKorEngMathExactName(rawName)) {
+            return '국어/수학/영어';
+          }
           if (typeof isCombinedLifeLiberalExactName === 'function' && isCombinedLifeLiberalExactName(rawName)) {
             return '생활·교양 등';
           }
@@ -4666,6 +4669,11 @@
             (Array.isArray(e.allSubjects) && e.allSubjects.length > 0) ||
             (Array.isArray(e.excludedSubjects) && e.excludedSubjects.length > 0)
           );
+          targetEvals.sort((a, b) => {
+            const aKem = (typeof isCombinedKorEngMathExactName === 'function' && a.category && isCombinedKorEngMathExactName(a.category.name)) ? 0 : 1;
+            const bKem = (typeof isCombinedKorEngMathExactName === 'function' && b.category && isCombinedKorEngMathExactName(b.category.name)) ? 0 : 1;
+            return aKem - bKem;
+          });
 
           const coveredNorms = new Set();
           const evalRows = targetEvals.map((v, rIdx) => {
