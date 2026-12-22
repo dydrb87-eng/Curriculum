@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_11:58)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_14:55)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_11:58)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_14:55)</span></p>
         </div>
       </div>
 
@@ -2042,13 +2042,19 @@
 
             <div class="overflow-x-auto max-h-[680px]">
               <table class="w-full text-left text-xs border-collapse">
-                <thead class="bg-slate-100/80 text-slate-700 uppercase font-black tracking-wider text-[11px] sticky top-0 z-10 border-b border-slate-300">
+                <thead class="bg-slate-100/90 text-slate-700 uppercase font-black tracking-wider text-[11px] sticky top-0 z-10 border-b border-slate-300">
                   <tr>
-                    <th class="py-3 px-2 w-14 text-center shrink-0">학년</th>
-                    <th class="py-3 px-2 w-20 text-center shrink-0">반/번호</th>
-                    <th class="py-3 px-3 w-24 text-center shrink-0">학생명</th>
-                    <th class="py-3 px-3 min-w-[680px]">해당 교과군 선택 과목 (전체 학기)</th>
-                    <th class="py-3 px-2 w-24 text-center shrink-0">기이수 관리</th>
+                    <th class="py-2.5 px-2 w-14 text-center border-r border-slate-200 whitespace-nowrap">학년</th>
+                    <th class="py-2.5 px-2 w-20 text-center border-r border-slate-200 whitespace-nowrap">반/번호</th>
+                    <th class="py-2.5 px-3 min-w-[165px] text-center border-r border-slate-200 whitespace-nowrap">학생명</th>
+                    <th class="py-2.5 px-2 text-center border-r border-slate-200 whitespace-nowrap">교과군</th>
+                    <th class="py-2.5 px-2 text-center border-r border-slate-200 whitespace-nowrap">조건</th>
+                    <th class="py-2.5 px-2 text-center border-r border-slate-200 whitespace-nowrap">학점(과목수)</th>
+                    <th class="py-2.5 px-2 text-center border-r border-slate-200 whitespace-nowrap bg-sky-50/70 text-sky-900">2-1</th>
+                    <th class="py-2.5 px-2 text-center border-r border-slate-200 whitespace-nowrap bg-emerald-50/70 text-emerald-900">2-2</th>
+                    <th class="py-2.5 px-2 text-center border-r border-slate-200 whitespace-nowrap bg-blue-50/70 text-blue-900">3-1</th>
+                    <th class="py-2.5 px-2 text-center border-r border-slate-200 whitespace-nowrap bg-indigo-50/70 text-indigo-900">3-2</th>
+                    <th class="py-2.5 px-2 w-20 text-center whitespace-nowrap">기이수 관리</th>
                   </tr>
                 </thead>
                 <tbody id="step3ResultsTableBody" class="divide-y divide-slate-200 bg-white">
@@ -26927,7 +26933,7 @@ function createSangjiCourseSelectionForm() {
           desc = String(desc || '').replace(/\[2·3학년\s*전체\s*연간\]/g, '연간').replace(/\[2·3학년\s*전체\s*/g, '[');
           return desc.trim();
         };
-        const buildIntegratedEvalTableHtml = () => {
+        const buildIntegratedEvalRows = () => {
           const normFn = (s) => (typeof normalizeSubject === 'function') ? normalizeSubject(s) : String(s || '').replace(/\s+/g, '');
           const s21Norms = new Set((item.priorSem1 || []).map(normFn));
           const s22Norms = new Set((item.priorSem2 || []).map(normFn));
@@ -26971,7 +26977,7 @@ function createSangjiCourseSelectionForm() {
 
             const renderSemCell = (arr, optClass) => {
               if (!arr || arr.length === 0) {
-                return '<td class="border border-slate-200 px-2 py-1 text-left text-slate-300 text-[10px]">-</td>';
+                return '<td class="border-r border-b border-slate-200 px-2 py-1.5 text-left text-slate-300 text-[10px]">-</td>';
               }
               const tags = arr.map(entry => {
                 if (entry.isExcluded) {
@@ -26980,22 +26986,21 @@ function createSangjiCourseSelectionForm() {
                 const cls = optClass || `${cColor.badge} border`;
                 return `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded ${cls}">${entry.name}</span>`;
               }).join(' ');
-              return `<td class="border border-slate-200 px-2 py-1 align-middle text-left"><div class="flex flex-wrap gap-1 justify-start">${tags}</div></td>`;
+              return `<td class="border-r border-b border-slate-200 px-2 py-1.5 align-middle text-left"><div class="flex flex-wrap gap-1 justify-start">${tags}</div></td>`;
             };
 
-            return `
-              <tr class="${rowBgCls}">
-                <td class="border border-slate-200 px-2 py-1 font-black text-slate-700 whitespace-nowrap align-middle text-left">
-                  <span class="inline-block text-[9.5px] font-black px-1.5 py-0.5 rounded ${cColor.badge} border">${catLabel}</span>
-                </td>
-                <td class="border border-slate-200 px-2 py-1 font-bold text-slate-600 whitespace-nowrap align-middle text-left">${ruleShort}</td>
-                <td class="border border-slate-200 px-2 py-1 font-black ${v.isViolated ? 'text-rose-700' : 'text-slate-800'} whitespace-nowrap align-middle text-left">${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목)</td>
-                ${renderSemCell(cols.s21, 'bg-sky-50 text-sky-800 border border-sky-300')}
-                ${renderSemCell(cols.s22, 'bg-emerald-50 text-emerald-800 border border-emerald-300')}
-                ${renderSemCell(cols.s31, '')}
-                ${renderSemCell(cols.s32, '')}
-              </tr>
+            const cellsHtml = `
+              <td class="border-r border-b border-slate-200 px-2 py-1.5 font-black text-slate-700 whitespace-nowrap align-middle text-left">
+                <span class="inline-block text-[10px] font-black px-1.5 py-0.5 rounded ${cColor.badge} border">${catLabel}</span>
+              </td>
+              <td class="border-r border-b border-slate-200 px-2 py-1.5 text-[11px] font-bold text-slate-600 whitespace-nowrap align-middle text-left">${ruleShort}</td>
+              <td class="border-r border-b border-slate-200 px-2 py-1.5 text-[11px] font-black ${v.isViolated ? 'text-rose-700' : 'text-slate-800'} whitespace-nowrap align-middle text-left">${v.credits ?? (totalInCat * 4)}학점 (${totalInCat}과목)</td>
+              ${renderSemCell(cols.s21, 'bg-sky-50 text-sky-800 border border-sky-300')}
+              ${renderSemCell(cols.s22, 'bg-emerald-50 text-emerald-800 border border-emerald-300')}
+              ${renderSemCell(cols.s31, '')}
+              ${renderSemCell(cols.s32, '')}
             `;
+            return { rowBgCls, cellsHtml };
           });
 
           // 교과군 미지정 또는 평가 목록 외 선택 과목 보완 행
@@ -27009,50 +27014,30 @@ function createSangjiCourseSelectionForm() {
           if (extraAll.length > 0) {
             const extraCredits = extraAll.reduce((sum, s) => sum + ((typeof getStep3SubjectCredit === 'function') ? getStep3SubjectCredit(s, item.grade) : 4), 0);
             const renderExtraCell = (arr, cls) => {
-              if (!arr || arr.length === 0) return '<td class="border border-slate-200 px-2 py-1 text-left text-slate-300 text-[10px]">-</td>';
+              if (!arr || arr.length === 0) return '<td class="border-r border-b border-slate-200 px-2 py-1.5 text-left text-slate-300 text-[10px]">-</td>';
               const tags = arr.map(s => `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded ${cls}">${s}</span>`).join(' ');
-              return `<td class="border border-slate-200 px-2 py-1 align-middle text-left"><div class="flex flex-wrap gap-1 justify-start">${tags}</div></td>`;
+              return `<td class="border-r border-b border-slate-200 px-2 py-1.5 align-middle text-left"><div class="flex flex-wrap gap-1 justify-start">${tags}</div></td>`;
             };
-            evalRows.push(`
-              <tr class="bg-slate-50/50">
-                <td class="border border-slate-200 px-2 py-1 font-black text-slate-500 whitespace-nowrap align-middle text-left">
-                  <span class="inline-block text-[9.5px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">미지정</span>
+            evalRows.push({
+              rowBgCls: 'bg-slate-50/50',
+              cellsHtml: `
+                <td class="border-r border-b border-slate-200 px-2 py-1.5 font-black text-slate-500 whitespace-nowrap align-middle text-left">
+                  <span class="inline-block text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">미지정</span>
                 </td>
-                <td class="border border-slate-200 px-2 py-1 font-bold text-slate-400 whitespace-nowrap align-middle text-left">조건 없음</td>
-                <td class="border border-slate-200 px-2 py-1 font-black text-slate-600 whitespace-nowrap align-middle text-left">${extraCredits}학점 (${extraAll.length}과목)</td>
+                <td class="border-r border-b border-slate-200 px-2 py-1.5 text-[11px] font-bold text-slate-400 whitespace-nowrap align-middle text-left">조건 없음</td>
+                <td class="border-r border-b border-slate-200 px-2 py-1.5 text-[11px] font-black text-slate-600 whitespace-nowrap align-middle text-left">${extraCredits}학점 (${extraAll.length}과목)</td>
                 ${renderExtraCell(extraCols.s21, 'bg-sky-50 text-sky-800 border border-sky-300')}
                 ${renderExtraCell(extraCols.s22, 'bg-emerald-50 text-emerald-800 border border-emerald-300')}
                 ${renderExtraCell(extraCols.s31, 'bg-slate-100 text-slate-700 border border-slate-200')}
                 ${renderExtraCell(extraCols.s32, 'bg-slate-100 text-slate-700 border border-slate-200')}
-              </tr>
-            `);
+              `
+            });
           }
 
-          if (evalRows.length === 0) {
-            return '<div class="text-[10px] text-slate-400 py-2 text-left px-2 bg-slate-50 rounded-lg border border-slate-200">선택/이수 과목 없음</div>';
-          }
-
-          return `
-            <table class="w-full border-collapse text-[10px] rounded-lg overflow-hidden border border-slate-200 bg-white shadow-2xs">
-              <thead>
-                <tr class="bg-slate-100 text-slate-700 font-black">
-                  <th class="border border-slate-200 px-2 py-1 text-center whitespace-nowrap">교과군</th>
-                  <th class="border border-slate-200 px-2 py-1 text-center whitespace-nowrap">조건</th>
-                  <th class="border border-slate-200 px-2 py-1 text-center whitespace-nowrap">학점(과목수)</th>
-                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-sky-50/70 text-sky-900">2-1</th>
-                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-emerald-50/70 text-emerald-900">2-2</th>
-                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-blue-50/70 text-blue-900">3-1</th>
-                  <th class="border border-slate-200 px-1.5 py-1 text-center whitespace-nowrap bg-indigo-50/70 text-indigo-900">3-2</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${evalRows.join('')}
-              </tbody>
-            </table>
-          `;
+          return evalRows;
         };
 
-        const chosenInCatHtml = buildIntegratedEvalTableHtml();
+        const evalRows = buildIntegratedEvalRows();
 
         const renderSubjTag = (subj, optClass = '') => {
           const cId = getSubjectCategory(subj, item.grade);
@@ -27163,7 +27148,7 @@ function createSangjiCourseSelectionForm() {
         // 점검 필요 내역 (위반 교과군 및 불일치 사유 + 과목 중복 신청 통합)
         let issueDetailsHtml = '';
         if (isPass) {
-          issueDetailsHtml = '<span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-100/70 px-2.5 py-1 rounded-lg">✅ 정상 (조건 충족 및 중복 없음)</span>';
+          issueDetailsHtml = '<span class="inline-block text-[10px] font-bold text-emerald-700 bg-emerald-100/80 border border-emerald-200 px-2 py-0.5 rounded-md leading-snug">✅ 정상<br><span class="text-[9.5px] font-semibold text-emerald-600">(조건 충족 및 중복 없음)</span></span>';
         } else {
           const issueBlocks = [];
 
@@ -27207,24 +27192,26 @@ function createSangjiCourseSelectionForm() {
           issueDetailsHtml = `<div class="space-y-1.5">${issueBlocks.join('')}</div>`;
         }
 
-        return `
-          <tr class="${rowBg} transition-colors">
-            <td class="py-3 px-2 text-center font-black text-slate-700 whitespace-nowrap shrink-0 w-14">${item.grade}</td>
-            <td class="py-3 px-2 text-center font-bold text-slate-600 whitespace-nowrap shrink-0 w-20">${item.classNum}반 ${item.studentNum}번</td>
-            <td class="py-3 px-3 text-center font-black text-slate-900 whitespace-nowrap shrink-0 w-24">
-              <div class="inline-flex items-center gap-1.5">
+        const rowSpan = Math.max(1, evalRows.length);
+        const topSepCls = idx > 0 ? 'border-t-2 border-slate-300' : '';
+        const firstRowCells = evalRows.length > 0
+          ? evalRows[0].cellsHtml
+          : '<td colspan="7" class="py-3 px-3 text-center text-[11px] text-slate-400 border-r border-b border-slate-200">선택/이수 과목 없음</td>';
+
+        const firstTr = `
+          <tr class="${evalRows[0] ? evalRows[0].rowBgCls : rowBg} ${topSepCls} transition-colors">
+            <td rowspan="${rowSpan}" class="py-2.5 px-2 text-center font-black text-slate-700 whitespace-nowrap align-top border-r border-b border-slate-200 ${rowBg}">${item.grade}</td>
+            <td rowspan="${rowSpan}" class="py-2.5 px-2 text-center font-bold text-slate-600 whitespace-nowrap align-top border-r border-b border-slate-200 ${rowBg}">${item.classNum}반 ${item.studentNum}번</td>
+            <td rowspan="${rowSpan}" class="py-2.5 px-2.5 text-center font-black text-slate-900 align-top border-r border-b border-slate-200 ${rowBg} min-w-[165px] max-w-[230px]">
+              <div class="inline-flex items-center justify-center gap-1 flex-wrap">
                 <span>${item.name}</span>
                 ${item.isDuplicateName ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300" title="사전 데이터에 동일 성명이 2명 이상 존재합니다. 반·번호를 확인해주세요.">⚠️동명이인</span>' : ''}
                 ${item.student && item.student.isNewlyAdded ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-black bg-indigo-100 text-indigo-700 border border-indigo-200" title="2단계에서 추가된 학생">추가</span>' : ''}
               </div>
+              <div class="mt-1.5 text-center">${issueDetailsHtml}</div>
             </td>
-            <td class="py-3 px-3 align-top min-w-[680px]">
-              <div class="space-y-2">
-                ${issueDetailsHtml}
-                ${(chosenInCatHtml && chosenInCatHtml !== '-') ? `<div class="pt-1.5 border-t border-slate-200/80">${chosenInCatHtml}</div>` : ''}
-              </div>
-            </td>
-            <td class="py-3 px-2 text-center whitespace-nowrap shrink-0 w-24 align-top">
+            ${firstRowCells}
+            <td rowspan="${rowSpan}" class="py-2.5 px-2 text-center whitespace-nowrap align-top border-b border-slate-200 ${rowBg}">
               <button type="button"
                 onclick="window.openStudentCategoryExceptionModal('${item.grade}', '${item.classNum}', '${item.studentNum}', decodeURIComponent('${encodeURIComponent(item.name || '')}'))"
                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-black bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition shadow-2xs cursor-pointer"
@@ -27234,6 +27221,14 @@ function createSangjiCourseSelectionForm() {
             </td>
           </tr>
         `;
+
+        const restTrs = evalRows.slice(1).map(er => `
+          <tr class="${er.rowBgCls} transition-colors">
+            ${er.cellsHtml}
+          </tr>
+        `).join('');
+
+        return firstTr + restTrs;
       }).join('');
     }
 
