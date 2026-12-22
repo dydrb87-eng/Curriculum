@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_15:04)</title>
+  <title>상지대관령고등학교 - 선택과목 그룹핑 & 수강신청 업무 도우미 (2026.12.22_16:04)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS with Excel Cell Styling (xlsx-js-style) -->
@@ -80,7 +80,7 @@
               📂 이전 작업 복원됨
             </span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_15:04)</span></p>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">선택과목 그룹핑 & 수강신청 업무 도우미 <span id="appVersionDateText">(2026.12.22_16:04)</span></p>
         </div>
       </div>
 
@@ -4486,6 +4486,20 @@
           </div>
         </div>
 
+        <!-- 안내 사항 표기 여부 선택 카드 -->
+        <div class="bg-gradient-to-r from-rose-50/80 via-white to-slate-50 px-4 py-3 rounded-2xl border border-rose-200 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="noticeSectionEnabled" checked onchange="window.updateNoticeSectionVisibility()" class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 border-slate-300 transition cursor-pointer">
+            <span class="text-xs font-black text-slate-800 flex items-center gap-1.5">
+              <span class="text-sm">📋</span>
+              <span>'안내 사항' 표기</span>
+            </span>
+            <span class="text-[10px] text-rose-800 bg-rose-100/90 font-bold px-2 py-0.5 rounded-full border border-rose-200">엑셀 상단 안내 표</span>
+          </label>
+          <span id="noticeSectionStatusBadge" class="text-[11px] font-bold text-rose-700 bg-rose-100/90 px-2 py-0.5 rounded-full">✅ 표기함 (엑셀 상단에 안내 사항 표기)</span>
+        </div>
+
+        <div id="noticeSectionBodyWrap" class="space-y-3 transition-opacity">
         <!-- 상단 툴바: 행 추가 버튼 및 팁 -->
         <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs">
           <div class="text-xs text-slate-600 flex items-center gap-1.5">
@@ -4521,6 +4535,7 @@
             <p class="font-medium text-xs">작성된 안내 사항이 없습니다.<br>우측 상단의 <strong>[+ 안내 행 추가]</strong> 버튼을 눌러 새 안내 항목을 추가하세요.</p>
             <p class="text-[11px] text-slate-400">(비어 있는 상태로 엑셀 다운로드 시 사용자가 엑셀에서 직접 쓸 수 있는 기본 빈 서식 2행이 제공됩니다)</p>
           </div>
+        </div>
         </div>
       </div>
 
@@ -5201,6 +5216,7 @@
         crossSemesterRules: [],
         step2Memos: { 1: '', 2: '' },
         step2NoticeList: [],
+        step2NoticeEnabled: true,
         step2ChangePeriod: { enabled: false, round: '1차', period: '' },
         neisCurriculum: null,
         priorData: null,
@@ -18853,36 +18869,44 @@
         rowHeights.push({ hpt: 8 });
       }
 
-      // '안내 사항' 타이틀 (빨간 글씨)
-      const noticeTitleR = rows.length;
-      rows.push(['안내 사항', '', '', '', '', '', '']);
-      rowHeights.push({ hpt: 22 });
+      const isNoticeEnabled = (AppState.step2NoticeEnabled !== false);
+      let noticeTitleR = -1;
+      let noticeHeaderR = -1;
+      let noticeRowsCount = 0;
+      let noticeStartR = -1;
 
-      // 안내 사항 테이블 헤더 (학기 | 과목 | 내용 C~G열 병합)
-      const noticeHeaderR = rows.length;
-      rows.push(['학기', '과목', '내용', '', '', '', '']);
-      merges.push({ s: { r: noticeHeaderR, c: 2 }, e: { r: noticeHeaderR, c: 6 } });
-      rowHeights.push({ hpt: 22 });
+      if (isNoticeEnabled) {
+        // '안내 사항' 타이틀 (빨간 글씨)
+        noticeTitleR = rows.length;
+        rows.push(['안내 사항', '', '', '', '', '', '']);
+        rowHeights.push({ hpt: 22 });
 
-      // 안내 사항 데이터 행 생성 (AppState.step2NoticeList 연동)
-      const rawNoticeList = (AppState.step2NoticeList && Array.isArray(AppState.step2NoticeList)) ? AppState.step2NoticeList : [];
-      const noticeList = rawNoticeList.length > 0
-        ? rawNoticeList
-        : [{ semester: '', subject: '', content: '' }, { semester: '', subject: '', content: '' }];
-      const noticeRowsCount = noticeList.length;
+        // 안내 사항 테이블 헤더 (학기 | 과목 | 내용 C~G열 병합)
+        noticeHeaderR = rows.length;
+        rows.push(['학기', '과목', '내용', '', '', '', '']);
+        merges.push({ s: { r: noticeHeaderR, c: 2 }, e: { r: noticeHeaderR, c: 6 } });
+        rowHeights.push({ hpt: 22 });
 
-      const noticeStartR = rows.length;
-      for (let nr = 0; nr < noticeRowsCount; nr++) {
-        const curNoticeR = noticeStartR + nr;
-        const item = noticeList[nr] || {};
-        rows.push([item.semester || '', item.subject || '', item.content || '', '', '', '', '']);
-        merges.push({ s: { r: curNoticeR, c: 2 }, e: { r: curNoticeR, c: 6 } });
-        rowHeights.push({ hpt: 24 });
+        // 안내 사항 데이터 행 생성 (AppState.step2NoticeList 연동)
+        const rawNoticeList = (AppState.step2NoticeList && Array.isArray(AppState.step2NoticeList)) ? AppState.step2NoticeList : [];
+        const noticeList = rawNoticeList.length > 0
+          ? rawNoticeList
+          : [{ semester: '', subject: '', content: '' }, { semester: '', subject: '', content: '' }];
+        noticeRowsCount = noticeList.length;
+
+        noticeStartR = rows.length;
+        for (let nr = 0; nr < noticeRowsCount; nr++) {
+          const curNoticeR = noticeStartR + nr;
+          const item = noticeList[nr] || {};
+          rows.push([item.semester || '', item.subject || '', item.content || '', '', '', '', '']);
+          merges.push({ s: { r: curNoticeR, c: 2 }, e: { r: curNoticeR, c: 6 } });
+          rowHeights.push({ hpt: 24 });
+        }
+
+        // Row 7: 빈 여백 행
+        rows.push([]);
+        rowHeights.push({ hpt: 12 });
       }
-
-      // Row 7: 빈 여백 행
-      rows.push([]);
-      rowHeights.push({ hpt: 12 });
 
       // Row 8: 학기 대헤더 배너 (1학기 좌측 / 2학기 우측)
       const bannerR = rows.length; // 8
@@ -19039,6 +19063,7 @@
         }
       }
 
+      if (isNoticeEnabled && noticeTitleR >= 0) {
       // '안내 사항' 타이틀 (빨간 글씨, 굵게)
       const noticeTitleRef = XLSX.utils.encode_cell({ r: noticeTitleR, c: 0 });
       if (!ws[noticeTitleRef]) ws[noticeTitleRef] = { v: '안내 사항' };
@@ -19121,6 +19146,7 @@
             }
           });
         }
+      }
       }
 
       // Row 8: 학기 배너 (bannerR)
@@ -19661,6 +19687,7 @@
           pinnedSubjects: AppState.pinnedSubjects,
           studentPins: AppState.studentPins,
           step2NoticeList: AppState.step2NoticeList || [],
+          step2NoticeEnabled: AppState.step2NoticeEnabled !== false,
           step2ChangePeriod: AppState.step2ChangePeriod || { enabled: false, round: '1차', period: '' },
           savedPlans: [plan1, plan2].filter(Boolean)
         });
@@ -21596,6 +21623,7 @@ function createSangjiCourseSelectionForm() {
         crossSemesterRules: JSON.parse(JSON.stringify(AppState.crossSemesterRules || [])),
         step2Memos: JSON.parse(JSON.stringify(AppState.step2Memos || { 1: '', 2: '' })),
         step2NoticeList: JSON.parse(JSON.stringify(AppState.step2NoticeList || [])),
+        step2NoticeEnabled: AppState.step2NoticeEnabled !== false,
         step2ChangePeriod: JSON.parse(JSON.stringify(AppState.step2ChangePeriod || { enabled: false, round: '1차', period: '' })),
         priorData: AppState.priorData ? JSON.parse(JSON.stringify(AppState.priorData)) : null,
         neisCurriculum: AppState.neisCurriculum ? JSON.parse(JSON.stringify(AppState.neisCurriculum)) : null,
@@ -22013,6 +22041,31 @@ function createSangjiCourseSelectionForm() {
     let _tempNoticeList = [];
     let _draggedNoticeIndex = null;
 
+    window.updateNoticeSectionVisibility = function() {
+      const chk = document.getElementById('noticeSectionEnabled');
+      const wrap = document.getElementById('noticeSectionBodyWrap');
+      const badge = document.getElementById('noticeSectionStatusBadge');
+      const isEnabled = chk ? chk.checked : true;
+
+      if (wrap) {
+        if (isEnabled) {
+          wrap.classList.remove('opacity-40', 'pointer-events-none');
+        } else {
+          wrap.classList.add('opacity-40', 'pointer-events-none');
+        }
+      }
+
+      if (badge) {
+        if (isEnabled) {
+          badge.textContent = '✅ 표기함 (엑셀 상단에 안내 사항 표기)';
+          badge.className = 'text-[11px] font-bold text-rose-700 bg-rose-100/90 px-2 py-0.5 rounded-full';
+        } else {
+          badge.textContent = '미표기 (엑셀에 안내 사항 제외)';
+          badge.className = 'text-[11px] font-semibold text-slate-400';
+        }
+      }
+    };
+
     window.updateNoticePeriodPreview = function() {
       const chk = document.getElementById('noticePeriodEnabled');
       const roundInput = document.getElementById('noticePeriodRound');
@@ -22077,6 +22130,13 @@ function createSangjiCourseSelectionForm() {
       if (textInput) textInput.value = changePeriod.period || '';
       if (typeof window.updateNoticePeriodPreview === 'function') {
         window.updateNoticePeriodPreview();
+      }
+
+      // 안내 사항 표기 여부 로드 (기본값 true)
+      const noticeChk = document.getElementById('noticeSectionEnabled');
+      if (noticeChk) noticeChk.checked = (AppState.step2NoticeEnabled !== false);
+      if (typeof window.updateNoticeSectionVisibility === 'function') {
+        window.updateNoticeSectionVisibility();
       }
 
       // AppState의 noticeList를 임시 복사
@@ -22338,6 +22398,10 @@ function createSangjiCourseSelectionForm() {
         period: textInput ? textInput.value.trim() : ''
       };
 
+      // 안내 사항 표기 여부 및 목록 저장
+      const noticeChk = document.getElementById('noticeSectionEnabled');
+      AppState.step2NoticeEnabled = noticeChk ? noticeChk.checked : true;
+
       AppState.step2NoticeList = cleaned;
       if (typeof syncCurrentToMulti === 'function') {
         syncCurrentToMulti();
@@ -22347,10 +22411,13 @@ function createSangjiCourseSelectionForm() {
       }
       closeNoticeModal();
 
+      const msg = AppState.step2NoticeEnabled
+        ? `안내 사항 ${cleaned.length}건이 저장되었습니다. (엑셀 다운로드에 즉시 반영)`
+        : '안내 사항 미표기로 저장되었습니다. (엑셀 다운로드 시 안내 사항 표 제외)';
       if (typeof showToast === 'function') {
-        showToast(`안내 사항 ${cleaned.length}건이 저장되었습니다. (엑셀 다운로드에 즉시 반영)`, 'success');
+        showToast(msg, 'success');
       } else {
-        alert(`안내 사항 ${cleaned.length}건이 저장되었습니다.\n현재 배치 다운로드 시 엑셀 파일 상단에 반영됩니다.`);
+        alert(msg);
       }
     }
     window.saveNoticeModalData = saveNoticeModalData;

@@ -4486,6 +4486,20 @@
           </div>
         </div>
 
+        <!-- 안내 사항 표기 여부 선택 카드 -->
+        <div class="bg-gradient-to-r from-rose-50/80 via-white to-slate-50 px-4 py-3 rounded-2xl border border-rose-200 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="noticeSectionEnabled" checked onchange="window.updateNoticeSectionVisibility()" class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 border-slate-300 transition cursor-pointer">
+            <span class="text-xs font-black text-slate-800 flex items-center gap-1.5">
+              <span class="text-sm">📋</span>
+              <span>'안내 사항' 표기</span>
+            </span>
+            <span class="text-[10px] text-rose-800 bg-rose-100/90 font-bold px-2 py-0.5 rounded-full border border-rose-200">엑셀 상단 안내 표</span>
+          </label>
+          <span id="noticeSectionStatusBadge" class="text-[11px] font-bold text-rose-700 bg-rose-100/90 px-2 py-0.5 rounded-full">✅ 표기함 (엑셀 상단에 안내 사항 표기)</span>
+        </div>
+
+        <div id="noticeSectionBodyWrap" class="space-y-3 transition-opacity">
         <!-- 상단 툴바: 행 추가 버튼 및 팁 -->
         <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs">
           <div class="text-xs text-slate-600 flex items-center gap-1.5">
@@ -4521,6 +4535,7 @@
             <p class="font-medium text-xs">작성된 안내 사항이 없습니다.<br>우측 상단의 <strong>[+ 안내 행 추가]</strong> 버튼을 눌러 새 안내 항목을 추가하세요.</p>
             <p class="text-[11px] text-slate-400">(비어 있는 상태로 엑셀 다운로드 시 사용자가 엑셀에서 직접 쓸 수 있는 기본 빈 서식 2행이 제공됩니다)</p>
           </div>
+        </div>
         </div>
       </div>
 

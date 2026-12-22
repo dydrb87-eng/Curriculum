@@ -52,6 +52,7 @@
         crossSemesterRules: [],
         step2Memos: { 1: '', 2: '' },
         step2NoticeList: [],
+        step2NoticeEnabled: true,
         step2ChangePeriod: { enabled: false, round: '1차', period: '' },
         neisCurriculum: null,
         priorData: null,

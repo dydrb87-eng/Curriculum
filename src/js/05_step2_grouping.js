@@ -4554,36 +4554,44 @@
         rowHeights.push({ hpt: 8 });
       }
 
-      // '안내 사항' 타이틀 (빨간 글씨)
-      const noticeTitleR = rows.length;
-      rows.push(['안내 사항', '', '', '', '', '', '']);
-      rowHeights.push({ hpt: 22 });
+      const isNoticeEnabled = (AppState.step2NoticeEnabled !== false);
+      let noticeTitleR = -1;
+      let noticeHeaderR = -1;
+      let noticeRowsCount = 0;
+      let noticeStartR = -1;
 
-      // 안내 사항 테이블 헤더 (학기 | 과목 | 내용 C~G열 병합)
-      const noticeHeaderR = rows.length;
-      rows.push(['학기', '과목', '내용', '', '', '', '']);
-      merges.push({ s: { r: noticeHeaderR, c: 2 }, e: { r: noticeHeaderR, c: 6 } });
-      rowHeights.push({ hpt: 22 });
+      if (isNoticeEnabled) {
+        // '안내 사항' 타이틀 (빨간 글씨)
+        noticeTitleR = rows.length;
+        rows.push(['안내 사항', '', '', '', '', '', '']);
+        rowHeights.push({ hpt: 22 });
 
-      // 안내 사항 데이터 행 생성 (AppState.step2NoticeList 연동)
-      const rawNoticeList = (AppState.step2NoticeList && Array.isArray(AppState.step2NoticeList)) ? AppState.step2NoticeList : [];
-      const noticeList = rawNoticeList.length > 0
-        ? rawNoticeList
-        : [{ semester: '', subject: '', content: '' }, { semester: '', subject: '', content: '' }];
-      const noticeRowsCount = noticeList.length;
+        // 안내 사항 테이블 헤더 (학기 | 과목 | 내용 C~G열 병합)
+        noticeHeaderR = rows.length;
+        rows.push(['학기', '과목', '내용', '', '', '', '']);
+        merges.push({ s: { r: noticeHeaderR, c: 2 }, e: { r: noticeHeaderR, c: 6 } });
+        rowHeights.push({ hpt: 22 });
 
-      const noticeStartR = rows.length;
-      for (let nr = 0; nr < noticeRowsCount; nr++) {
-        const curNoticeR = noticeStartR + nr;
-        const item = noticeList[nr] || {};
-        rows.push([item.semester || '', item.subject || '', item.content || '', '', '', '', '']);
-        merges.push({ s: { r: curNoticeR, c: 2 }, e: { r: curNoticeR, c: 6 } });
-        rowHeights.push({ hpt: 24 });
+        // 안내 사항 데이터 행 생성 (AppState.step2NoticeList 연동)
+        const rawNoticeList = (AppState.step2NoticeList && Array.isArray(AppState.step2NoticeList)) ? AppState.step2NoticeList : [];
+        const noticeList = rawNoticeList.length > 0
+          ? rawNoticeList
+          : [{ semester: '', subject: '', content: '' }, { semester: '', subject: '', content: '' }];
+        noticeRowsCount = noticeList.length;
+
+        noticeStartR = rows.length;
+        for (let nr = 0; nr < noticeRowsCount; nr++) {
+          const curNoticeR = noticeStartR + nr;
+          const item = noticeList[nr] || {};
+          rows.push([item.semester || '', item.subject || '', item.content || '', '', '', '', '']);
+          merges.push({ s: { r: curNoticeR, c: 2 }, e: { r: curNoticeR, c: 6 } });
+          rowHeights.push({ hpt: 24 });
+        }
+
+        // Row 7: 빈 여백 행
+        rows.push([]);
+        rowHeights.push({ hpt: 12 });
       }
-
-      // Row 7: 빈 여백 행
-      rows.push([]);
-      rowHeights.push({ hpt: 12 });
 
       // Row 8: 학기 대헤더 배너 (1학기 좌측 / 2학기 우측)
       const bannerR = rows.length; // 8
@@ -4740,6 +4748,7 @@
         }
       }
 
+      if (isNoticeEnabled && noticeTitleR >= 0) {
       // '안내 사항' 타이틀 (빨간 글씨, 굵게)
       const noticeTitleRef = XLSX.utils.encode_cell({ r: noticeTitleR, c: 0 });
       if (!ws[noticeTitleRef]) ws[noticeTitleRef] = { v: '안내 사항' };
@@ -4822,6 +4831,7 @@
             }
           });
         }
+      }
       }
 
       // Row 8: 학기 배너 (bannerR)
@@ -5362,6 +5372,7 @@
           pinnedSubjects: AppState.pinnedSubjects,
           studentPins: AppState.studentPins,
           step2NoticeList: AppState.step2NoticeList || [],
+          step2NoticeEnabled: AppState.step2NoticeEnabled !== false,
           step2ChangePeriod: AppState.step2ChangePeriod || { enabled: false, round: '1차', period: '' },
           savedPlans: [plan1, plan2].filter(Boolean)
         });
@@ -7297,6 +7308,7 @@ function createSangjiCourseSelectionForm() {
         crossSemesterRules: JSON.parse(JSON.stringify(AppState.crossSemesterRules || [])),
         step2Memos: JSON.parse(JSON.stringify(AppState.step2Memos || { 1: '', 2: '' })),
         step2NoticeList: JSON.parse(JSON.stringify(AppState.step2NoticeList || [])),
+        step2NoticeEnabled: AppState.step2NoticeEnabled !== false,
         step2ChangePeriod: JSON.parse(JSON.stringify(AppState.step2ChangePeriod || { enabled: false, round: '1차', period: '' })),
         priorData: AppState.priorData ? JSON.parse(JSON.stringify(AppState.priorData)) : null,
         neisCurriculum: AppState.neisCurriculum ? JSON.parse(JSON.stringify(AppState.neisCurriculum)) : null,
@@ -7714,6 +7726,31 @@ function createSangjiCourseSelectionForm() {
     let _tempNoticeList = [];
     let _draggedNoticeIndex = null;
 
+    window.updateNoticeSectionVisibility = function() {
+      const chk = document.getElementById('noticeSectionEnabled');
+      const wrap = document.getElementById('noticeSectionBodyWrap');
+      const badge = document.getElementById('noticeSectionStatusBadge');
+      const isEnabled = chk ? chk.checked : true;
+
+      if (wrap) {
+        if (isEnabled) {
+          wrap.classList.remove('opacity-40', 'pointer-events-none');
+        } else {
+          wrap.classList.add('opacity-40', 'pointer-events-none');
+        }
+      }
+
+      if (badge) {
+        if (isEnabled) {
+          badge.textContent = '✅ 표기함 (엑셀 상단에 안내 사항 표기)';
+          badge.className = 'text-[11px] font-bold text-rose-700 bg-rose-100/90 px-2 py-0.5 rounded-full';
+        } else {
+          badge.textContent = '미표기 (엑셀에 안내 사항 제외)';
+          badge.className = 'text-[11px] font-semibold text-slate-400';
+        }
+      }
+    };
+
     window.updateNoticePeriodPreview = function() {
       const chk = document.getElementById('noticePeriodEnabled');
       const roundInput = document.getElementById('noticePeriodRound');
@@ -7778,6 +7815,13 @@ function createSangjiCourseSelectionForm() {
       if (textInput) textInput.value = changePeriod.period || '';
       if (typeof window.updateNoticePeriodPreview === 'function') {
         window.updateNoticePeriodPreview();
+      }
+
+      // 안내 사항 표기 여부 로드 (기본값 true)
+      const noticeChk = document.getElementById('noticeSectionEnabled');
+      if (noticeChk) noticeChk.checked = (AppState.step2NoticeEnabled !== false);
+      if (typeof window.updateNoticeSectionVisibility === 'function') {
+        window.updateNoticeSectionVisibility();
       }
 
       // AppState의 noticeList를 임시 복사
@@ -8039,6 +8083,10 @@ function createSangjiCourseSelectionForm() {
         period: textInput ? textInput.value.trim() : ''
       };
 
+      // 안내 사항 표기 여부 및 목록 저장
+      const noticeChk = document.getElementById('noticeSectionEnabled');
+      AppState.step2NoticeEnabled = noticeChk ? noticeChk.checked : true;
+
       AppState.step2NoticeList = cleaned;
       if (typeof syncCurrentToMulti === 'function') {
         syncCurrentToMulti();
@@ -8048,10 +8096,13 @@ function createSangjiCourseSelectionForm() {
       }
       closeNoticeModal();
 
+      const msg = AppState.step2NoticeEnabled
+        ? `안내 사항 ${cleaned.length}건이 저장되었습니다. (엑셀 다운로드에 즉시 반영)`
+        : '안내 사항 미표기로 저장되었습니다. (엑셀 다운로드 시 안내 사항 표 제외)';
       if (typeof showToast === 'function') {
-        showToast(`안내 사항 ${cleaned.length}건이 저장되었습니다. (엑셀 다운로드에 즉시 반영)`, 'success');
+        showToast(msg, 'success');
       } else {
-        alert(`안내 사항 ${cleaned.length}건이 저장되었습니다.\n현재 배치 다운로드 시 엑셀 파일 상단에 반영됩니다.`);
+        alert(msg);
       }
     }
     window.saveNoticeModalData = saveNoticeModalData;
