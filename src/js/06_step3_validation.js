@@ -4900,7 +4900,7 @@
             <td class="py-3 px-3 align-top min-w-[360px] max-w-[520px]">
               <div class="space-y-2">
                 ${issueDetailsHtml}
-                ${(!isPass && chosenInCatHtml && chosenInCatHtml !== '-') ? `<div class="pt-1.5 border-t border-slate-200/80">${chosenInCatHtml}</div>` : ''}
+                ${(chosenInCatHtml && chosenInCatHtml !== '-') ? `<div class="pt-1.5 border-t border-slate-200/80">${chosenInCatHtml}</div>` : ''}
               </div>
             </td>
             <td class="py-3 px-3 align-top min-w-[380px]">
@@ -6803,8 +6803,11 @@
 
           // 3) 해당 교과군 선택 과목 (구체적 과목명 및 사전 기이수 과목)
           let chosenInCatText = '-';
-          if (st.hasViol && st.violations && st.violations.length > 0) {
-            chosenInCatText = st.violations.map(v => {
+          const targetEvals = (st.hasViol && st.violations && st.violations.length > 0)
+            ? st.violations
+            : (st.evaluations || []).filter(e => !e.isViolated && e.allSubjects && e.allSubjects.length > 0);
+          if (targetEvals.length > 0) {
+            chosenInCatText = targetEvals.map(v => {
               const catName = v.category ? v.category.name : '교과군';
               const totalCnt = (v.allSubjects && v.allSubjects.length > 0) ? v.allSubjects.length : (v.subjects || []).length;
               if (totalCnt === 0) {
