@@ -826,6 +826,7 @@
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   ${isSelected ? '<span class="text-[10px] font-black text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded">선택됨 ✓</span>' : '<span class="text-[10px] text-slate-400 font-semibold">클릭 선택</span>'}
+                  <button type="button" onclick="event.stopPropagation(); window.excludeTransferredMissingStudent('${st.classNum}', '${st.studentNum}', '${safeName}')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-rose-600 text-slate-600 hover:text-white border border-slate-300 hover:border-rose-600 text-[10px] font-bold transition cursor-pointer" title="전출 등으로 인해 이 학생을 명단에서 완전히 제외합니다">제외 처리(전출)</button>
                 </div>
               </div>
             `;
@@ -851,6 +852,42 @@
 
       renderAddStudentMissingList();
       if (typeof window.renderAddStudentReplaceOptions === 'function') window.renderAddStudentReplaceOptions();
+    };
+
+    window.excludeTransferredMissingStudent = function(classNum, studentNum, name) {
+      const clsClean = String(classNum || '').replace(/[^0-9]/g, '');
+      const numClean = String(studentNum || '').replace(/[^0-9]/g, '');
+      const nameClean = String(name || '').trim();
+      if (!confirm(`[${clsClean}반 ${numClean}번 ${nameClean}] 학생을 전출 등으로 제외 처리하시겠습니까?\n(사전 명부에서 제거되어 미신청 명단 및 모든 검증에서 없는 학생으로 처리됩니다.)`)) {
+        return;
+      }
+
+      if (AppState.priorData && Array.isArray(AppState.priorData.students)) {
+        AppState.priorData.students = AppState.priorData.students.filter(p => !(
+          String(p.classNum || '').replace(/[^0-9]/g, '') === clsClean &&
+          String(p.studentNum || '').replace(/[^0-9]/g, '') === numClean &&
+          String(p.name || '').trim() === nameClean
+        ));
+      }
+
+      const key = `${classNum}_${studentNum}_${name}`;
+      if (_addStudentModalState.selectedMissingKey === key) {
+        window.resetAddStudentForm();
+      }
+
+      if (typeof runCrossCheckAnalysis === 'function') runCrossCheckAnalysis();
+      renderStep1();
+      if (AppState.currentPlan && typeof renderStep2Results === 'function') {
+        renderStep2Results();
+      }
+      saveAllState();
+
+      window._step3LastValidationResult = null;
+      if (typeof runStep3Validation === 'function') {
+        runStep3Validation(false);
+      }
+      if (typeof renderYearGradeNav === 'function') renderYearGradeNav();
+      renderAddStudentMissingList();
     };
 
     window.renderAddStudentReplaceOptions = function() {
