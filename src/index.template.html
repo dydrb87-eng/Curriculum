@@ -1496,15 +1496,15 @@
                       <span>과목별 배치인원</span>
                     </button>
                   </div>
-                  <div class="inline-flex flex-col items-center gap-0.5">
-                    <label class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 cursor-pointer select-none leading-none" title="체크 시 엑셀 학생별 시간표에 취소된 과목(취소선)과 새로 선택한 과목(수정)을 함께 표기합니다">
-                      <input type="checkbox" id="chkShowTimetableModifications" onchange="window.syncTimetableModificationCheckboxes(this.checked)" class="w-3 h-3 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
-                      <span>수정내역 표기</span>
-                    </label>
+                  <div class="relative inline-flex items-center">
                     <button id="btnExportStudentTimetable" type="button" onclick="window.exportStudentTimetableExcel()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer" title="학생 개개인의 1학기 및 2학기 시간표를 엑셀 파일(.xlsx)로 다운로드합니다">
                       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                       <span>학생별 시간표</span>
                     </button>
+                    <label class="absolute top-full left-1/2 -translate-x-1/2 mt-1 whitespace-nowrap inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 cursor-pointer select-none leading-none" title="체크 시 엑셀 학생별 시간표에 취소된 과목(취소선)과 새로 선택한 과목(수정)을 함께 표기합니다">
+                      <input type="checkbox" id="chkShowTimetableModifications" onchange="window.syncTimetableModificationCheckboxes(this.checked)" class="w-3 h-3 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+                      <span>수정내역 표기</span>
+                    </label>
                   </div>
                                     <button id="btnExportHtmlViewer" type="button" onclick="window.exportHtmlViewer()" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer" title="현재 표시된 시간표를 이름 검색 기능이 포함된 단일 웹페이지(.html)로 다운로드합니다">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/></svg>
@@ -1607,7 +1607,7 @@
 
         <!-- Semester Curriculum Context Memo (학기별 편성 메모 - 학생별 그룹 배정 시간표 위에 위치) -->
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
             <div class="flex items-center gap-2">
               <label for="step2ContextMemo" class="text-xs font-bold text-slate-800 flex items-center gap-1.5 cursor-pointer">
                 <span>📝 학기별 편성 메모</span>
@@ -1777,7 +1777,7 @@
 
         <!-- Timetable Work Memo & Action Card (학생별 그룹 배정 시간표 아래에 위치) -->
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
             <label for="planWorkMemo" class="text-xs font-bold text-slate-800 flex items-center gap-1.5 cursor-pointer">
               <span>📝 시간표 작업 메모 및 특이사항</span>
               <span class="text-[10px] text-slate-400 font-normal hidden sm:inline">(저장 시 함께 보존되며 엑셀 다운로드에도 포함됩니다)</span>
@@ -1807,15 +1807,15 @@
                   <span>과목별 배치인원</span>
                 </button>
               </div>
-              <div class="inline-flex flex-col items-center gap-0.5">
-                <label class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 cursor-pointer select-none leading-none" title="체크 시 엑셀 학생별 시간표에 취소된 과목(취소선)과 새로 선택한 과목(수정)을 함께 표기합니다">
-                  <input type="checkbox" id="chkShowTimetableModifications2" onchange="window.syncTimetableModificationCheckboxes(this.checked)" class="w-3 h-3 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
-                  <span>수정내역 표기</span>
-                </label>
+              <div class="relative inline-flex items-center">
                 <button id="btnExportStudentTimetable2" type="button" onclick="window.exportStudentTimetableExcel()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer" title="학생 개개인의 1학기 및 2학기 시간표를 엑셀 파일(.xlsx)로 다운로드합니다">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                   <span>학생별 시간표</span>
                 </button>
+                <label class="absolute top-full left-1/2 -translate-x-1/2 mt-1 whitespace-nowrap inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 cursor-pointer select-none leading-none" title="체크 시 엑셀 학생별 시간표에 취소된 과목(취소선)과 새로 선택한 과목(수정)을 함께 표기합니다">
+                  <input type="checkbox" id="chkShowTimetableModifications2" onchange="window.syncTimetableModificationCheckboxes(this.checked)" class="w-3 h-3 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+                  <span>수정내역 표기</span>
+                </label>
               </div>
               <button id="btnExportHtmlViewer2" type="button" onclick="window.exportHtmlViewer()" class="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer" title="현재 표시된 시간표를 이름 검색 기능이 포함된 단일 웹페이지(.html)로 다운로드합니다">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/></svg>
