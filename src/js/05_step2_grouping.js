@@ -8409,6 +8409,26 @@ function createSangjiCourseSelectionForm() {
       if (typeof syncCurrentToMulti === 'function') {
         syncCurrentToMulti();
       }
+
+      // 두 가지 표기 여부 체크박스 상태(수강신청 변경 기간 표기, 안내 사항 표기)만 2학년·3학년 모두 동기화 (내용은 학년별 독립 유지)
+      const periodEnabled = !!(chk ? chk.checked : false);
+      const noticeEnabled = !!(noticeChk ? noticeChk.checked : true);
+      if (typeof getAcadData === 'function' && MultiState?.activeYear) {
+        const acadData = getAcadData();
+        const y = MultiState.activeYear;
+        if (acadData[y]) {
+          ['2학년', '3학년'].forEach(gStr => {
+            if (!acadData[y][gStr]) acadData[y][gStr] = {};
+            acadData[y][gStr].step2NoticeEnabled = noticeEnabled;
+            if (!acadData[y][gStr].step2ChangePeriod || typeof acadData[y][gStr].step2ChangePeriod !== 'object') {
+              acadData[y][gStr].step2ChangePeriod = { enabled: periodEnabled, round: '1차', period: '' };
+            } else {
+              acadData[y][gStr].step2ChangePeriod.enabled = periodEnabled;
+            }
+          });
+        }
+      }
+
       if (typeof saveAllState === 'function') {
         saveAllState();
       }
