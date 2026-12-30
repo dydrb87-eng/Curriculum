@@ -2201,7 +2201,6 @@
         renderSubjectSummaryTable();
         return;
       }
-      const sem = AppState.currentSemester;
       if (!AppState.closedSubjects) AppState.closedSubjects = { 1: [], 2: [] };
       if (!AppState.closedSubjects[sem]) AppState.closedSubjects[sem] = [];
       AppState._closedImportedFromPrev = true;
@@ -2363,7 +2362,6 @@
         renderSubjectSummaryTable();
         return;
       }
-      const sem = AppState.currentSemester;
       if (!AppState.openedConfirmedSubjects) AppState.openedConfirmedSubjects = { 1: [], 2: [] };
       if (!AppState.openedConfirmedSubjects[sem]) AppState.openedConfirmedSubjects[sem] = [];
       if (!AppState.closedSubjects) AppState.closedSubjects = { 1: [], 2: [] };
