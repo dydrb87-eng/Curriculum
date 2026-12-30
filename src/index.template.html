@@ -1252,6 +1252,9 @@
               <div id="subjectSummaryHistoryClosedNotice" class="hidden"></div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button id="btnToggleSummaryEditMode" type="button" onclick="window.toggleStep1SummaryEditMode()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer" title="편집 모드를 켜고 개설·폐강 확정 체크 후 완료를 누르면 일괄 반영됩니다">
+                <span>✏️ 편집</span>
+              </button>
               <div id="subjectSummaryFilterGroup" class="inline-flex items-center bg-slate-200/80 p-0.5 rounded-lg border border-slate-300/80" role="group" aria-label="개설·폐강 과목 필터">
                 <button type="button" data-summary-filter="all" onclick="window.setSubjectSummaryFilter('all')" class="px-2.5 py-1 text-xs font-bold rounded-md bg-white text-slate-800 shadow-xs transition-all">전체</button>
                 <button type="button" data-summary-filter="opened" onclick="window.setSubjectSummaryFilter('opened')" class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all">개설 과목</button>

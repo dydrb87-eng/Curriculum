@@ -1977,7 +1977,230 @@
     window.importPrevDateClosedSubjectsOnce = importPrevDateClosedSubjectsOnce;
 
     // Toggle Subject Closed (폐강 확정 / 해제 - 현재 탭 고유 상태 관리, 2단계 기존 배치 보존)
+    let _step1SummaryEditMode = false;
+    let _step1SummaryEditDraft = null;
+
+    function updateStep1SummaryEditButtonUI() {
+      const btn = document.getElementById('btnToggleSummaryEditMode');
+      if (!btn) return;
+      if (_step1SummaryEditMode) {
+        btn.innerHTML = '<span>✅ 완료</span>';
+        btn.className = 'px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-lg shadow-sm ring-2 ring-blue-300 flex items-center gap-1.5 transition-colors cursor-pointer';
+        btn.title = '체크한 개설·폐강 변경사항을 일괄 적용합니다';
+      } else {
+        btn.innerHTML = '<span>✏️ 편집</span>';
+        btn.className = 'px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer';
+        btn.title = '편집 모드를 켜고 개설·폐강 확정 체크 후 완료를 누르면 일괄 반영됩니다';
+      }
+    }
+
+    window.toggleStep1SummaryEditMode = function() {
+      const sem = AppState.currentSemester;
+      if (!_step1SummaryEditMode) {
+        _step1SummaryEditDraft = {
+          sem,
+          closed: [...(AppState.closedSubjects?.[sem] || [])],
+          opened: [...(AppState.openedConfirmedSubjects?.[sem] || [])]
+        };
+        _step1SummaryEditMode = true;
+        updateStep1SummaryEditButtonUI();
+        renderSubjectSummaryTable();
+        return;
+      }
+
+      // 완료 클릭: 드래프트 변경사항을 일괄 반영
+      const draft = _step1SummaryEditDraft;
+      _step1SummaryEditMode = false;
+      _step1SummaryEditDraft = null;
+      updateStep1SummaryEditButtonUI();
+
+      if (!draft || draft.sem !== sem) {
+        renderSubjectSummaryTable();
+        return;
+      }
+
+      if (!AppState.closedSubjects) AppState.closedSubjects = { 1: [], 2: [] };
+      if (!AppState.closedSubjects[sem]) AppState.closedSubjects[sem] = [];
+      if (!AppState.openedConfirmedSubjects) AppState.openedConfirmedSubjects = { 1: [], 2: [] };
+      if (!AppState.openedConfirmedSubjects[sem]) AppState.openedConfirmedSubjects[sem] = [];
+
+      const prevClosedMap = new Map(AppState.closedSubjects[sem].map(s => [normalizeSubject(s), s]));
+      const nextClosedMap = new Map(draft.closed.map(s => [normalizeSubject(s), s]));
+
+      const newlyReopened = [];
+      prevClosedMap.forEach((origName, norm) => {
+        if (!nextClosedMap.has(norm)) newlyReopened.push({ norm, name: origName });
+      });
+      const newlyClosed = [];
+      nextClosedMap.forEach((origName, norm) => {
+        if (!prevClosedMap.has(norm)) newlyClosed.push({ norm, name: origName });
+      });
+
+      // 변경사항이 없으면 1단계 요약표만 갱신하고 종료
+      const prevOpenedSet = new Set((AppState.openedConfirmedSubjects[sem] || []).map(s => normalizeSubject(s)));
+      const nextOpenedSet = new Set((draft.opened || []).map(s => normalizeSubject(s)));
+      const openedChanged = prevOpenedSet.size !== nextOpenedSet.size || [...prevOpenedSet].some(n => !nextOpenedSet.has(n));
+
+      if (newlyReopened.length === 0 && newlyClosed.length === 0 && !openedChanged) {
+        renderSubjectSummaryTable();
+        return;
+      }
+
+      AppState._closedImportedFromPrev = true;
+      AppState.closedSubjects[sem] = [...draft.closed];
+      AppState.openedConfirmedSubjects[sem] = [...draft.opened];
+
+      // 2단계 플랜 수집
+      const targetPlans = [];
+      const addTargetPlan = (p) => {
+        if (p && Array.isArray(p.groups) && p.groups.length > 0 && !targetPlans.includes(p)) {
+          targetPlans.push(p);
+        }
+      };
+      addTargetPlan(AppState.currentPlans?.[sem]);
+      if (AppState.currentPlan && (AppState.currentPlan.semester === sem || (!AppState.currentPlan.semester && AppState.currentSemester === sem))) {
+        addTargetPlan(AppState.currentPlan);
+      }
+      targetPlans.slice().forEach(tp => {
+        if (tp.id && Array.isArray(AppState.savedPlans)) {
+          const matchedSaved = AppState.savedPlans.find(sp => sp.id === tp.id && sp.semester === sem);
+          addTargetPlan(matchedSaved);
+        }
+      });
+
+      let planModified = false;
+
+      // 폐강 해제된 과목들 일괄 복원
+      if (newlyReopened.length > 0) {
+        if (!AppState.neisReopenedSubjects) AppState.neisReopenedSubjects = { 1: [], 2: [] };
+        if (!AppState.neisReopenedSubjects[sem]) AppState.neisReopenedSubjects[sem] = [];
+
+        newlyReopened.forEach(({ norm, name }) => {
+          (AppState.students || []).forEach(st => {
+            const origList = getStudentOriginalChoices(st, sem);
+            const origMatch = origList.find(s => normalizeSubject(s) === norm);
+            if (origMatch) {
+              const activeList = sem === 1 ? (st.sem1 || (st.sem1 = [])) : (st.sem2 || (st.sem2 = []));
+              if (!activeList.some(s => normalizeSubject(s) === norm)) {
+                activeList.push(origMatch);
+                activeList.sort();
+              }
+            }
+          });
+          if (!AppState.neisReopenedSubjects[sem].some(s => normalizeSubject(s) === norm)) {
+            AppState.neisReopenedSubjects[sem].push(name);
+          }
+          targetPlans.forEach(p => {
+            const exists = p.groups.some(g => g.some(s => normalizeSubject(String(s).replace(/-[A-Z]$/, '')) === norm));
+            if (!exists) {
+              if (!p.groups[0]) p.groups[0] = [];
+              p.groups[0].push(name);
+              planModified = true;
+            }
+          });
+        });
+      }
+
+      // 폐강 확정된 과목들 일괄 취소 처리
+      if (newlyClosed.length > 0) {
+        const closedNormSet = new Set(newlyClosed.map(x => x.norm));
+        (AppState.students || []).forEach(st => {
+          getStudentOriginalChoices(st, sem);
+          if (sem === 1 && Array.isArray(st.sem1)) {
+            st.sem1 = st.sem1.filter(s => !closedNormSet.has(normalizeSubject(s)));
+          } else if (sem === 2 && Array.isArray(st.sem2)) {
+            st.sem2 = st.sem2.filter(s => !closedNormSet.has(normalizeSubject(s)));
+          }
+        });
+        if (AppState.neisReopenedSubjects?.[sem]) {
+          AppState.neisReopenedSubjects[sem] = AppState.neisReopenedSubjects[sem].filter(s => !closedNormSet.has(normalizeSubject(s)));
+        }
+        if (AppState.splitSubjects?.[sem]) {
+          Object.keys(AppState.splitSubjects[sem]).forEach(k => {
+            if (closedNormSet.has(normalizeSubject(k))) delete AppState.splitSubjects[sem][k];
+          });
+        }
+        if (AppState.pinnedSubjects?.[sem]) {
+          Object.keys(AppState.pinnedSubjects[sem]).forEach(k => {
+            if (closedNormSet.has(normalizeSubject(k))) delete AppState.pinnedSubjects[sem][k];
+          });
+        }
+        targetPlans.forEach(p => {
+          p.groups = p.groups.map(grp => grp.filter(s => {
+            const raw = String(s || '');
+            return !closedNormSet.has(normalizeSubject(raw)) && !closedNormSet.has(normalizeSubject(raw.replace(/-[A-Z]$/, '')));
+          }));
+          if (p.customAssignments && typeof p.customAssignments === 'object') {
+            Object.keys(p.customAssignments).forEach(stKey => {
+              const map = p.customAssignments[stKey];
+              if (map && typeof map === 'object') {
+                Object.keys(map).forEach(gIdx => {
+                  const val = String(map[gIdx] || '');
+                  if (closedNormSet.has(normalizeSubject(val)) || closedNormSet.has(normalizeSubject(val.replace(/-[A-Z]$/, '')))) {
+                    delete map[gIdx];
+                  }
+                });
+              }
+            });
+          }
+          if (p.studentRecommendations && typeof p.studentRecommendations === 'object') {
+            Object.keys(p.studentRecommendations).forEach(stKey => {
+              const map = p.studentRecommendations[stKey];
+              if (map && typeof map === 'object') {
+                Object.keys(map).forEach(gIdx => {
+                  const val = String(map[gIdx] || '');
+                  if (closedNormSet.has(normalizeSubject(val)) || closedNormSet.has(normalizeSubject(val.replace(/-[A-Z]$/, '')))) {
+                    delete map[gIdx];
+                  }
+                });
+              }
+            });
+          }
+          planModified = true;
+        });
+      }
+
+      if (planModified && typeof analyzeGroupConflicts === 'function') {
+        targetPlans.forEach(p => {
+          const analysis = analyzeGroupConflicts(p);
+          p.conflictCount = analysis.conflictStudentCount;
+          p.conflicts = analysis.conflictDetails;
+          if (p.groupCounts) p.groupCounts = JSON.parse(JSON.stringify(analysis.groupCounts));
+          if (p.studentGroupOverlaps) p.studentGroupOverlaps = JSON.parse(JSON.stringify(analysis.studentGroupOverlaps));
+        });
+      }
+
+      if (typeof runCrossCheckAnalysis === 'function') runCrossCheckAnalysis();
+      renderStep1();
+      initStep2Controls();
+      if (targetPlans.length === 0 && (newlyReopened.length > 0 || newlyClosed.length > 0)) {
+        runOptimization();
+      }
+      renderStep2Results();
+      renderSavedPlansList();
+      window._step3LastValidationResult = null;
+      if (typeof runStep3Validation === 'function') runStep3Validation(false);
+      if (typeof renderYearGradeNav === 'function') renderYearGradeNav();
+      saveAllState();
+      if (typeof showToast === 'function') {
+        showToast('개설·폐강 변경사항이 일괄 적용되었습니다.', 'success');
+      }
+    };
+
     window.toggleSubjectClosed = function(subjectName) {
+      const sem = AppState.currentSemester;
+      if (_step1SummaryEditMode && _step1SummaryEditDraft && _step1SummaryEditDraft.sem === sem) {
+        const normTarget = normalizeSubject(subjectName);
+        const idx = _step1SummaryEditDraft.closed.findIndex(s => normalizeSubject(s) === normTarget);
+        if (idx >= 0) {
+          _step1SummaryEditDraft.closed.splice(idx, 1);
+        } else {
+          _step1SummaryEditDraft.closed.push(subjectName);
+          _step1SummaryEditDraft.opened = _step1SummaryEditDraft.opened.filter(s => normalizeSubject(s) !== normTarget);
+        }
+        renderSubjectSummaryTable();
+        return;
+      }
       const sem = AppState.currentSemester;
       if (!AppState.closedSubjects) AppState.closedSubjects = { 1: [], 2: [] };
       if (!AppState.closedSubjects[sem]) AppState.closedSubjects[sem] = [];
@@ -2122,6 +2345,24 @@
 
     // Toggle Subject Opened Confirmed (개설 확정 / 해제 - 사용자가 개설 확정 체크를 눌렀을 때만 확정)
     window.toggleSubjectOpened = function(subjectName) {
+      const sem = AppState.currentSemester;
+      if (_step1SummaryEditMode && _step1SummaryEditDraft && _step1SummaryEditDraft.sem === sem) {
+        const normTarget = normalizeSubject(subjectName);
+        const isClosed = _step1SummaryEditDraft.closed.some(s => normalizeSubject(s) === normTarget);
+        const isCurrentlyOpened = !isClosed && _step1SummaryEditDraft.opened.some(s => normalizeSubject(s) === normTarget);
+        if (isCurrentlyOpened) {
+          _step1SummaryEditDraft.opened = _step1SummaryEditDraft.opened.filter(s => normalizeSubject(s) !== normTarget);
+        } else {
+          if (!_step1SummaryEditDraft.opened.some(s => normalizeSubject(s) === normTarget)) {
+            _step1SummaryEditDraft.opened.push(subjectName);
+          }
+          if (isClosed) {
+            _step1SummaryEditDraft.closed = _step1SummaryEditDraft.closed.filter(s => normalizeSubject(s) !== normTarget);
+          }
+        }
+        renderSubjectSummaryTable();
+        return;
+      }
       const sem = AppState.currentSemester;
       if (!AppState.openedConfirmedSubjects) AppState.openedConfirmedSubjects = { 1: [], 2: [] };
       if (!AppState.openedConfirmedSubjects[sem]) AppState.openedConfirmedSubjects[sem] = [];
@@ -2677,8 +2918,15 @@
         });
       }
 
+      if (_step1SummaryEditMode && _step1SummaryEditDraft && _step1SummaryEditDraft.sem !== sem) {
+        _step1SummaryEditMode = false;
+        _step1SummaryEditDraft = null;
+      }
+      updateStep1SummaryEditButtonUI();
+
+      const isEditActive = !!(_step1SummaryEditMode && _step1SummaryEditDraft && _step1SummaryEditDraft.sem === sem);
       const allSubjects = [...baseSubjects, ...neisExtraSubjects];
-      const closedList = AppState.closedSubjects?.[sem] || [];
+      const closedList = isEditActive ? _step1SummaryEditDraft.closed : (AppState.closedSubjects?.[sem] || []);
       const memoMap = AppState.subjectMemos?.[sem] || {};
 
       // Compute counts per subject
@@ -2697,7 +2945,7 @@
       });
 
       const closedNorms = new Set(closedList.map(s => normalizeSubject(s)));
-      const openedConfirmedNorms = new Set((AppState.openedConfirmedSubjects?.[sem] || []).map(s => normalizeSubject(s)));
+      const openedConfirmedNorms = new Set((isEditActive ? _step1SummaryEditDraft.opened : (AppState.openedConfirmedSubjects?.[sem] || [])).map(s => normalizeSubject(s)));
       const openedUnconfirmedNorms = new Set((AppState.openedUnconfirmedSubjects?.[sem] || []).map(s => normalizeSubject(s)));
       const groupMap = getSubjectGroupMap(sem);
       const sortMode = document.getElementById('step1SubjectSortSelect')?.value || 'default';
@@ -2895,15 +3143,23 @@
 
           // Closed Checkbox & Opened Confirmed Checkbox
           const safeItemName = String(item.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+          const disabledAttr = isEditActive ? '' : 'disabled';
+          const lockCls = isEditActive ? 'cursor-pointer' : 'opacity-65 cursor-not-allowed';
+          const closedTitle = isEditActive
+            ? (item.isClosed ? '폐강 확정 해제 (2단계 포함)' : '폐강 확정 (2단계 그룹핑 제외)')
+            : '상단 [편집] 버튼을 누른 후 체크할 수 있습니다';
+          const openedTitle = isEditActive
+            ? (item.isOpenedConfirmed ? '개설 확정 해제' : '개설 확정 체크 (폐강 확정 해제 포함)')
+            : '상단 [편집] 버튼을 누른 후 체크할 수 있습니다';
           const closedCheckboxHtml = `
-            <label class="inline-flex items-center justify-center cursor-pointer p-1 rounded-md transition-colors ${item.isClosed ? 'bg-rose-200/90 border border-rose-400 text-rose-950 font-extrabold shadow-2xs' : 'hover:bg-slate-100 border border-slate-200'}" title="${item.isClosed ? '폐강 확정 해제 (2단계 포함)' : '폐강 확정 (2단계 그룹핑 제외)'}">
-              <input type="checkbox" onchange="window.toggleSubjectClosed('${safeItemName}')" ${item.isClosed ? 'checked' : ''} class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 cursor-pointer">
+            <label class="inline-flex items-center justify-center ${lockCls} p-1 rounded-md transition-colors ${item.isClosed ? 'bg-rose-200/90 border border-rose-400 text-rose-950 font-extrabold shadow-2xs' : (isEditActive ? 'hover:bg-slate-100 border border-slate-200' : 'border border-slate-200 bg-slate-50/60')}" title="${closedTitle}">
+              <input type="checkbox" ${disabledAttr} onchange="window.toggleSubjectClosed('${safeItemName}')" ${item.isClosed ? 'checked' : ''} class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 ${lockCls}">
               <span class="ml-1.5 text-xs ${item.isClosed ? 'font-black text-rose-900' : 'text-slate-600 font-medium'}">${item.isClosed ? '확정' : '체크'}</span>
             </label>
           `;
           const openedCheckboxHtml = `
-            <label class="inline-flex items-center justify-center cursor-pointer p-1 rounded-md transition-colors ${item.isOpenedConfirmed ? 'bg-emerald-100 border border-emerald-400 text-emerald-900 font-extrabold shadow-2xs' : 'hover:bg-slate-100 border border-slate-200'}" title="${item.isOpenedConfirmed ? '개설 확정 해제' : '개설 확정 체크 (폐강 확정 해제 포함)'}">
-              <input type="checkbox" onchange="window.toggleSubjectOpened('${safeItemName}')" ${item.isOpenedConfirmed ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+            <label class="inline-flex items-center justify-center ${lockCls} p-1 rounded-md transition-colors ${item.isOpenedConfirmed ? 'bg-emerald-100 border border-emerald-400 text-emerald-900 font-extrabold shadow-2xs' : (isEditActive ? 'hover:bg-slate-100 border border-slate-200' : 'border border-slate-200 bg-slate-50/60')}" title="${openedTitle}">
+              <input type="checkbox" ${disabledAttr} onchange="window.toggleSubjectOpened('${safeItemName}')" ${item.isOpenedConfirmed ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 ${lockCls}">
               <span class="ml-1.5 text-xs ${item.isOpenedConfirmed ? 'font-black text-emerald-800' : 'text-slate-600 font-medium'}">${item.isOpenedConfirmed ? '확정' : '체크'}</span>
             </label>
           `;
